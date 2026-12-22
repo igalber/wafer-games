@@ -1,0 +1,23 @@
+type Tween = { t: number; dur: number; fn: (k: number) => void; ease: (k: number) => number; done: () => void };
+const active = new Set<Tween>();
+
+export const inOut = (k: number) => k * k * (3 - 2 * k);
+export const easeIn = (k: number) => k * k;
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** Runs fn with an eased 0..1 value; resolves when finished. */
+export function tween(dur: number, fn: (k: number) => void, ease = inOut): Promise<void> {
+  return new Promise((done) => active.add({ t: 0, dur, fn, ease, done }));
+}
+export const wait = (dur: number) => tween(dur, () => {});
+
+export function updateTweens(dt: number) {
+  for (const tw of [...active]) {
+    tw.t = Math.min(tw.t + dt, tw.dur);
+    tw.fn(tw.ease(tw.t / tw.dur));
+    if (tw.t >= tw.dur) {
+      active.delete(tw);
+      tw.done();
+    }
+  }
+}

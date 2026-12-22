@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1118" />
+    <title>Wafer Games</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Wafer Games 3D scene"></canvas>
+    <div id="hud">
+      <div class="stats">
+        <div><span>Best</span><b id="best">0.0 m</b></div>
+        <div><span>Wafers left</span><b id="left">8</b></div>
+        <div><span>Lot total</span><b id="total">0.0 m</b></div>
+      </div>
+      <button id="mute" type="button" aria-pressed="false">Mute</button>
+      <div id="distance" hidden></div>
+      <div id="result" hidden></div>
+      <div id="swipe" hidden aria-hidden="true"><i></i></div>
+      <p id="hint" role="status"></p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
