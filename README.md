@@ -2,6 +2,7 @@
 
 You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned wafer and toss it down the fab.
 Your score is how far away it shatters.
+People in bunny suits work along the corridor. Hit one and the throw scores nothing, the lot loses 20 m, and they stay hurt on the floor.
 
 Play it at https://igalber.github.io/wafer-games/
 
@@ -20,3 +21,5 @@ Swipe speed sets power, length sets height, and direction sets aim. Space or Ent
 | `src/robot.ts` | Robot model and arm kinematics |
 | `src/foup.ts` | FOUP, load port and overhead hoist |
 | `src/fab.ts` | Corridor, tools and distance markings |
+| `src/crew.ts` | People in bunny suits: walking, working, getting hurt |
+| `src/oht.ts` | Overhead carriers running along the ceiling |

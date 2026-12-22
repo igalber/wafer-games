@@ -6,11 +6,11 @@ import { makeLot, Wafer, WAFER_R } from './wafer';
 export const DOCK_X = -3.9;
 export const PORT_Y = 1.6;
 const PARK_X = DOCK_X - 0.45;
-const RAIL_Y = 8.2;
-const HANG_Y = 5.1;
-const W = 1.8, H = 1.72, D = 1.9;
+export const RAIL_Y = 8.2;
+export const HANG_Y = 5.1;
+export const W = 1.8, H = 1.72, D = 1.9;
 const SLOT0 = 0.24, PITCH = 0.165;
-const COLORS = [0xffa726, 0x4fc3f7, 0x9ccc65, 0xf06292, 0xb39ddb];
+export const FOUP_COLORS = [0xffa726, 0x4fc3f7, 0x9ccc65, 0xf06292, 0xb39ddb];
 
 const dark = new THREE.MeshStandardMaterial({ color: 0x2b333b, roughness: 0.5, metalness: 0.4 });
 const white = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.45, metalness: 0.15 });
@@ -29,7 +29,7 @@ export class Foup {
   readonly door = new THREE.Group();
 
   constructor(index: number) {
-    const color = COLORS[index % COLORS.length];
+    const color = FOUP_COLORS[index % FOUP_COLORS.length];
     const shell = new THREE.MeshPhysicalMaterial({
       color, transparent: true, opacity: 0.3, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false,
     });

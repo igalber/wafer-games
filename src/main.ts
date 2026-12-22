@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setMuted, sfx, unlockAudio } from './audio';
+import { Crew } from './crew';
 import { CEILING, HALF_WIDTH, makeBestMarker, makeFab, UNITS_PER_M } from './fab';
 import { launch, stepFlight } from './flight';
 import { DOCK_X, Foup, Hoist, makeLoadPort, PORT_Y } from './foup';
+import { Traffic } from './oht';
 import { HAND, HOME_R, Robot } from './robot';
 import { easeIn, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -12,6 +14,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const ui = {
   best: $('best'), left: $('left'), total: $('total'), hint: $('hint'),
   distance: $('distance'), result: $('result'), swipe: $('swipe'), mute: $('mute'),
+  injured: $('injured'), injuredStat: $('injured-stat'),
 };
 
 /* ---------- Scene ---------- */
@@ -37,7 +40,9 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
 const robot = new Robot();
 const hoist = new Hoist();
 const marker = makeBestMarker();
-scene.add(makeFab(), makeLoadPort(), robot.root, hoist.root, marker);
+const crew = new Crew();
+const traffic = new Traffic();
+scene.add(crew.root, traffic.root, makeFab(), makeLoadPort(), robot.root, hoist.root, marker);
 
 /* ---------- State ---------- */
 type State = 'busy' | 'load' | 'closed' | 'open' | 'held' | 'flying' | 'landed';
@@ -49,6 +54,9 @@ let hovered: Wafer | null = null;
 let slowmo = 0;
 let total = 0;
 let lotBest = 0;
+let lotInjured = 0;
+/** Metres taken off the lot total for hitting someone; the throw itself scores nothing. */
+const INJURY_PENALTY = 20;
 const velocity = new THREE.Vector3();
 const debris: Debris[] = [];
 const BEST_KEY = 'wafer-games.best';
@@ -56,12 +64,13 @@ const readBest = () => {
   try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
 };
 let best = readBest();
-const metres = (m: number) => `${m.toFixed(1)} m`;
+const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 
 const views = {
   load: [new THREE.Vector3(2.2, 4.4, 9.5), new THREE.Vector3(-2.7, 3.7, 0)],
   port: [new THREE.Vector3(0.5, 4.1, 4), new THREE.Vector3(-3.6, 2.3, 0)],
-  aim: [new THREE.Vector3(0, 4.9, 1.3), new THREE.Vector3(0, 1.9, -3.6)],
+  // High enough to see who is in the corridor before throwing.
+  aim: [new THREE.Vector3(0, 5.2, 2.6), new THREE.Vector3(0, 2.14, -7.4)],
 };
 const camPos = views.load[0].clone(), camLook = views.load[1].clone();
 const wantPos = camPos.clone(), wantLook = camLook.clone();
@@ -74,6 +83,8 @@ function refresh() {
   ui.best.textContent = metres(best);
   ui.total.textContent = metres(total);
   ui.left.textContent = String(foup.remaining + (held ? 1 : 0));
+  ui.injured.textContent = String(crew.injured);
+  ui.injuredStat.hidden = !crew.injured;
   marker.visible = best > 0;
   marker.position.z = -best * UNITS_PER_M;
 }
@@ -90,7 +101,8 @@ async function newLot() {
   view('load');
   foup = new Foup(lot++);
   scene.add(foup.root);
-  total = lotBest = 0;
+  crew.staff();
+  total = lotBest = lotInjured = 0;
   refresh();
   await hoist.arrive(foup);
   setState('load', 'Tap the FOUP to load it');
@@ -134,7 +146,7 @@ async function pick(index: number) {
   sfx.servo(0.7);
   await robot.move({ theta: 0, z: 2.6 }, 0.7);
   sfx.chime();
-  setState('held', 'Swipe up to toss. Faster goes further, longer goes higher.');
+  setState('held', 'Swipe up to toss: faster for distance, longer for height. Mind the people');
 }
 async function toss(power: number, loft: number, aim: number) {
   const wafer = held!;
@@ -148,7 +160,8 @@ async function toss(power: number, loft: number, aim: number) {
   setState('flying');
   void robot.move({ r: HOME_R }, 0.6);
 }
-async function smash(normal: THREE.Vector3, what: string) {
+/** victim is where the person hit by the wafer stood, if anyone was. */
+async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3) {
   const wafer = held!;
   held = null;
   setState('landed');
@@ -160,20 +173,31 @@ async function smash(normal: THREE.Vector3, what: string) {
   if (debris.length > 3) debris.shift()!.dispose();
   sfx.shatter();
   slowmo = 0.7;
-  total += d;
-  lotBest = Math.max(lotBest, d);
-  const record = d > best;
+  total += victim ? -INJURY_PENALTY : d;
+  if (victim) {
+    lotInjured++;
+    sfx.injury();
+    document.body.classList.add('grief');
+  } else lotBest = Math.max(lotBest, d);
+  const record = !victim && d > best;
   if (record) {
     best = d;
     try { localStorage.setItem(BEST_KEY, String(d)); } catch { /* storage may be blocked */ }
   }
-  ui.distance.textContent = metres(d);
+  ui.distance.textContent = metres(victim ? -INJURY_PENALTY : d);
   ui.result.hidden = false;
   ui.result.textContent = record ? `New best. ${what}` : what;
   refresh();
-  wantPos.set(wafer.position.x * 0.6, 3.4, wafer.position.z + 7);
-  wantLook.set(wafer.position.x, 0.6, wafer.position.z - 3);
-  await wait(3);
+  if (victim) {
+    // From the middle of the corridor, so that the whole body is in view.
+    wantPos.set(victim.x + (victim.x > 0 ? -4.8 : 4.8), 4.2, victim.z + 2.2);
+    wantLook.set(victim.x, 1.5, victim.z - 3);
+  } else {
+    wantPos.set(wafer.position.x * 0.6, 3.4, wafer.position.z + 7);
+    wantLook.set(wafer.position.x, 0.6, wafer.position.z - 3);
+  }
+  await wait(victim ? 5.5 : 3);
+  document.body.classList.remove('grief');
   ui.distance.hidden = ui.result.hidden = true;
   if (foup.remaining) {
     view('port');
@@ -181,7 +205,7 @@ async function smash(normal: THREE.Vector3, what: string) {
     return;
   }
   view('load');
-  setState('busy', `Lot finished. Best ${metres(lotBest)}, total ${metres(total)}`);
+  setState('busy', `Lot finished. Best ${metres(lotBest)}, total ${metres(total)}${lotInjured ? `, injured ${lotInjured}` : ''}`);
   await foup.close();
   await foup.dock(false);
   await hoist.raise(foup);
@@ -276,7 +300,12 @@ function fly(dt: number) {
   ui.distance.textContent = metres(Math.max(0, -p.z / UNITS_PER_M));
   wantPos.set(p.x * 0.7, Math.min(p.y + 2.5, CEILING - 0.6), p.z + 5.2);
   wantLook.set(p.x, p.y - 0.4, p.z - 5);
-  if (p.y <= 0.03) {
+  const victim = crew.hit(p, velocity);
+  if (victim) {
+    void smash(new THREE.Vector3(-velocity.x, 0, -velocity.z).normalize(), 'You hurt someone. This throw does not count', victim);
+  } else if (traffic.hit(p)) {
+    void smash(new THREE.Vector3(0, -1, 0), 'Hit an overhead carrier');
+  } else if (p.y <= 0.03) {
     p.y = 0.03;
     void smash(new THREE.Vector3(0, 1, 0), 'Shattered on the floor');
   } else if (p.y >= CEILING - 0.1) {
@@ -303,7 +332,10 @@ renderer.setAnimationLoop((now) => {
   updateTweens(dt);
   slowmo = Math.max(0, slowmo - dt);
   for (let i = 0; i < 4 && state === 'flying'; i++) fly(dt / 4);
-  for (const d of debris) d.update(slowmo > 0 ? dt * 0.3 : dt);
+  const slow = slowmo > 0 ? dt * 0.3 : dt;
+  for (const d of debris) d.update(slow);
+  crew.update(slow, camera.position);
+  traffic.update(dt);
   if (state === 'open') for (const { wafer } of foup.slots) {
     if (wafer) wafer.position.x = THREE.MathUtils.damp(wafer.position.x, wafer === hovered ? 0.3 : 0, 14, dt);
   }
