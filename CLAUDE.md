@@ -33,7 +33,7 @@ States: `busy → load → closed → open → busy → held → flying → land
 
 First playable version. Checked in a desktop browser: load, open, pick, swipe, flight, shatter, score, back to picking.
 Not yet checked: finishing all 8 wafers and swapping to a new FOUP, ceiling and tool hits, sound, real touch devices, portrait layout, frame rate on phones.
-There is no git remote yet.
+Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
 ## Conventions and gotchas
 

@@ -3,6 +3,8 @@
 You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned wafer and toss it down the fab.
 Your score is how far away it shatters.
 
+Play it at https://igalber.github.io/wafer-games/
+
     npm install
     npm run dev      # local development
     npm run build    # type-check and bundle to dist/
