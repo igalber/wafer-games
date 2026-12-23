@@ -9,6 +9,7 @@ import { Traffic } from './oht';
 import { gb, progress } from './progress';
 import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
 import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { shareButtons } from './share';
 import { Splats } from './splat';
 import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
@@ -488,6 +489,7 @@ for (const which of WEAPONS) {
 }
 $('run').addEventListener('click', startRun);
 ui.again.addEventListener('click', openTree);
+shareButtons($('over-share'), () => `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`);
 
 /** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {

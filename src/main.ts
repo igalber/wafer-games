@@ -1,6 +1,7 @@
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
+import { shareButtons } from './share';
 import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
@@ -41,6 +42,8 @@ $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));
 pause.addEventListener('click', openMenu);
 resume.addEventListener('click', closeMenu);
+
+shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fab, and I am the robot throwing wafers at them. Try it:');
 
 let muted = false;
 mute.addEventListener('click', () => {
