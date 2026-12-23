@@ -6,7 +6,7 @@ import { launch, LOFTED, stepFlight } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
 import { Traffic } from './oht';
 import { HAND, HOME_R, Robot } from './robot';
-import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -95,6 +95,7 @@ function clear() {
 /* ---------- Sequence ---------- */
 function start() {
   clear();
+  setMood(false);
   station = new Station(0);
   crew = new Crew();
   root.add(station.root, station.rail, crew.root);

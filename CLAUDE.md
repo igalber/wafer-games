@@ -18,8 +18,9 @@ Two modes, chosen from the menu:
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
    - special wafers: explosive (and a bigger blast), ricochet, silicon carbide (pierces), cryo (slows)
    - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
-4. The wafers must have beautiful patterns.
-5. OHT carriers run back and forth overhead for atmosphere.
+4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
+5. The wafers must have beautiful patterns.
+6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack.
 
 It must work with both touch and mouse.
 
@@ -35,14 +36,15 @@ It must work with both touch and mouse.
 - `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
 - `src/defense.ts`: Zombie attack: waves, robot actions (`pick`, `toss`), HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
-- `src/suit.ts`: bunny suit geometry shared by `crew.ts` and `zombies.ts`
+- `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the body and limbs
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
-- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`; drawn with one `InstancedMesh` per body part
+- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
+- `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, explosions
 - `src/fab.ts`: corridor, zones, distance marks
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
@@ -54,8 +56,8 @@ Each station has its own state, `busy → load → closed → open`, independent
 ## Status (2026-12-23)
 
 Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from wave 2-5 in the first run to wave 15-23 with the full tree, which takes them about 9 to 32 runs.
-A first run lasts 2 to 4 minutes, the longest ones about 20.
+Scripted players who buy the cheapest upgrade first go from wave 1-5 in the first run to wave 15-21 with the full tree, which takes them about 9 to 31 runs. They have beaten the bosses of waves 10 and 20, and many runs end in those waves.
+A first run lasts 1 to 4 minutes, the longest ones about 20.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 

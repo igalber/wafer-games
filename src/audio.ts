@@ -72,6 +72,12 @@ export const sfx = {
     tone('sawtooth', f, f * 1.35, 0.5, 0.05);
     tone('sawtooth', f * 1.35, f * 0.8, 0.9, 0.05, 0.45);
   },
+  /** The boss arrives, or gets angry. */
+  roar: () => {
+    tone('sawtooth', 95, 42, 1.5, 0.3);
+    tone('square', 63, 31, 1.7, 0.16, 0.05);
+    noise(320, 1.3, 1);
+  },
   boom: () => { tone('sine', 120, 26, 0.9, 1.1); noise(240, 1, 2.2); noise(1500, 0.35, 0.8); },
   laser: (dur: number) => { tone('sawtooth', 920, 640, dur, 0.09); tone('square', 1840, 1300, dur, 0.04); noise(3000, dur, 0.3); },
   xray: () => { tone('sine', 60, 2400, 0.3, 0.25); tone('square', 2400, 90, 0.6, 0.1, 0.25); noise(6000, 0.5, 0.5); },

@@ -2,23 +2,53 @@ import { UNITS_PER_M } from './fab';
 
 /* All progression and difficulty tuning for Zombie attack. */
 
-export type ZombieKind = 'walker' | 'runner' | 'brute';
-/** ram: GB earned for dropping one. */
-export const KINDS: Record<ZombieKind, { hp: number; pace: number; score: number; ram: number }> = {
-  walker: { hp: 1, pace: 1, score: 1, ram: 1 },
-  runner: { hp: 1, pace: 1.7, score: 1.5, ram: 2 },
-  brute: { hp: 3, pace: 0.75, score: 3, ram: 4 },
+/** What the fab did to them. */
+export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'boss';
+/** ram: GB earned for dropping one. color is their glow and goo. */
+export const KINDS: Record<ZombieKind, { hp: number; pace: number; score: number; ram: number; color: number }> = {
+  walker: { hp: 1, pace: 1, score: 1, ram: 1, color: 0xb0182a },
+  /** Chemical spill. */
+  toxic: { hp: 1, pace: 1.1, score: 1.2, ram: 1, color: 0x74ff2e },
+  /** Implanter radiation: overcharged and fast. */
+  radiated: { hp: 1, pace: 1.7, score: 1.5, ram: 2, color: 0xffd21f },
+  /** Liquid nitrogen: slow, and the ice takes a hit. Cold does not slow them further. */
+  frozen: { hp: 2, pace: 0.8, score: 2, ram: 2, color: 0x9fe8ff },
+  /** Etch plasma: big and tough. */
+  plasma: { hp: 3, pace: 0.75, score: 3, ram: 4, color: 0xd040ff },
+  /** High voltage: zigzags. */
+  shocked: { hp: 1, pace: 1.35, score: 2, ram: 2, color: 0x3ad0ff },
+  boss: { hp: 1, pace: 1, score: 20, ram: 60, color: 0xff5a1f },
 };
-/** Zombies in a wave, seconds between them, walking speed in units per second, and the share of the tougher kinds. */
+/** From which wave each kind shows up, its share then, what it gains per wave, and its largest share. Walkers make up the rest. */
+const MIX: [ZombieKind, number, number, number, number][] = [
+  ['toxic', 2, 0.25, 0, 0.25],
+  ['radiated', 4, 0.08, 0.03, 0.22],
+  ['frozen', 5, 0.08, 0.02, 0.16],
+  ['plasma', 6, 0.06, 0.02, 0.2],
+  ['shocked', 7, 0.08, 0.02, 0.15],
+];
+export function kindFor(wave: number): ZombieKind {
+  let r = Math.random();
+  for (const [kind, from, share, growth, most] of MIX) {
+    if (wave >= from && (r -= Math.min(most, share + growth * (wave - from))) < 0) return kind;
+  }
+  return 'walker';
+}
+const BOSS_EVERY = 10;
+export const isBossWave = (n: number) => n % BOSS_EVERY === 0;
+/** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
 export const wavePlan = (n: number) => ({
-  count: 3 + 2 * n + Math.floor(n * n * 0.45),
-  interval: Math.max(0.15, 4.5 * 0.83 ** (n - 1)),
+  count: Math.floor((3 + 2 * n + Math.floor(n * n * 0.45)) * (isBossWave(n) ? 0.4 : 1)),
+  interval: Math.max(0.15, 4.5 * 0.83 ** (n - 1)) * (isBossWave(n) ? 2.5 : 1),
   speed: 2.5 + 0.28 * (n - 1),
-  runners: n < 4 ? 0 : Math.min(0.35, 0.08 + 0.03 * (n - 4)),
-  brutes: n < 6 ? 0 : Math.min(0.35, 0.06 + 0.025 * (n - 6)),
 });
+/** calls: how many zombies it calls in each time it loses a third of its health. */
+export const bossPlan = (n: number) => {
+  const nth = n / BOSS_EVERY;
+  return { name: ['Shift Manager', 'Fab Director', 'The Auditor'][(nth - 1) % 3], hp: Math.round(34 * nth ** 1.4), speed: 3.1 + 0.5 * nth, calls: 3 + 2 * nth, ram: nth };
+};
 /** GB of RAM for clearing a wave. */
-export const waveBonus = (n: number) => 4 * n;
+export const waveBonus = (n: number) => 4 + 4 * n;
 /** Score for a zombie dropped at this distance (world units): 10, plus 1 per metre. */
 export const reward = (distance: number) => 10 + Math.round(distance / UNITS_PER_M);
 

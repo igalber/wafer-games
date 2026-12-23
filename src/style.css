@@ -18,6 +18,10 @@ button:focus-visible { outline: 2px solid #ffc247; outline-offset: 2px; }
 #flash { position: absolute; inset: 0; opacity: 0; }
 #pops i { position: absolute; font-style: normal; font-weight: 600; font-size: 24px; color: #ffd76a; text-shadow: 0 1px 6px #0b1118;
   transform: translate(-50%, -100%); animation: pop 1s ease-out forwards; }
+#pops b { display: block; font-size: 30px; line-height: 0.9; color: #fff; -webkit-text-stroke: 6px #14100a; paint-order: stroke fill; transform: rotate(-7deg); }
+#boss { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 62px); left: 50%; width: min(420px, calc(100% - 48px)); transform: translateX(-50%); text-align: center; font-size: 18px; font-weight: 600; text-shadow: 0 1px 6px #0b1118; }
+#boss div { height: 14px; margin-top: 4px; padding: 2px; border: 2px solid #14100a; border-radius: 9px; background: #14100acc; overflow: hidden; }
+#boss i { display: block; height: 100%; border-radius: 5px; background: #ff4a2e; transform-origin: left; transition: transform 0.15s; }
 #banner { position: absolute; top: 20%; left: 16px; right: 16px; text-align: center; font-size: clamp(36px, 9vw, 72px); font-weight: 600;
   text-shadow: 0 2px 24px #0b1118; opacity: 0; }
 #banner.show { animation: banner 2s ease-out; }

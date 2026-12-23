@@ -3,6 +3,8 @@ const active = new Set<Tween>();
 
 export const inOut = (k: number) => k * k * (3 - 2 * k);
 export const easeIn = (k: number) => k * k;
+/** Moves a toward b at the given rate, whatever the frame rate. */
+export const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Runs fn with an eased 0..1 value; resolves when finished. */

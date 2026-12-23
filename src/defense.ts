@@ -1,29 +1,34 @@
 import * as THREE from 'three';
+import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, CHILL, HOIST_PACE, KINDS, RAM_YIELD, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
+import { ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, kindFor, KINDS, RAM_YIELD, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
 import { HALF_WIDTH } from './fab';
 import { aimAt, FLAT, launch, stepFlight } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
 import { Traffic } from './oht';
 import { gb, progress } from './progress';
 import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
-import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { Splats } from './splat';
 import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type SpecialKind, Wafer, WAFER_R } from './wafer';
 import { COLD, explode, FIRE, Weapons } from './weapons';
-import { type Cause, REACH, turn, type Zombie, Zombies } from './zombies';
+import { type Cause, turn, type Zombie, Zombies } from './zombies';
 
 const ui = {
   wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,
   banner: $('banner'), pops: $('pops'), flash: $('flash'),
   laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement,
+  boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   over: $('over'), overText: $('over-text'), overRam: $('over-ram'), again: $('again'),
 };
 
 const robot = new Robot();
 const zombies = new Zombies();
+const splats = new Splats();
+const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
 /** Shows where a swipe will send the wafer. */
@@ -35,7 +40,7 @@ aimLine.visible = false;
 const root = new THREE.Group();
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, traffic.root, robot.root, weapons.root, aimLine, effects);
+root.add(zombies.root, splats.mesh, beacons.root, traffic.root, robot.root, weapons.root, aimLine, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -43,6 +48,7 @@ type Phase = 'tree' | 'ready' | 'wave' | 'cleared' | 'over';
 let phase: Phase = 'tree';
 let wave = 1;
 let toSpawn = 0, spawnIn = 0;
+let boss: Zombie | null = null;
 let score = 0, kills = 0;
 /** RAM earned in this run, in GB. It is banked as it comes in. */
 let earned = 0;
@@ -121,6 +127,9 @@ function reset() {
   ui.pops.replaceChildren();
   ui.banner.classList.remove('show');
   zombies.clear();
+  splats.clear();
+  boss = null;
+  setMood(true);
   robot.reset();
   robot.dual = progress.level('arm') > 0;
   robot.pace = SERVO_PACE[progress.level('servo')];
@@ -148,23 +157,25 @@ function startWave() {
   phase = 'wave';
   toSpawn = wavePlan(wave).count;
   spawnIn = 0.5;
-  banner(`Wave ${wave}`);
+  if (isBossWave(wave)) {
+    const plan = bossPlan(wave);
+    boss = zombies.spawnBoss(plan.speed, plan.hp);
+    ui.bossName.textContent = plan.name;
+    banner(`Boss: ${plan.name}`);
+    sfx.roar();
+  } else banner(`Wave ${wave}`);
   sfx.alarm();
   refresh();
-}
-function kindFor({ runners, brutes }: ReturnType<typeof wavePlan>) {
-  const r = Math.random();
-  return r < brutes ? 'brute' : r < brutes + runners ? 'runner' : 'walker';
 }
 function runWave(dt: number) {
   const plan = wavePlan(wave);
   spawnIn -= dt;
-  if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(plan))) {
+  if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(wave))) {
     toSpawn--;
     spawnIn = plan.interval * (0.6 + Math.random() * 0.8);
     if (Math.random() < 0.4) sfx.groan();
   }
-  const reached = zombies.walking.find((z) => z.distance < REACH);
+  const reached = zombies.walking.find((z) => z.arrived);
   if (reached) gameOver();
   else if (!toSpawn && !zombies.walking.length) void clearWave();
 }
@@ -203,9 +214,21 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   z.hp -= damage;
   if (z.hp > 0) {
     z.stagger();
+    splats.burst(z.position, z.glow, 5);
+    if (z.nextStage()) enrage(z);
     return;
   }
-  const { score: factor, ram } = KINDS[z.kind];
+  const { score: factor, ram: base } = KINDS[z.kind];
+  const big = z === boss;
+  const ram = big ? base * bossPlan(wave).ram : base;
+  splats.burst(z.position, z.glow, big ? 90 : 14, big ? 2 : 1);
+  if (big) {
+    boss = null;
+    shake = 1;
+    sfx.boom();
+    explode(effects, z.position.clone().setY(4), 12, FIRE);
+    banner(`${ui.bossName.textContent} down`);
+  }
   const points = Math.round(reward(z.distance) * factor);
   zombies.drop(z, dir ?? new THREE.Vector2(z.position.x, z.position.z), cause);
   kills++;
@@ -214,12 +237,32 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   sfx.down();
   v3.copy(z.position).setY(5.4).project(camera);
   const pop = document.createElement('i');
-  pop.textContent = `+${points}`;
+  if (big || !ui.pops.querySelector('b')) { // One shout at a time, or they pile up.
+    const words = SHOUTS[cause];
+    const shout = document.createElement('b');
+    shout.textContent = words[Math.floor(Math.random() * words.length)];
+    pop.append(shout);
+  }
+  pop.append(`+${points}`);
   pop.style.left = `${(v3.x + 1) * 50}%`;
   pop.style.top = `${(1 - v3.y) * 50}%`;
   pop.addEventListener('animationend', () => pop.remove());
   ui.pops.append(pop);
   refresh();
+}
+const SHOUTS: Record<Cause, string[]> = {
+  wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'],
+};
+/** The boss changes hazard and calls in some of the same kind. */
+function enrage(z: Zombie) {
+  sfx.roar();
+  shake = 0.5;
+  splats.burst(z.position, z.glow, 40, 1.7);
+  const { calls } = bossPlan(wave);
+  for (let i = 0; i < calls; i++) {
+    const side = i % 2 ? 1 : -1;
+    zombies.spawn(wavePlan(wave).speed * 0.8, kindFor(wave), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5));
+  }
 }
 function flash(color: string) {
   ui.flash.style.background = color;
@@ -327,7 +370,7 @@ function shatter({ wafer, v }: Flight, normal: THREE.Vector3) {
   } else if (wafer.kind === 'cryo') {
     sfx.freeze();
     explode(effects, at.clone(), CHILL.radius, COLD);
-    for (const { z } of around(at, CHILL.radius)) z.chill = CHILL.time[progress.level('cryo')] ?? 0;
+    for (const { z } of around(at, CHILL.radius)) if (z.kind !== 'frozen') z.chill = CHILL.time[progress.level('cryo')] ?? 0;
   }
 }
 function around(at: THREE.Vector3, radius: number) {
@@ -479,6 +522,8 @@ function update(dt: number) {
   updateTweens(dt);
   if (phase === 'wave') runWave(dt);
   zombies.update(dt);
+  splats.update(dt);
+  beacons.update(dt, phase === 'over' || boss ? 2 : phase === 'wave' ? 1 : 0);
   weapons.update(dt);
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of debris) d.update(dt);
@@ -500,6 +545,8 @@ function drawHud() {
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
   ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && !robotBusy && robot.loaded >= 0 && !swipe);
+  ui.boss.hidden = !boss || phase !== 'wave';
+  if (boss) ui.bossBar.style.transform = `scaleX(${boss.hp / boss.most})`;
   for (const which of WEAPONS) {
     const t = weapons[which], b = ui[which];
     b.hidden = !t.level || phase === 'over' || phase === 'tree';
@@ -515,6 +562,7 @@ if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
       update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, robot, weapons, zombies, progress, tree,
+      get boss() { return boss; },
       get stations() { return stations; },
       get state() { return { phase, wave, score, earned, kills, toSpawn, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },

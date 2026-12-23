@@ -2,7 +2,7 @@
 
 You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned wafer and toss it down the fab.
 
-- **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. Every zombie and every wave
+- **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. They differ by fab hazard (toxic, radiated, frozen, plasma, shocked), and every 10th wave is a boss fight. Every zombie and every wave
   earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers and weapons.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
@@ -35,6 +35,7 @@ Play it at https://igalber.github.io/wafer-games/
 | `src/foup.ts` | FOUP, load port and overhead hoist |
 | `src/fab.ts` | Corridor, tools and distance markings |
 | `src/zombies.ts` | Zombies: walking, falling, instanced drawing |
+| `src/alarm.ts`, `src/splat.ts` | Red warning beacons; goo |
 | `src/station.ts` | A load port with its hoist and FOUP supply |
 | `src/weapons.ts` | Laser, X-ray, litho scanner, explosions |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

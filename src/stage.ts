@@ -36,7 +36,8 @@ scene.background = new THREE.Color(0x22303b);
 scene.fog = new THREE.Fog(0x22303b, 50, 260);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.55;
-scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x50606c, 1.1));
+const sky = new THREE.HemisphereLight(0xeaf4ff, 0x50606c, 1.1);
+scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1.7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -46,6 +47,16 @@ scene.add(sun, sun.target);
 
 export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
 scene.add(makeFab());
+
+/** Zombie attack is played with the lights down, so that the warning beacons show. */
+export function setMood(danger: boolean) {
+  sky.intensity = danger ? 0.62 : 1.1;
+  sun.intensity = danger ? 0.95 : 1.7;
+  scene.environmentIntensity = danger ? 0.3 : 0.55;
+  const haze = danger ? 0x1d1519 : 0x22303b;
+  (scene.background as THREE.Color).set(haze);
+  scene.fog!.color.set(haze);
+}
 
 /** Centres the area that receives shadows. */
 export function aimSun(x: number, z: number) {
