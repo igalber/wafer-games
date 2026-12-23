@@ -3,6 +3,9 @@
 
 /** What one device has added to the counters: RAM in GB, zombies bonked. */
 export type Share = [ram: number, bonks: number];
+/** Result first, then what else is shown of it. All start with the time, which also tells one from another; 0 for a best from before they were listed. */
+export type RunRow = [at: number, score: number, wave: number, kills: number, ram: number, upgrades: number];
+export type MarkRow = [at: number, value: number];
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
   era: number;
@@ -14,6 +17,10 @@ export interface Save {
   score: number;
   metres: number;
   streak: number;
+  /** The best runs and the newest ones, the best throws in metres, and the best streaks. */
+  runs: RunRow[];
+  throws: MarkRow[];
+  streaks: MarkRow[];
   /** Each with the time it was changed; the later one counts. */
   settings: Record<string, [value: string | number | boolean, at: number]>;
 }
@@ -24,6 +31,25 @@ const amount = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.min(v, MOS
 const whole = (v: unknown) => Math.floor(amount(v));
 const ids = (v: unknown) => [...new Set(Array.isArray(v) ? v : [])].filter((s): s is string => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s)).sort();
 const entries = (v: unknown, key: RegExp) => Object.entries(Object(v) as Record<string, unknown>).filter(([k]) => key.test(k)).sort(([a], [b]) => (a < b ? -1 : 1));
+
+/** How many of the best are listed, and how many of the newest runs go along. A save must stay below what the server takes; see DATA in functions/api/save.ts. */
+export const TOP = 10, NEWEST = 15;
+/** Rows of so many numbers, oldest first. Of those with the same time only the better one: a streak grows. */
+function rows<T extends number[]>(v: unknown, length: T['length']) {
+  const all = new Map<number, T>();
+  for (const row of Array.isArray(v) ? v : []) {
+    if (!Array.isArray(row)) continue;
+    const r = Array.from({ length }, (_, i) => (i === 1 ? amount : whole)(row[i])) as T, other = all.get(r[0]);
+    if (!other || r[1] > other[1] || (r[1] === other[1] && String(r) > String(other))) all.set(r[0], r);
+  }
+  return [...all.values()].sort((a, b) => a[0] - b[0]);
+}
+const best = <T extends number[]>(all: T[]) => [...all].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, TOP);
+/** The runs that go into a save. */
+function pick(all: RunRow[]) {
+  const kept = new Set([...best(all), ...all.slice(-NEWEST)]);
+  return all.filter((r) => kept.has(r));
+}
 
 /** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. */
 export function clean(v: unknown): Save {
@@ -36,6 +62,7 @@ export function clean(v: unknown): Save {
     })),
     owned: ids(s.owned), done: ids(s.done),
     score: whole(s.score), metres: amount(s.metres), streak: whole(s.streak),
+    runs: pick(rows<RunRow>(s.runs, 6)), throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
     settings: Object.fromEntries(entries(s.settings, /^[a-zA-Z]{1,20}$/).flatMap(([key, pair]) => {
       const [value, at] = Array.isArray(pair) ? pair : [];
       const fits = typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 64);
@@ -61,6 +88,7 @@ export function merge(a: Save, b: Save): Save {
     devices: union(a.devices, b.devices, (x, y) => x.map((n, i) => Math.max(n, y[i])) as Share),
     owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done],
     score: Math.max(a.score, b.score), metres: Math.max(a.metres, b.metres), streak: Math.max(a.streak, b.streak),
+    runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks],
     settings,
   });
 }

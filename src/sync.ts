@@ -2,6 +2,7 @@ import { achievements, adoptAchievements } from './achievements';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
 import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
+import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { openWhatsApp, shareButtons, SITE_URL } from './share';
 import { $, readNumber, saveNumber } from './stage';
@@ -53,6 +54,7 @@ function collect(l: Link): Save {
     devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
     owned: progress.bought, done: achievements.earned,
     score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
+    ...scores.rows,
     settings: settingsNow(),
   });
 }
@@ -64,6 +66,7 @@ export function takeOver() {
   progress.adopt(ram, all.owned);
   adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
+  scores.adopt(all, all.era !== link.era);
   adoptSettings(all.settings);
   const { [link.device]: _, ...others } = all.devices;
   setLink({ ...link, era: all.era, others });

@@ -56,7 +56,7 @@ export function checkProgress(quiet = false) {
 
 /* ---------- Looks ---------- */
 
-function element(tag: string, text = '', className = '') {
+export function element(tag: string, text = '', className = '') {
   const e = document.createElement(tag);
   e.textContent = text;
   e.className = className;

@@ -12,6 +12,8 @@ Upgrades of the robot and its load ports count in every mode. Weapons, special w
 
 There are 33 **achievements**, seven of them hidden. The menu lists them.
 
+**High scores** in the menu lists the ten best results of each mode, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and the fifteen newest.
+
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address. On a phone, the WhatsApp button sends the picture itself through the share menu; on a computer it copies the picture, to be pasted into the chat.
 
 Play it at https://wafer-games.pages.dev/
@@ -67,6 +69,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/options.ts`, `src/settings.ts` | The options and where they are saved |
 | `src/sync.ts`, `src/save.ts`, `functions/api/save.ts` | Syncing devices with a secret link; what is in a save, and its encryption; the server side |
 | `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |
+| `src/scores.ts` | Saved high scores and finished runs, and the dialog that lists them |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |
 | `src/robot.ts` | Robot model and arm kinematics |

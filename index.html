@@ -101,7 +101,7 @@
           <button id="play-olympics" type="button"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M2 62L24 34h16l22 28z" fill="#8fbfe0"/><path d="M12 50h40M19 41h26" fill="none"/><ellipse cx="38" cy="19" rx="23" ry="13" transform="rotate(-16 38 19)" fill="#b48ad8"/><path d="M16 25a23 13-16 0 0 44-12L38 19z" fill="#5fb7d6" stroke="none"/><path d="M38 19l22-6c1 7-5 14-15 18z" fill="#e6cf7a" stroke="none"/><ellipse cx="38" cy="19" rx="23" ry="13" transform="rotate(-16 38 19)" fill="none"/><path d="M25 14l8 16M35 9l8 19M46 7l7 15M18 20l39-11M20 28l39-11" fill="none" stroke-width="1.500"/><path d="M2 12h11M1 20h9M4 28h8" fill="none"/></svg><b>Olympics</b><em id="menu-far"></em><span>Throw far. Mind the people.</span></button>
           <button id="play-practice" type="button"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 12h56v42H4z" fill="#e9eef0"/><path d="M4 12h56v11H4z" fill="#3f8fd8"/><path d="M50 15l5 5M55 15l-5 5" stroke="#fff" fill="none"/><circle cx="19" cy="37" r="9" fill="#ff4a4a"/><path d="M15 33l8 8M23 33l-8 8" stroke="#fff" fill="none"/><path d="M34 32h20M34 39h14" fill="none"/><path d="M38 45h17v6H38z" fill="#ffc93a"/></svg><b>Practice</b><em id="menu-streak"></em><span>Swat error messages. No way to lose.</span></button>
         </div>
-        <div class="pair"><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
+        <div class="pair"><button id="open-scores" class="secondary" type="button">High scores</button><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
         <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
@@ -174,6 +174,15 @@
       <table id="join-saves"></table>
       <button id="join-yes" class="primary" type="button">Load and sync</button>
       <button id="join-no" class="secondary" type="button">Not now</button>
+    </dialog>
+    <dialog id="scores" class="panel" aria-labelledby="scores-title">
+      <header><h1 id="scores-title">High scores</h1><button id="scores-close" class="corner" type="button">Close</button></header>
+      <div class="tabs" role="tablist" aria-labelledby="scores-title">
+        <button id="tab-best" type="button" role="tab" aria-controls="scores-best" aria-selected="true">High scores</button>
+        <button id="tab-runs" type="button" role="tab" aria-controls="scores-runs" aria-selected="false">Zombie runs</button>
+      </div>
+      <div id="scores-best" role="tabpanel" aria-labelledby="tab-best"></div>
+      <div id="scores-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
     </dialog>
     <dialog id="share" class="panel" aria-labelledby="share-title">
       <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>

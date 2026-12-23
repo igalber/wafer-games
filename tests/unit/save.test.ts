@@ -8,7 +8,7 @@ import { database } from './d1';
 
 /* Syncing: how saves are put together and encrypted, and the server side. The game's part is in tests/browser/sync.spec.ts. */
 
-const save = (part: Partial<Save> = {}) => clean({ era: 0, devices: {}, owned: [], done: [], score: 0, metres: 0, streak: 0, settings: {}, ...part });
+const save = (part: Partial<Save> = {}) => clean({ era: 0, devices: {}, owned: [], done: [], score: 0, metres: 0, streak: 0, runs: [], throws: [], streaks: [], settings: {}, ...part });
 
 test('two saves are put together the same in any order, and doing it again changes nothing', () => {
   const phone = save({ devices: { dphone: [300, 40], dpc: [10, 1] }, owned: ['servo1', 'port1'], done: ['first'], score: 900, metres: 20.5, settings: { volume: [0.5, 10], name: ['Dana', 30] } });
@@ -22,6 +22,20 @@ test('two saves are put together the same in any order, and doing it again chang
   expect(JSON.stringify(merge(pc, phone))).toBe(JSON.stringify(both));
   expect(merge(both, phone)).toEqual(both);
   expect(merge(merge(both, pc), both)).toEqual(both);
+});
+
+test('runs, throws and streaks of two devices are listed together, each once, and the best and newest go along', () => {
+  const run = (at: number, score: number) => [at, score, 4, 20, 90, 1] as Save['runs'][number];
+  const mine = Array.from({ length: 40 }, (_, i) => run(1000 + i, i < 12 ? 9000 - i : i)), other = [run(2000, 5), run(1039, 39)];
+  const a = save({ runs: mine, throws: [[1, 20.5], [2, 30]], streaks: [[5, 3]] }), b = save({ runs: other, throws: [[1, 20.5], [3, 25]], streaks: [[5, 7]] });
+  const both = merge(a, b);
+  expect(both.runs).toEqual([...mine.slice(0, 10), ...mine.slice(-14), other[0]]);
+  expect(both.throws).toEqual([[2, 30], [3, 25], [1, 20.5]]);
+  expect(both.streaks).toEqual([[5, 7]]); // It went on after the first save.
+  expect(merge(b, a)).toEqual(both);
+  expect(merge(both, a)).toEqual(both);
+  expect(merge(both, save({ era: 1 }))).toEqual(save({ era: 1 }));
+  expect(clean({ runs: [null, 'x', [1], [2, -5, '3', NaN]], throws: 7, streaks: [[1, Infinity]] })).toEqual(save({ runs: [[1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0]], streaks: [[1, 1e14]] }));
 });
 
 test('starting over wins against any progress from before, but not against the settings', () => {
@@ -139,7 +153,9 @@ test('a save with everything in it, from ten devices, fits', async () => {
   const full = save({
     devices: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`dabcde${i}`, [123456, 123456]])),
     owned: all(WEB), done: BADGES.map((b) => b.id), score: 1234567, metres: 123.456789, streak: 1234,
+    runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 40]),
+    throws: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123.45678901234567 - i]), streaks: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 1234 - i]),
     settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12] },
   });
-  expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(3_000);
+  expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(4_800);
 });
