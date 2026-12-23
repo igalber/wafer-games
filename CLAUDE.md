@@ -126,6 +126,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
 - The geometry of zombies and people is painted in reserved colours (`SUIT`, `SKIN`, `GLOW` and their shades, see `DYED` in `figure.ts`), which `takeDyes` replaces with the suit, skin and glow of each figure (for people, the glow is the eye colour); every other colour stays as painted. The instance colour tints the whole body (flash, chill, ionized, charred).
+- The owner wants the zombies and the link preview playful, not gory: no wounds, bones, brains or loose eyes on them.
 - A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
 - People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.

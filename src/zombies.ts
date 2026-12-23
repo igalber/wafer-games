@@ -25,7 +25,7 @@ export const bearing = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - 
 
 /* ---------- Model. Faces +Z with the feet at the origin; drawn by instancing. Cartoon style: big heads, hands and boots, flat shades, ink outline ---------- */
 
-const BLOOD = 0x9c1526, BONE = 0xfff0c8, SEAM = 0x93a59c, BOOT = 0x4d5f6a;
+const PLASTER = 0xe9a877, DUCK = 0xffd21f, BONE = 0xfff0c8, SEAM = 0x93a59c, BOOT = 0x4d5f6a;
 /** Head geometry is modelled small; the joints stay where they are. */
 const HEAD = 1.55;
 const headPart = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts).scale(HEAD, HEAD, HEAD);
@@ -33,10 +33,9 @@ const headPart = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts).scale
 const suit = makeSuit({ seam: SEAM, boot: BOOT, sole: 0x262e36 }, [
   // Hunched back.
   part(ball(0.44), SUIT, 0, 3.5, -0.2, 1.15, 0.9, 0.8),
-  // Torn open over the ribs.
-  part(ball(0.27), BLOOD, 0.27, 2.86, 0.27, 0.95, 1.15, 0.55),
-  part(ball(0.22), BLACK, 0.27, 2.86, 0.33, 0.95, 1.15, 0.5),
-  ...[0.13, 0, -0.13].map((y, i) => part(pill(0.038, 0.26 - i * 0.04).rotateZ(Math.PI / 2 + 0.2), BONE, 0.27, 2.87 + y, 0.45)),
+  // Two plasters, crossed.
+  ...[0.75, -0.75].map((a) => part(pill(0.085, 0.36).scale(1, 1, 0.45).rotateZ(a), PLASTER, 0.27, 2.88, 0.41)),
+  part(new THREE.BoxGeometry(0.15, 0.15, 0.05).rotateZ(0.75), 0xfbe3c8, 0.27, 2.88, 0.44),
   // A patch with stitches.
   part(new THREE.BoxGeometry(0.34, 0.3, 0.06).rotateZ(0.2).rotateY(-0.3), FOLD, -0.26, 3.12, 0.38),
   ...[-0.13, 0, 0.13].map((x) => part(new THREE.BoxGeometry(0.03, 0.11, 0.04), BLACK, -0.29 + x, 3.28 + x * 0.2, 0.41 + x * 0.3)),
@@ -78,11 +77,8 @@ const FACES = [
   { eyes: [...eye(-0.17, 0.45, 0.35, 0.185, 0.12, -0.1), ...eye(0.175, 0.45, 0.38, 0.135, -0.15, -0.1)], lids: [...lid(-0.17, 0.45, 0.35, 0.185, 0.25, -0.4), ...lid(0.175, 0.45, 0.38, 0.135, 0.3, 0.45)] },
   // Half asleep, looking two ways.
   { eyes: [...eye(-0.165, 0.45, 0.36, 0.16, -0.3, -0.25), ...eye(0.165, 0.45, 0.36, 0.16, 0.3, 0.02)], lids: [...lid(-0.165, 0.45, 0.36, 0.16, 0.55, 0.12), ...lid(0.165, 0.45, 0.36, 0.16, 0, -0.1)] },
-  // One eye has dropped out.
-  { eyes: [...eye(0.15, 0.46, 0.35, 0.19, -0.1, -0.1), ...eye(-0.24, 0.2, 0.5, 0.12, -0.2, -0.3)], lids: [
-    ...lid(0.15, 0.46, 0.35, 0.19, 0.2, 0.35), part(ball(0.14), SORE, -0.18, 0.46, 0.33, 1, 1, 0.75), part(ball(0.11), BLACK, -0.18, 0.46, 0.385, 1, 1, 0.75),
-    part(pill(0.026, 0.2).rotateZ(-0.25), BLOOD, -0.21, 0.35, 0.48),
-  ] },
+  // Cross-eyed, and surprised about it.
+  { eyes: [...eye(-0.16, 0.46, 0.35, 0.2, 0.55, -0.1), ...eye(0.19, 0.44, 0.37, 0.145, -0.6, 0.05)], lids: [...lid(-0.16, 0.46, 0.35, 0.2, -0.45, 0.15), ...lid(0.19, 0.44, 0.37, 0.145, -0.4, -0.25)] },
 ].map(({ eyes, lids }) => ({ eyes: headPart(eyes), lids: headPart(lids) }));
 
 const foreGeo = mergeGeometries([
@@ -185,10 +181,12 @@ const EXTRAS = [
     part(new THREE.CylinderGeometry(0.3, 0.3, 0.036, 28), 0xc9a0f0, 0, 0, 0),
     ...[-0.18, -0.06, 0.06, 0.18].flatMap((d) => [part(new THREE.BoxGeometry(0.014, 0.042, 0.56), 0x4c57a8, d, 0, 0), part(new THREE.BoxGeometry(0.56, 0.042, 0.014), 0x4c57a8, 0, 0, d)]),
   ].map((g) => g.rotateX(Math.PI / 2 - 0.35).rotateY(0.75).rotateZ(-0.35).translate(0.2, 0.86, 0.04)),
-  // The hood is torn, and so is what was under it.
+  // A rubber duck, as every engineer needs one to talk to.
   [
-    part(ball(0.27), BLOOD, 0.12, 0.66, 0.04, 1.1, 0.75, 1),
-    ...[[0, 0.8, 0.1], [0.14, 0.84, 0.02], [0.27, 0.78, 0.06], [0.08, 0.79, -0.1], [0.23, 0.79, -0.1], [0.17, 0.77, 0.17]].map(([x, y, z]) => part(bead(0.105), 0xf08aa6, x, y, z)),
+    part(ball(0.2), DUCK, 0, 0.93, 0, 1.05, 0.75, 1.25), part(ball(0.135), DUCK, 0, 1.15, 0.13),
+    part(new THREE.ConeGeometry(0.08, 0.2, 5).rotateX(-0.9), DUCK, 0, 1.0, -0.26),
+    part(ball(0.07), 0xff8a1f, 0, 1.12, 0.28, 1.2, 0.5, 1.1),
+    ...[-1, 1].flatMap((x) => [part(bead(0.028), BLACK, x * 0.065, 1.19, 0.235), part(ball(0.1), 0xf0b400, x * 0.19, 0.95, -0.02, 0.5, 0.8, 1.4)]),
   ],
 ].map(headPart);
 
