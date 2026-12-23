@@ -90,6 +90,7 @@ export function popUp(host: HTMLElement, at: THREE.Vector3, text: string, shout 
   pop.style.top = `${(1 - at.y) * 50}%`;
   pop.addEventListener('animationend', () => pop.remove());
   host.append(pop);
+  return pop;
 }
 
 export type Sample = { x: number; y: number; t: number };

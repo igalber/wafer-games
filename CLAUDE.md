@@ -119,6 +119,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
+- A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.

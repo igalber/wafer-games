@@ -58,6 +58,9 @@ export const waveBonus = (n: number) => 4 + 4 * n;
 /** Score for a zombie dropped at this distance (world units): 10, plus 1 per metre. */
 export const reward = (distance: number) => 10 + Math.round(distance / UNITS_PER_M);
 
+/** A wafer to the head multiplies the score, but not the RAM. */
+export const HEADSHOT = 2;
+
 /* ---------- Upgrade web ---------- */
 
 export type GuardId = 'curtain' | 'bar' | 'mat';
