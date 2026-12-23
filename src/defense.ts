@@ -5,6 +5,7 @@ import { Beacons } from './alarm';
 import { sfx } from './audio';
 import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { Cell } from './cell';
+import { track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, FLAT, stepFlight } from './flight';
 import { Guards, Ionizer } from './guards';
@@ -67,6 +68,8 @@ let score = 0, kills = 0;
 let bonked = 0, horde = 0;
 /** RAM earned in this run, in GB. It is banked as it comes in. */
 let earned = 0;
+/** Seconds this run has lasted. */
+let lasted = 0;
 let shake = 0;
 /** The weapon being aimed, and where on screen it points: at the nearest zombie until the pointer has been moved. */
 let aim: { weapon: 'laser' | 'xray'; at: { x: number; y: number } | null; held: boolean } | null = null;
@@ -163,7 +166,7 @@ function reset() {
   guards.reset((id) => progress.level(id) > 0);
   ionizer.reset(progress.level('ionizer') > 0);
   aim = null;
-  score = earned = kills = toSpawn = bonked = horde = 0;
+  score = earned = kills = lasted = toSpawn = bonked = horde = 0;
   lots.reset();
   wave = 1;
   phase = 'tree';
@@ -255,6 +258,7 @@ function gameOver() {
   }
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
   ui.overRam.textContent = `+${gb(earned)} of RAM`;
+  track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
   refresh();
   void wait(1.8).then(() => { ui.over.hidden = false; });
 }
@@ -620,6 +624,7 @@ const resize = (portrait: boolean) => frame(eye, look, portrait);
 
 function update(dt: number) {
   updateTweens(dt);
+  if (phase === 'wave' || phase === 'cleared') lasted += dt;
   if (phase === 'wave') runWave(dt);
   if (phase === 'wave') clockHeld(dt);
   zombies.update(dt);

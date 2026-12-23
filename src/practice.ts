@@ -4,6 +4,7 @@ import { frame, headingOf, makeAimLine } from './aim';
 import { sfx } from './audio';
 import { ASSIST } from './balance';
 import { Cell } from './cell';
+import { count } from './diagnostics';
 import { type Dialog, Dialogs, MESSAGES } from './dialogs';
 import { HALF_WIDTH } from './fab';
 import { FLAT, stepFlight } from './flight';
@@ -109,9 +110,11 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
   if (spent.length > MAX_SPENT) spent.shift()!.dispose();
   sfx.clatter();
   thrown++;
+  count('thrown');
   if (target) {
     kinds[target.look]++;
     closed++;
+    count('closed');
     streak++;
     if (streak > best) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
