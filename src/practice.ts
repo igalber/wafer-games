@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { AT, award } from './achievements';
 import { frame, headingOf, makeAimLine } from './aim';
 import { sfx } from './audio';
 import { ASSIST } from './balance';
 import { Cell } from './cell';
-import { type Dialog, Dialogs } from './dialogs';
+import { type Dialog, Dialogs, MESSAGES } from './dialogs';
 import { HALF_WIDTH } from './fab';
 import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
@@ -35,6 +36,9 @@ const MAX_SPENT = 12;
 let thrown = 0, closed = 0, streak = 0;
 const BEST_KEY = 'wafer-games.best-streak';
 let best = 0;
+/** For the achievements: misses in a row, and how many messages of each kind have been closed. */
+let misses = 0;
+let kinds: number[] = [];
 /** The messages speed up with every hit in a row, and calm down after a miss. */
 const pace = () => 1 + Math.min(streak, 10) * 0.08;
 
@@ -67,7 +71,8 @@ function clear() {
 function start() {
   clear();
   setMood(false);
-  thrown = closed = streak = 0;
+  thrown = closed = streak = misses = 0;
+  kinds = MESSAGES.map(() => 0);
   best = readNumber(BEST_KEY);
   cell.reset();
   refresh();
@@ -95,7 +100,7 @@ function toss(power: number, loft: number, yaw: number) {
   if (cell.ready) void cell.toss(power, loft, assist(yaw, power), FLAT);
 }
 /** The wafer bounces off something and stays whole. */
-function land({ wafer, v }: Flight, normal: THREE.Vector3, hit: boolean) {
+function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
   // Slowed down, or it would bounce all the way back to the robot.
   const pile = new Debris(wafer, v.multiplyScalar(0.35), normal, 1);
   wafer.removeFromParent();
@@ -104,11 +109,20 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, hit: boolean) {
   if (spent.length > MAX_SPENT) spent.shift()!.dispose();
   sfx.clatter();
   thrown++;
-  if (hit) {
+  if (target) {
+    kinds[target.look]++;
     closed++;
     streak++;
     if (streak > best) saveNumber(BEST_KEY, best = streak);
-  } else streak = 0;
+    if (kinds.every((n) => n)) award('all-errors');
+    if (MESSAGES.some(({ text }, i) => text === 'unknown error' && kinds[i] >= AT.unknown)) award('unknown');
+    if (closed === thrown && thrown >= AT.flawless) award('flawless');
+    if (misses >= AT.retries) award('retry');
+    misses = 0;
+  } else {
+    streak = 0;
+    if (++misses >= AT.misses) award('no-repro');
+  }
   refresh();
 }
 const before = new THREE.Vector3();
@@ -121,14 +135,14 @@ function fly(f: Flight, dt: number) {
   const target = dialogs.open.find((d) => d.struck(before, p));
   if (target) {
     target.close(p, f.v);
-    land(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize(), true);
+    land(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize(), target);
     sfx.bonk(Math.min(streak, 10) / 10);
     popUp(ui.fixes, target.mesh.position.clone().setY(5), streak > 1 ? `${streak} in a row` : '', 'CLOSED!');
   } else if (p.y <= 0.03) {
     p.y = 0.03;
-    land(f, new THREE.Vector3(0, 1, 0), false);
+    land(f, new THREE.Vector3(0, 1, 0));
   } else if (Math.abs(p.x) > HALF_WIDTH - WAFER_R) {
-    land(f, new THREE.Vector3(-Math.sign(p.x), 0, 0), false);
+    land(f, new THREE.Vector3(-Math.sign(p.x), 0, 0));
   } else return true;
   return false;
 }
@@ -178,6 +192,7 @@ const eye = new THREE.Vector3(), look = new THREE.Vector3();
 function update(dt: number) {
   updateTweens(dt);
   dialogs.update(dt, pace());
+  if (dialogs.open.some((d) => d.age >= AT.ignored)) award('wont-fix');
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of spent) d.update(dt);
   cell.update(dt);

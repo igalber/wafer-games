@@ -1,0 +1,83 @@
+import { LASER, RICOCHET } from './balance';
+import { ICONS } from './icons';
+
+/** What the achievements ask for. The texts below use the same numbers. */
+export const AT = {
+  bonks: 1000,
+  /** GB. */
+  ram: 1024,
+  sic: 4,
+  blast: 6,
+  xray: 8,
+  litho: 20,
+  killAll: 30,
+  yieldWave: 5,
+  /** Or a wave cleared by weapons and one wafer would do. */
+  yieldTosses: 5,
+  edgeMetres: 1.5,
+  legacyWave: 5,
+  metres: 35,
+  injured: 3,
+  /** Seconds. */
+  queueTime: 60,
+  /** Throws in Practice without a miss. */
+  flawless: 20,
+  unknown: 5,
+  /** Misses in a row before the hit. */
+  retries: 3,
+  misses: 10,
+  /** Seconds. */
+  ignored: 120,
+};
+
+export type Badge = {
+  /** Saved, so keep it stable. */
+  id: string;
+  group: 'Zombie attack: progress' | 'Zombie attack: skill' | 'Olympics' | 'Practice' | 'Hidden';
+  title: string;
+  /** How to get it. Not shown for a hidden one until then. */
+  how: string;
+  icon: string;
+};
+const circle = (r: number) => `M${12 - r} 12a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
+
+export const BADGES = [
+  { id: 'first', group: 'Zombie attack: progress', title: 'First Silicon', how: 'Bonk your first zombie', icon: `${circle(9)}M12 3v18M3 12h18M5 7.5h14M5 16.5h14` },
+  { id: 'dual-arm', group: 'Zombie attack: progress', title: 'Dual Damascene', how: 'Unlock the second arm', icon: ICONS.arm },
+  { id: 'sil3', group: 'Zombie attack: progress', title: 'Safety Integrity Level 3', how: 'Own the light curtain, the protective bar and the safety mat', icon: 'M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5zM8.5 12l2.5 2.5 4.5-5' },
+  { id: 'ram', group: 'Zombie attack: progress', title: 'High-Bandwidth Memory', how: 'Earn 1 TB of RAM in total', icon: ICONS.yield },
+  { id: 'bonks', group: 'Zombie attack: progress', title: 'High-Volume Manufacturing', how: `Bonk ${AT.bonks} zombies in total`, icon: 'M3 21V10l6 4v-4l6 4V4h5v17z' },
+  { id: 'manager', group: 'Zombie attack: progress', title: 'Management Excursion', how: 'Beat the Shift Manager in wave 10', icon: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V13M14 7.5V13' },
+  { id: 'auditor', group: 'Zombie attack: progress', title: 'Audit Finding: Closed', how: 'Beat The Auditor in wave 30', icon: 'M6 4h12v17H6zM9 2h6v4H9zM9 13l2.5 2.5L16 10.5' },
+  { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
+
+  { id: 'sic', group: 'Zombie attack: skill', title: 'Wide Bandgap, Wider Gaps', how: `Slice ${AT.sic} zombies with one silicon carbide wafer`, icon: ICONS.sic },
+  { id: 'altic', group: 'Zombie attack: skill', title: 'Multi-Patterning', how: `Hit ${RICOCHET.bounces + 1} zombies with one AlTiC wafer`, icon: ICONS.ricochet },
+  { id: 'blast', group: 'Zombie attack: skill', title: 'Rapid Thermal Process', how: `Drop ${AT.blast} zombies with one explosive wafer`, icon: ICONS.explosive },
+  { id: 'plasma', group: 'Zombie attack: skill', title: 'Plasma Etch, Laser Finish', how: `Drop ${LASER.targets} plasma zombies with one laser shot`, icon: ICONS.laser },
+  { id: 'xray', group: 'Zombie attack: skill', title: 'Non-Destructive Testing', how: `Drop ${AT.xray} zombies with one X-ray flash`, icon: ICONS.xray },
+  { id: 'litho', group: 'Zombie attack: skill', title: 'Full-Field Exposure', how: `Drop ${AT.litho} zombies in one litho scan`, icon: ICONS.litho },
+  { id: 'kill-all', group: 'Zombie attack: skill', title: 'Wafer-Level Reset', how: `Drop ${AT.killAll} zombies with one Kill All`, icon: ICONS.killall },
+  { id: 'yield', group: 'Zombie attack: skill', title: '100% Yield', how: `Clear wave ${AT.yieldWave} or later without a miss, tossing at least ${AT.yieldTosses} wafers`, icon: 'M6 19L18 5M4.5 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M14.5 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0' },
+  { id: 'edge', group: 'Zombie attack: skill', title: 'Edge Exclusion', how: `Drop a zombie within ${AT.edgeMetres} m of the robot, with a wafer`, icon: `${circle(9)}${circle(5.5)}` },
+  { id: 'interlock', group: 'Zombie attack: skill', title: 'Triple Interlock', how: 'Trip all three safety devices in one wave, and still clear it', icon: ICONS.curtain },
+  { id: 'legacy', group: 'Zombie attack: skill', title: 'Legacy Node', how: `Reach wave ${AT.legacyWave} with no more than the first upgrade`, icon: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4' },
+  { id: 'wafers-only', group: 'Zombie attack: skill', title: 'No Tool of Record', how: 'Beat a boss with wafers only: no weapon fired, and no safety device touching it', icon: ICONS.toss },
+
+  { id: 'die-shot', group: 'Olympics', title: 'Die Shot', how: `Throw past ${AT.metres} m`, icon: 'M2 9h20v7H2zM6 9v3M10 9v4M14 9v3M18 9v4' },
+  { id: 'zero-defects', group: 'Olympics', title: 'Zero Defects', how: 'Finish a lot with nobody injured', icon: 'M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 21v-2a7 7 0 0 1 14 0v2' },
+
+  { id: 'all-errors', group: 'Practice', title: 'All Alarms Acknowledged', how: 'Close every kind of error message in one session', icon: 'M5 17h14M7 17v-6a5 5 0 0 1 10 0v6M10 20h4M9 12l2 2 4-4' },
+  { id: 'flawless', group: 'Practice', title: 'Six Sigma, Sample of 20', how: `Keep 100% accuracy for the first ${AT.flawless} throws of a session`, icon: ICONS.align },
+  { id: 'retry', group: 'Practice', title: 'Abort, Retry, Yeet', how: `Close an error right after ${AT.retries} misses in a row`, icon: ICONS.auto },
+  { id: 'unknown', group: 'Practice', title: 'Root Cause: Unknown', how: `Close ${AT.unknown} unknown errors in one session`, icon: 'M12 3l10 18H2zM12 10v5M12 18v.01' },
+
+  { id: 'ehs', group: 'Hidden', title: 'EHS Would Like a Word', how: `Injure ${AT.injured} people in one lot`, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
+  { id: 'scrapped', group: 'Hidden', title: 'Scrapped at Incoming', how: 'Lose in wave 1', icon: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7' },
+  { id: 'queue-time', group: 'Hidden', title: 'Queue Time Violation', how: `Hold one wafer for ${AT.queueTime} seconds of a wave`, icon: `${circle(9)}M12 6v6l4 3` },
+  { id: 'fly', group: 'Hidden', title: 'Using a Fab to Kill a Fly', how: 'Use Kill All on a single zombie', icon: 'M12 8c2 0 3 2 3 5s-1 6-3 6-3-3-3-6 1-5 3-5zM9 11L4 6v6zM15 11l5-5v6zM10 8L8 4M14 8l2-4' },
+  { id: 'negative-yield', group: 'Hidden', title: 'Negative Yield', how: 'Finish an Olympics lot below 0 m', icon: `${circle(9)}M8 12h8` },
+  { id: 'no-repro', group: 'Hidden', title: 'Could Not Reproduce', how: `Miss ${AT.misses} throws in a row in Practice`, icon: `${circle(9)}M6 6l12 12` },
+  { id: 'wont-fix', group: 'Hidden', title: "Known Issue, Won't Fix", how: `Leave an error message open for ${AT.ignored / 60} minutes`, icon: 'M4 5h16v14H4zM4 9h16M9 12l6 5M15 12l-6 5' },
+] as const satisfies readonly Badge[];
+export type BadgeId = (typeof BADGES)[number]['id'];

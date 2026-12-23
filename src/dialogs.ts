@@ -6,7 +6,7 @@ import { WAFER_R } from './wafer';
 /* The targets of Practice: WinForms error messages that drift around the corridor. */
 
 type Icon = 'stop' | 'warning';
-const MESSAGES: { text: string; icon: Icon; buttons: string[] }[] = [
+export const MESSAGES: { text: string; icon: Icon; buttons: string[] }[] = [
   { text: 'Database Error', icon: 'stop', buttons: ['Abort', 'Retry', 'Ignore'] },
   { text: 'Alignment Failed', icon: 'warning', buttons: ['Retry', 'Cancel'] },
   { text: 'Host Error', icon: 'stop', buttons: ['OK'] },
@@ -115,6 +115,8 @@ export class Dialog {
   /** Closed ones fall over and are then removed. */
   closed = false;
   gone = false;
+  /** Seconds it has been open. */
+  age = 0;
   private drift = pick(DRIFTS);
   private phase = Math.random() * Math.PI * 2;
   private size = 0;
@@ -153,6 +155,7 @@ export class Dialog {
   update(dt: number, pace: number) {
     const { position: p, rotation: r } = this.mesh;
     if (!this.closed) {
+      this.age += dt;
       this.phase += dt * pace * this.drift.speed;
       this.size = damp(this.size, 1, 12, dt);
       this.mesh.scale.set(this.width * this.size, this.width * this.size, DEPTH);

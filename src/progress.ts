@@ -39,6 +39,8 @@ load();
 export const progress = {
   get ram() { return ram; },
   get count() { return owned.size; },
+  /** All RAM ever earned: what is left, and what the unlocked nodes cost. */
+  get lifetime() { return [...owned].reduce((sum, n) => sum + n.price, ram); },
   owns: (n: WebNode) => owned.has(n),
   /** Unlocked nodes and the ones right after them; the rest stays hidden. */
   visible: (n: WebNode) => n === WEB || owned.has(parents.get(n)!),

@@ -101,6 +101,8 @@ export const sfx = {
   ion: () => tone('sine', 2400, 1300, 0.22, 0.05),
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
+  /** An achievement. */
+  award: () => [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.4, 0.16, i * 0.09)),
   alarm: () => { for (let i = 0; i < 3; i++) tone('square', 520, 390, 0.28, 0.07, i * 0.36); },
   over: () => {
     tone('sine', 95, 38, 0.6, 0.9);
