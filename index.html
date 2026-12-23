@@ -86,7 +86,7 @@
           <button id="play-olympics" type="button"><b>Olympics</b><em id="menu-far"></em><span>Toss wafers as far down the fab as you can. No zombies, and mind the people.</span></button>
         </div>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
-        <p id="about">Made with AI Love by Igal Livne</p>
+        <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
       </section>
     </div>
     <dialog id="share" class="panel" aria-labelledby="share-title">
@@ -95,6 +95,21 @@
       <div id="share-link" class="share" role="group" aria-label="Share your result">
         <a id="share-save" download="wafer-games.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Save image</b></a>
       </div>
+    </dialog>
+    <dialog id="tfs" class="panel" aria-labelledby="tfs-title">
+      <header><h1 id="tfs-title">Open TFS</h1><button id="tfs-close" class="corner" type="button">Close</button></header>
+      <form id="tfs-form">
+        <p>Found a bug, or have an idea? It goes straight to the developer.</p>
+        <div class="kinds" role="radiogroup" aria-label="Kind of report">
+          <label><input type="radio" name="kind" value="bug" checked /> Bug</label>
+          <label><input type="radio" name="kind" value="idea" /> Idea</label>
+        </div>
+        <label>Title<input name="title" maxlength="100" pattern=".*\S.*" title="A few words" required autocomplete="off" /></label>
+        <label>What happened, or what should? (optional)<textarea name="description" maxlength="3000" rows="4"></textarea></label>
+        <small>Your browser, screen size and game progress are sent with it. Leave out personal details.</small>
+        <button id="tfs-send" class="primary" type="submit">Send</button>
+        <p id="tfs-status" role="status"></p>
+      </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
