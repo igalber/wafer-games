@@ -97,11 +97,11 @@ export class Foup {
   }
 }
 
-const vehicle = white.clone(), stripe = new THREE.MeshBasicMaterial({ color: 0x5ad1ff });
+const vehicle = white.clone(), claw = dark.clone(), stripe = new THREE.MeshBasicMaterial({ color: 0x5ad1ff });
 export const railMat = new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 });
 /** For a camera above the hoists and their rails, which then hang between it and the corridor. */
 export function seeThrough(on: boolean) {
-  for (const m of [vehicle, stripe, railMat]) {
+  for (const m of [vehicle, claw, stripe, railMat]) {
     m.transparent = on;
     m.opacity = on ? 0.22 : 1;
     m.depthWrite = !on;
@@ -123,7 +123,7 @@ export class Hoist {
       this.belts.push(b);
       this.root.add(b);
     }
-    this.gripper.add(box(1, 0.14, 1, dark));
+    this.gripper.add(box(1, 0.14, 1, claw));
     this.root.add(this.gripper);
     this.root.position.x = PARK_X;
     this.setGrip(HANG_Y);

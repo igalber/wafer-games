@@ -1,3 +1,4 @@
+import { lab } from './lab';
 import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
@@ -32,9 +33,10 @@ function load() {
   }
 }
 function save() {
+  if (lab.on) return;
   try { localStorage.setItem(KEY, JSON.stringify({ ram, owned: [...owned].map((n) => n.id) })); } catch { /* storage may be blocked */ }
 }
-load();
+if (lab.on) { if (lab.full) for (const n of nodes) owned.add(n); } else load();
 
 export const progress = {
   get ram() { return ram; },

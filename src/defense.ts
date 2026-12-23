@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AT, award, checkProgress, countBonk } from './achievements';
+import { lab } from './lab';
 import { frame, groundAt, headingOf, makeAimLine, MAX_YAW } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
@@ -183,6 +184,10 @@ function openTree() {
 }
 function startRun() {
   reset();
+  if (lab.full) {
+    wave = 12;
+    refresh();
+  }
   phase = 'ready';
 }
 function startWave() {
@@ -622,7 +627,7 @@ function key(k: string) {
 /* ---------- Loop ---------- */
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
 /** Pixels taken by the progress bar, the FOUP buttons and the row of weapons. */
-const resize = (portrait: boolean) => frame(eye, look, portrait, cell.stations.length || 1,
+const resize = (portrait: boolean) => lab.frame(eye, look) || frame(eye, look, portrait, cell.stations.length || 1,
   lots.choice ? 172 : 114, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
 
 function update(dt: number) {
@@ -641,6 +646,7 @@ function update(dt: number) {
   cell.update(dt);
   traffic.update(dt);
   shake = Math.max(0, shake - dt);
+  lab.follow(eye, look, dt, robot.loaded >= 0, cell.ready && (robot.free < 0 || !cell.has('open')));
   camera.position.copy(eye);
   if (shake > 0) camera.position.add(v3.randomDirection().multiplyScalar(shake * 0.5));
   camera.lookAt(look);
@@ -669,6 +675,8 @@ function drawHud() {
     b.style.setProperty('--charge', String(1 - t.cool / t.reload));
   }
 }
+
+lab.mount(() => resize(isPortrait()));
 
 export const defense: Mode = { root, hud: $('hud-defense'), start: openTree, stop: reset, update, resize, down, move, up, cancel, key };
 
