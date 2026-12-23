@@ -17,6 +17,7 @@ Play it at https://wafer-games.pages.dev/
     npm install
     npm run dev      # local development
     npm run build    # type-check and bundle to dist/
+    npm test         # unit and browser tests; once before: npx playwright install chromium
 
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 

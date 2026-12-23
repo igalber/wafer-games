@@ -34,7 +34,9 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- There are no automated tests or linter.
+- `npm test`: type-checks the tests, then runs all of them (Playwright; about 2 minutes, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
+- `.github/workflows/test.yml` runs `npm test` on every pull request and on `main`. A pull request that changes behaviour adds or updates tests for it.
+- There is no linter.
 
 ## Code map
 
@@ -62,6 +64,8 @@ It must work with both touch and mouse.
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
+- `tests/unit/`: balance, flight, tweens, in Node; only for modules that do not touch the page when imported
+- `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.
@@ -70,12 +74,12 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 ## Status (2026-12-23)
 
-All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result (with a stubbed system share sheet).
+All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result.
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
 A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
 In Practice, scripted throws hit, miss and count correctly; how hard it is for people is not known.
-Not yet checked: sound, the real system share sheet, real touch devices, frame rate on phones, balance with real people.
+Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`.
 
 ## Conventions and gotchas
@@ -87,7 +91,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
-- A share link cannot carry a picture: WhatsApp, X, Facebook and LinkedIn links show the `og:` preview. Only the system share sheet sends the result picture; elsewhere players save or copy it.
+- The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A link cannot carry a picture, so WhatsApp shows the `og:` preview; players save the result picture from the dialog (Save image) and attach it themselves.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
