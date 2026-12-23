@@ -24,6 +24,7 @@ Play it at https://wafer-games.pages.dev/
 
 | File | What it holds |
 | --- | --- |
+| `src/boot.ts` | Loading screen, then starts the game |
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
 | `src/defense.ts` | Zombie attack |

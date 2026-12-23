@@ -93,8 +93,8 @@ resize();
 defense.start();
 openMenu();
 
-let last = performance.now();
-renderer.setAnimationLoop((now) => {
+let last = 0;
+function frame(now: number) {
   const dt = Math.min(Math.max(0, now - last) / 1000, 0.05);
   last = now;
   if (!paused() || !playing) {
@@ -102,4 +102,21 @@ renderer.setAnimationLoop((now) => {
     bays.update(dt);
   }
   renderer.render(scene, camera);
-});
+}
+
+/** Compiles the shaders of both modes and draws the first frames, the slowest ones, while the loading screen still covers them. */
+async function prepare() {
+  // The limit is for a graphics driver that never reports back; the first frame then compiles whatever is missing.
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, 8000))]);
+  last = performance.now();
+  // The graphics card may only finish the work of the first frame during the next ones.
+  await new Promise<void>((done) => {
+    let frames = 0;
+    renderer.setAnimationLoop((now) => {
+      frame(now);
+      if (++frames === 4) done();
+    });
+  });
+}
+/** Resolves when the game can be played; see boot.ts. */
+export const ready = prepare();

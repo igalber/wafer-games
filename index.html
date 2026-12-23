@@ -22,7 +22,7 @@
   </head>
   <body>
     <canvas id="scene" aria-label="Wafer Games 3D scene"></canvas>
-    <div id="hud">
+    <div id="hud" inert>
       <div id="hud-defense" hidden>
       <div id="flash" aria-hidden="true"></div>
       <div id="pops" aria-hidden="true"></div>
@@ -96,6 +96,18 @@
         <a id="share-save" download="wafer-games.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10.5l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Save image</b></a>
       </div>
     </dialog>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="loading">
+      <div class="aligner" aria-hidden="true"><i></i></div>
+      <p role="status">Loading</p>
+      <ul aria-hidden="true">
+        <li style="--i: 0">Aligning wafer</li>
+        <li style="--i: 1">Carrier mapping in progress</li>
+        <li style="--i: 2">Waiting for 200 ms delay</li>
+        <li style="--i: 3">Loading error database</li>
+        <li style="--i: 4">Connecting to host</li>
+        <li style="--i: 5">Analyzing results</li>
+      </ul>
+    </div>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>
