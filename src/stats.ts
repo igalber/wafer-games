@@ -1,0 +1,109 @@
+import { BADGES } from './badges';
+import { TRACKS } from './balance';
+import { STATS_KEY } from './diagnostics';
+import { nodes } from './progress';
+
+/* The owner's page with the play statistics, at /stats. The numbers come from functions/api/diagnostics.ts, which asks for the key.
+   Texts from there may have been sent by anyone, so they only ever go into textContent. */
+
+type Row = Record<string, any>;
+const $ = (id: string) => document.getElementById(id)!;
+const login = $('login'), key = $('key') as HTMLInputElement, days = $('days') as HTMLSelectElement, message = $('message'), stats = $('stats');
+
+const whole = (n: number | null) => Math.round(n ?? 0).toLocaleString('en');
+const span = (s: number | null) => (!s ? '0 min' : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
+const share = (n: number, of: number) => `${of ? Math.round((n / of) * 100) : 0}%`;
+const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
+const WAYS: Record<string, string> = { whatsapp: 'WhatsApp', link: 'Copy link', picture: 'Save image' };
+
+function element(tag: string, text = '') {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  return e;
+}
+/** Each line is a name, its value for the bar, and what to write next to it. */
+function section(title: string, about: string, lines: [string, number, string][]) {
+  const box = element('section'), rows = element('div'), table = element('table'), most = Math.max(...lines.map((l) => l[1]));
+  rows.className = 'rows';
+  for (const [name, value, text] of lines) {
+    const tr = element('tr'), th = element('th', name), bar = element('i');
+    th.setAttribute('scope', 'row');
+    bar.style.width = `${most > 0 ? (value / most) * 100 : 0}%`;
+    th.append(bar);
+    tr.append(th, element('td', text));
+    table.append(tr);
+  }
+  rows.append(lines.length ? table : element('p', 'Nothing yet'));
+  box.append(element('h2', title), element('p', about), rows);
+  return box;
+}
+function draw(s: Record<string, Row[]>) {
+  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0];
+  const tiles = element('dl');
+  for (const [name, text] of [
+    ['Players', whole(total.players)], ['New players', whole(total.fresh)], ['Came back another day', whole(total.returned)],
+    ['Visits', whole(total.visits)], ['Time played', span(s.modes.reduce((sum, m) => sum + m.seconds, 0))], ['Average load', `${(total.load ?? 0).toFixed(1)} s`],
+    ['Best score', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
+  ]) {
+    const div = element('div');
+    div.append(element('dt', name), element('dd', text));
+    tiles.append(div);
+  }
+  /** All of a list, with those nobody has. */
+  const reached = (list: { id: string; name: string }[], got: Row[]) => list
+    .map(({ id, name }) => ({ name, n: Number(got.find((g) => g.id === id)?.players ?? 0) }))
+    .sort((a, b) => b.n - a.n).map(({ name, n }): [string, number, string] => [name, n, `${whole(n)} · ${share(n, total.players)}`]);
+  /** Upgrades that improve the same thing are told apart by the number in their id. */
+  const upgrades = nodes.map((n) => ({ id: n.id, name: `${TRACKS[n.track].name} (${n.id})` }));
+  stats.replaceChildren(tiles,
+    section('Modes', 'Players, times started, time played', s.modes.map((m) => [MODES[m.mode] ?? m.mode, m.players, `${whole(m.players)} · ${whole(m.plays)}× · ${span(m.seconds)}`])),
+    section('Players per day', 'Days in UTC', s.days.map((d) => [d.day, d.players, whole(d.players)])),
+    section('Zombie attack: where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, whole(w.runs)])),
+    section('Achievements', 'Players who have earned each', reached(BADGES.map((b) => ({ id: b.id, name: b.title })), s.badges)),
+    section('Upgrades', 'Players who have unlocked each', reached(upgrades, s.upgrades)),
+    section('Olympics and Practice', 'Totals and averages', [
+      ['Olympics: lots finished', 0, whole(lots.lots)], ['Olympics: longest throw of a lot', 0, `${(lots.best ?? 0).toFixed(1)} m`], ['Olympics: injured in a lot', 0, (lots.injured ?? 0).toFixed(1)],
+      ['Practice: throws', 0, whole(practice.thrown)], ['Practice: accuracy', 0, share(practice.closed ?? 0, practice.thrown ?? 0)],
+    ]),
+    section('Devices', 'Players, frames per second, players below 30', s.devices.map((d) => [d.touch ? 'Touch' : 'Mouse', d.players, `${whole(d.players)} · ${d.fps === null ? '–' : whole(d.fps)} fps · ${whole(d.slow)} slow`])),
+    section('Countries', 'Players', s.countries.map((c) => [c.country || 'Unknown', c.players, whole(c.players)])),
+    section('Shares', 'Taps on a share button', s.shares.map((w) => [WAYS[w.way] ?? String(w.way), w.times, whole(w.times)])),
+    section('Errors', 'Players affected, times, last seen', s.errors.map((e) => [String(e.message), e.players, `${whole(e.players)} · ${whole(e.times)}× · ${new Date(e.last).toISOString().slice(0, 10)}`])),
+  );
+}
+
+/** Counts the requests, so that a slow answer does not replace a newer one. */
+let asked = 0;
+async function load() {
+  const saved = localStorage.getItem(STATS_KEY);
+  login.hidden = !!saved;
+  $('period').hidden = !saved;
+  if (!saved) return;
+  const mine = ++asked;
+  message.textContent = 'Loading…';
+  try {
+    const answer = await fetch(`api/diagnostics?days=${days.value}`, { headers: { Authorization: `Bearer ${saved}` } });
+    if (mine !== asked) return;
+    if (answer.status === 401) {
+      localStorage.removeItem(STATS_KEY);
+      await load();
+      message.textContent = 'That key is not right.';
+      return;
+    }
+    if (answer.status === 503) throw new Error('The database or the key is not set up in Cloudflare Pages; see README.md.');
+    if (!answer.ok) throw new Error(`The server answered ${answer.status}.`);
+    const result = await answer.json();
+    if (mine !== asked) return;
+    draw(result);
+    message.textContent = 'Games played in this browser are not counted while the key is saved in it.';
+  } catch (e) {
+    if (mine === asked) message.textContent = `The statistics could not be loaded. ${e instanceof Error ? e.message : ''}`;
+  }
+}
+login.addEventListener('submit', (e) => {
+  e.preventDefault();
+  localStorage.setItem(STATS_KEY, key.value.trim());
+  void load();
+});
+days.addEventListener('change', () => void load());
+void load();

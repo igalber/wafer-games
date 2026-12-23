@@ -101,6 +101,7 @@ function item(b: (typeof BADGES)[number]) {
   return li;
 }
 export const achievements = {
+  get earned() { return [...done]; },
   /** Shows on the menu how many have been earned. */
   count() { $('badge-count').textContent = `${done.size} of ${BADGES.length}`; },
   open() {

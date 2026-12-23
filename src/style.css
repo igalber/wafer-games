@@ -106,6 +106,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 .share button, .share a { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 auto; min-height: 44px; padding: 0 8px; border-radius: 6px; border: 1px solid #ffffff38; background: #1b2732; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
 .panel #about { margin: 0; text-align: right; font-size: 13px; color: #c9d5dd; }
+.panel #privacy { margin: 10px 0 0; font-size: 12px; color: #a9b4bc; }
 #menu-title { font-size: 34px; }
 #resume { margin-top: 16px; }
 .primary { width: 100%; min-height: 48px; border: 0; border-radius: 6px; background: #ffc247; color: #14100a; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
