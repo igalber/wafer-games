@@ -31,7 +31,7 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: type-checks the tests, then runs all of them (Playwright; about 2 minutes, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
+- `npm test`: type-checks the tests, then runs all of them (Playwright; about a minute, longer on GitHub, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
 - `.github/workflows/test.yml` runs `npm test` on every pull request and on `main`. A pull request that changes behaviour adds or updates tests for it.
 - There is no linter.
 

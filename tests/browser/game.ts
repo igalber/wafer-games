@@ -9,6 +9,10 @@ export const test = base.extend<{ watch: void }>({
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(() => {
+      // Drawing on the CPU takes nearly all of the time, so leave a pause after each frame. The game is stepped by `update` anyway.
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (f) => window.setTimeout(() => frame(f), 400);
+      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
       let s = 12345;
       Math.random = () => { // mulberry32
         s = (s + 0x6d2b79f5) | 0;
@@ -22,6 +26,9 @@ export const test = base.extend<{ watch: void }>({
   }, { auto: true }],
 });
 export { expect };
+
+/** Waits until the page has drawn what it shows now. */
+export const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 /** Opens the page with this progress saved. */
 export async function open(page: Page, saved?: { ram: number; owned: string[] }) {
