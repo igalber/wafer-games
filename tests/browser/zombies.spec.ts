@@ -132,6 +132,32 @@ test('zombies differ, and the hazard colours the suit but not the skin and teeth
   expect(seen.sums).toEqual([0, 1]);
 });
 
+test('the body stays on the legs while walking and after falling', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  const off = await page.evaluate(() => {
+    const { zombies, eye } = (window as any).game;
+    zombies.clear();
+    zombies.spawn(4, 'walker', eye.clone().set(0, 0, -60));
+    const [z] = zombies.walking;
+    let most = 0;
+    const watch = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        zombies.update(1 / 30);
+        const [left, right] = z.legs.map((l: any) => l.getWorldPosition(eye.clone()));
+        // Where the torso has its hips, against the middle between the legs.
+        most = Math.max(most, z.torso.localToWorld(eye.clone().set(0, z.legs[0].position.y, 0)).distanceTo(left.add(right).multiplyScalar(0.5)));
+      }
+    };
+    watch(3);
+    zombies.drop(z, z.push.clone().set(0, -1), 'wafer');
+    watch(2);
+    zombies.clear();
+    return most;
+  });
+  expect(off).toBeLessThan(0.01);
+});
+
 test('a wafer to the head scores double, says so, and earns its achievement', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');

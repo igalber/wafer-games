@@ -436,7 +436,8 @@ export class Zombie {
     }
     const sway = Math.sin(this.gait);
     this.root.rotation.y += turn(this.root.rotation.y, yaw + sway * 0.16) * (1 - Math.exp(-6 * dt));
-    this.torso.rotation.set(0.16 + Math.abs(sway) * 0.06, 0, sway * 0.11);
+    this.torso.rotation.set(0.24 + Math.abs(sway) * 0.06, 0, sway * 0.11);
+    this.seat();
     this.head.rotation.set(0.1 + Math.sin(this.gait * 0.7) * 0.12, Math.sin(this.gait * 0.4) * 0.2, this.tilt * 0.8 + sway * 0.16);
     for (const i of [0, 1]) {
       const swing = Math.sin(this.gait + i * Math.PI);
@@ -450,6 +451,11 @@ export class Zombie {
     this.jaw.rotation.x = 0.22 + Math.sin(this.gait * 1.7) * 0.2;
     // Bouncy, like a cartoon.
     p.y = Math.abs(Math.cos(this.gait)) * 0.16;
+  }
+
+  /** Keeps the torso on the legs: it is modelled from the floor up, but has to bend at the hips. */
+  private seat() {
+    this.torso.position.set(0, -HIP, 0).applyEuler(this.torso.rotation).y += HIP;
   }
 
   /** Falls backwards, twitches, then sinks away. */
@@ -474,6 +480,7 @@ export class Zombie {
       o.rotation.set(lerp(o.rotation.x, rx, f), lerp(o.rotation.y, y, f), lerp(o.rotation.z, z, f));
     };
     pose(this.torso, 0);
+    this.seat();
     pose(this.head, 0.1, this.tilt * 1.5);
     pose(this.jaw, 0.5);
     pose(this.legs[0], 0.05, 0, -0.16);
