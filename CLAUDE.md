@@ -56,6 +56,7 @@ It must work with both touch and mouse.
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that both modes open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
+- `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.
@@ -80,6 +81,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
 - The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A link cannot carry a picture, so WhatsApp shows the `og:` preview; players save the result picture from the dialog (Save image) and attach it themselves.
+- Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is private, so players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
