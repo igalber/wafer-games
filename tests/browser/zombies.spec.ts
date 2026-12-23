@@ -1,0 +1,90 @@
+import { WEB, type WebNode } from '../../src/balance';
+import { expect, open, pass, play, state, test } from './game';
+
+test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  await expect(page.locator('#tree')).toBeVisible();
+  await page.click('#run');
+  expect((await state(page)).phase).toBe('ready');
+
+  await play(page, 'game', '#over', 900);
+  await expect(page.locator('#over')).toBeVisible();
+  const end = await state(page);
+  expect(end.phase).toBe('over');
+  expect(end.kills).toBeGreaterThan(0);
+  expect(end.score).toBeGreaterThan(0);
+  expect(end.earned).toBeGreaterThanOrEqual(8); // Enough for the first node.
+
+  await page.click('#again');
+  await expect(page.locator('#tree')).toBeVisible();
+  const banked = await page.evaluate(() => (window as any).game.progress.ram);
+  expect(banked).toBe(end.earned);
+  await page.click('#buy');
+  await page.reload();
+  const kept = await page.evaluate(() => {
+    const { progress } = (window as any).game;
+    return { ram: progress.ram, count: progress.count, servo: progress.level('servo') };
+  });
+  expect(kept).toEqual({ ram: end.earned - 8, count: 1, servo: 1 });
+});
+
+test('zombies wait for the first wafer', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  await page.click('#run');
+  await pass(page, 'game', 60);
+  expect(await state(page)).toMatchObject({ phase: 'ready', walking: 0 });
+});
+
+const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
+
+test('with every upgrade, each weapon works and the boss can be beaten', async ({ page }) => {
+  await open(page, { ram: 0, owned: all(WEB) });
+  await page.click('#play-defense');
+  await page.click('#run');
+  const result = await page.evaluate(async () => {
+    const g = (window as any).game;
+    const pass = async (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        g.update(1 / 30);
+        for (let k = 0; k < 8; k++) await null;
+      }
+    };
+    const kills: Record<string, number> = {};
+    const setup = { ports: g.stations.length, dual: g.robot.dual };
+    for (const weapon of ['laser', 'xray', 'litho', 'killall']) {
+      g.startRun();
+      g.wave = 9;
+      g.startWave();
+      await pass(6);
+      g.fire(weapon);
+      if (weapon === 'laser' || weapon === 'xray') g.autoStep(); // Fires what is being aimed.
+      await pass(1.5);
+      kills[weapon] = g.state.kills;
+    }
+    // The chill slows those who are there, without killing.
+    g.startRun();
+    g.wave = 9;
+    g.startWave();
+    await pass(4);
+    const z = g.zombies.walking[0];
+    const walked = async () => { const from = z.distance; await pass(1); return from - z.distance; };
+    const normal = await walked();
+    g.fire('cryo');
+    const chilled = await walked();
+
+    g.startRun();
+    g.wave = 10;
+    g.startWave();
+    const boss = !!g.boss;
+    await pass(3);
+    g.fire('killall');
+    await pass(2);
+    return { ...setup, kills, normal, chilled, boss, beaten: !g.boss, phase: g.state.phase };
+  });
+  expect(result).toMatchObject({ ports: 4, dual: true, boss: true, beaten: true, phase: 'wave' });
+  expect(result.kills.laser).toBeGreaterThanOrEqual(3);
+  for (const weapon of ['xray', 'litho', 'killall']) expect(result.kills[weapon], weapon).toBeGreaterThan(0);
+  expect(result.chilled).toBeLessThan(result.normal * 0.6);
+});
