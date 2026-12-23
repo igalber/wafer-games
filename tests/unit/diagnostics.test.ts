@@ -45,20 +45,22 @@ test('events are summed up per player, mode and result', async () => {
   expect(await send({ player: ANN, name: 'visit', data: { load: 2 }, state: nothing })).toBe(204);
   await send({ player: ANN, name: 'play', mode: 'defense', state: nothing });
   await send({ player: ANN, name: 'run', mode: 'defense', data: { wave: 4, score: 900, kills: 20, seconds: 100 }, state: { ...nothing, badges: ['first'], upgrades: ['servo1'], score: 900 } });
-  await send({ player: ANN, name: 'time', mode: 'defense', data: { seconds: 120, fps: 60 }, state: { ...nothing, badges: ['first', 'edge'], upgrades: ['servo1'], score: 900 } });
+  await send({ player: ANN, name: 'time', mode: 'defense', data: { seconds: 120, fps: 60, silicon: 12, explosive: 3, bonked: 9 }, state: { ...nothing, badges: ['first', 'edge'], upgrades: ['servo1'], score: 900 } });
   await send({ player: BOB, name: 'visit', touch: true, data: { load: 4 }, state: { ...nothing, badges: ['first'] } });
   await send({ player: BOB, name: 'play', mode: 'practice', touch: true, state: { ...nothing, badges: ['first'] } });
   await send({ player: BOB, name: 'time', mode: 'practice', touch: true, data: { seconds: 60, fps: 20, thrown: 10, closed: 4 }, state: { ...nothing, badges: ['first'] } });
   await send({ player: BOB, name: 'lot', mode: 'olympics', touch: true, data: { best: 30, total: 100, injured: 1 }, state: nothing });
+  await send({ player: BOB, name: 'time', mode: 'olympics', touch: true, data: { seconds: 60, fps: 20, silicon: 8, injured: 2 }, state: nothing });
   await send({ player: BOB, name: 'share', touch: true, data: { way: 'link' }, state: { ...nothing, badges: ['first'] } });
 
   const s = await read();
   expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, load: 3, score: 900 });
   expect(s.days).toHaveLength(1);
-  expect(s.modes).toEqual(expect.arrayContaining([{ mode: 'defense', players: 1, plays: 1, seconds: 120 }, { mode: 'practice', players: 1, plays: 1, seconds: 60 }]));
+  expect(s.modes).toEqual(expect.arrayContaining([{ mode: 'defense', players: 1, plays: 1, seconds: 120 }, { mode: 'olympics', players: 1, plays: 0, seconds: 60 }, { mode: 'practice', players: 1, plays: 1, seconds: 60 }]));
   expect(s.runs).toEqual([{ runs: 1, seconds: 100, kills: 20 }]);
   expect(s.waves).toEqual([{ wave: 4, runs: 1 }]);
   expect(s.lots).toEqual([{ lots: 1, best: 30, injured: 1 }]);
+  expect(s.counts).toEqual([{ silicon: 20, explosive: 3, ricochet: null, sic: null, bonked: 9, injured: 2 }]);
   expect(s.practice).toEqual([{ thrown: 10, closed: 4 }]);
   expect(s.badges).toEqual(expect.arrayContaining([{ id: 'first', players: 2 }, { id: 'edge', players: 1 }]));
   expect(s.upgrades).toEqual([{ id: 'servo1', players: 1 }]);

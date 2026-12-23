@@ -14,6 +14,8 @@ const whole = (n: number | null) => Math.round(n ?? 0).toLocaleString('en');
 const span = (s: number | null) => (!s ? '0 min' : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
 const share = (n: number, of: number) => `${of ? Math.round((n / of) * 100) : 0}%`;
 const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
+/** The key of each type of wafer in the counts, and its name in the game. */
+const WAFERS: Record<string, string> = { silicon: 'Silicon', explosive: 'Explosive', ricochet: 'AlTiC', sic: 'SiC', thrown: 'Dummy (Practice)' };
 const WAYS: Record<string, string> = { whatsapp: 'WhatsApp', link: 'Copy link', picture: 'Save image' };
 
 function element(tag: string, text = '') {
@@ -38,12 +40,15 @@ function section(title: string, about: string, lines: [string, number, string][]
   return box;
 }
 function draw(s: Record<string, Row[]>) {
-  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0];
+  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0], counts = s.counts[0];
+  const wafers = Object.entries(WAFERS).map(([key, name]) => ({ name, n: Number({ ...counts, ...practice }[key] ?? 0) }));
+  const tossed = wafers.reduce((sum, w) => sum + w.n, 0);
   const tiles = element('dl');
   for (const [name, text] of [
     ['Players', whole(total.players)], ['New players', whole(total.fresh)], ['Came back another day', whole(total.returned)],
     ['Visits', whole(total.visits)], ['Time played', span(s.modes.reduce((sum, m) => sum + m.seconds, 0))], ['Average load', `${(total.load ?? 0).toFixed(1)} s`],
     ['Best score', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
+    ['Wafers tossed', whole(tossed)], ['Zombies bonked', whole(counts.bonked)], ['Workers hit', whole(counts.injured)],
   ]) {
     const div = element('div');
     div.append(element('dt', name), element('dd', text));
@@ -59,6 +64,7 @@ function draw(s: Record<string, Row[]>) {
     section('Modes', 'Players, times started, time played', s.modes.map((m) => [MODES[m.mode] ?? m.mode, m.players, `${whole(m.players)} · ${whole(m.plays)}× · ${span(m.seconds)}`])),
     section('Players per day', 'Days in UTC', s.days.map((d) => [d.day, d.players, whole(d.players)])),
     section('Zombie attack: where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, whole(w.runs)])),
+    section('Wafers tossed', 'By type, in all modes', wafers.map(({ name, n }) => [name, n, `${whole(n)} · ${share(n, tossed)}`])),
     section('Achievements', 'Players who have earned each', reached(BADGES.map((b) => ({ id: b.id, name: b.title })), s.badges)),
     section('Upgrades', 'Players who have unlocked each', reached(upgrades, s.upgrades)),
     section('Olympics and Practice', 'Totals and averages', [
