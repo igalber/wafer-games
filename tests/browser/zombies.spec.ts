@@ -4,8 +4,7 @@ import { expect, loaded, open, pass, play, state, test } from './game';
 test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
-  await expect(page.locator('#tree')).toBeVisible();
-  await page.click('#run');
+  await expect(page.locator('#tree')).toBeHidden(); // Nothing to buy yet.
   expect((await state(page)).phase).toBe('ready');
 
   await play(page, 'game', '#over', 900);
@@ -30,10 +29,19 @@ test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept
   expect(kept).toEqual({ ram: end.earned - 8, count: 1, servo: 1 });
 });
 
+test('the upgrades come first as soon as any RAM has been earned', async ({ page }) => {
+  await open(page, { ram: 1, owned: [] });
+  await page.click('#play-defense');
+  await expect(page.locator('#tree')).toBeVisible();
+  expect((await state(page)).phase).toBe('tree');
+  await page.click('#run');
+  await expect(page.locator('#tree')).toBeHidden();
+  expect((await state(page)).phase).toBe('ready');
+});
+
 test('zombies wait for the first wafer', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
-  await page.click('#run');
   await pass(page, 'game', 60);
   expect(await state(page)).toMatchObject({ phase: 'ready', walking: 0 });
 });
@@ -93,7 +101,6 @@ test('with every upgrade, each weapon works and the boss can be beaten', async (
 test('a wafer to the head scores double, says so, and earns its achievement', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
-  await page.click('#run');
   /** Tosses at a zombie 12 m away that stands still. */
   const toss = (loft: number) => page.evaluate(async (loft) => {
     const g = (window as any).game;

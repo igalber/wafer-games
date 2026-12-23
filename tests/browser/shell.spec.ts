@@ -3,7 +3,6 @@ import { expect, open, state, test } from './game';
 test('pausing stops the game, and resuming goes on with it', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
-  await page.click('#run');
   await page.evaluate(() => (window as any).game.startWave());
   await expect.poll(async () => (await state(page)).walking).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
@@ -20,7 +19,6 @@ test('pausing stops the game, and resuming goes on with it', async ({ page }) =>
 test('switching modes swaps the HUD and leaves nothing running', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
-  await page.click('#run');
   await page.evaluate(() => (window as any).game.startWave());
   await page.click('#pause');
   await page.click('#play-olympics');

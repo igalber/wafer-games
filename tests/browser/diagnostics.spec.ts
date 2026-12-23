@@ -24,7 +24,6 @@ test('a visit, the mode, a finished run and the time played are reported', async
   await expect.poll(() => find('visit')?.data.load).toBeGreaterThan(0);
   await page.click('#play-defense');
   await expect.poll(() => find('play', 'defense')).toBeTruthy();
-  await page.click('#run');
   await play(page, 'game', '#over', 900);
   await expect.poll(() => find('run')).toBeTruthy();
   const run = find('run')!;

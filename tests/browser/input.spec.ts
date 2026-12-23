@@ -44,7 +44,6 @@ test('load, open, pick and toss by hand', { tag: '@critical' }, async ({ page, h
   const touch = !!hasTouch;
   await open(page);
   await page.click('#play-defense');
-  await page.click('#run');
   await pass(page, 'game', 6);
   expect(await station(page)).toBe('load');
   await tap(page, touch);
