@@ -98,6 +98,40 @@ test('with every upgrade, each weapon works and the boss can be beaten', async (
   expect(result.chilled).toBeLessThan(result.normal * 0.6);
 });
 
+test('zombies differ, and the hazard colours the suit but not the skin and teeth', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  const seen = await page.evaluate(() => {
+    const { zombies, eye } = (window as any).game;
+    const look = (kind: string) => {
+      zombies.clear();
+      for (let i = 0; i < 40; i++) zombies.spawn(0, kind, eye.clone().set(0, 0, -20 - i));
+      zombies.update(1 / 30);
+      const drawn = zombies.worn.map((w: any) => w.batch.m.count);
+      const [head] = zombies.walking, dyes = zombies.parts[1].dyes;
+      return {
+        faces: new Set(zombies.walking.map((z: any) => z.face)).size,
+        extras: new Set(zombies.walking.map((z: any) => z.extra)).size,
+        worn: drawn.reduce((a: number, b: number) => a + b, 0) / zombies.walking.length,
+        dyed: [...dyes.dyeSuit.array.slice(0, 3)].every((v, i) => Math.abs(v - head.suit.toArray()[i]) < 1e-4)
+          && [...dyes.dyeSkin.array.slice(0, 3)].every((v, i) => Math.abs(v - head.skin.toArray()[i]) < 1e-4),
+        // Whole-body tint: none, unless something happens to it.
+        tint: [...zombies.parts[1].m.instanceColor.array.slice(0, 3)],
+      };
+    };
+    const seen = { walker: look('walker'), plasma: look('plasma') };
+    // What each vertex of the head takes: one dye at most, and some (teeth, mouth) none.
+    const d = zombies.parts[1].m.geometry.attributes.dyes, sums = new Set<number>();
+    for (let i = 0; i < d.count; i++) sums.add(d.getX(i) + d.getY(i) + d.getZ(i));
+    zombies.clear();
+    return { ...seen, sums: [...sums].sort() };
+  });
+  // Eyes and lids, and one extra for the plain ones or two pieces of gear for plasma.
+  expect(seen.walker).toEqual({ faces: 3, extras: 4, worn: 3, dyed: true, tint: [1, 1, 1] });
+  expect(seen.plasma).toMatchObject({ faces: 3, worn: 4, dyed: true, tint: [1, 1, 1] });
+  expect(seen.sums).toEqual([0, 1]);
+});
+
 test('a wafer to the head scores double, says so, and earns its achievement', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');

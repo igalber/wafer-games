@@ -24,58 +24,164 @@ export const bearing = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - 
 
 /* ---------- Model. Faces +Z with the feet at the origin; drawn by instancing. Cartoon style: big heads, hands and boots, flat shades, ink outline ---------- */
 
-const BLOOD = 0x9c1526, SKIN = 0x9ccf6a, BLACK = 0x120d10;
-const ball = (r: number) => new THREE.SphereGeometry(r, 16, 12);
-/** Geometry for a joint gets the size of that part; the joints stay where they are. */
-const sized = (g: THREE.BufferGeometry, s: number) => g.scale(s, s, s);
-const suit = makeSuit({ suit: 0xf2f5f0, seam: 0x93a59c, boot: 0x5d6f78, glove: SKIN, lens: BLACK, skin: SKIN }, [
-  part(ball(0.24), BLOOD, -0.2, 3.4, 0.36, 1, 1.5, 0.35),
-  part(ball(0.17), BLOOD, 0.24, 2.85, 0.36, 1.2, 0.9, 0.35),
+const BLOOD = 0x9c1526, BLACK = 0x120d10, BONE = 0xfff0c8, SEAM = 0x93a59c, BOOT = 0x4d5f6a, SOLE = 0x262e36;
+/** Colours that stand for something that differs per zombie: its suit, skin and glow. */
+const SUIT = 0xf2f5f0, FOLD = 0xc3cbc6, SKIN = 0x9ccf6a, SORE = 0x5f8a45, GLOW = 0xff00ff;
+/** Which dye goes over each of them (suit, skin, glow), and how dark it gets. */
+const DYED = [[SUIT, 0, 0.93], [FOLD, 0, 0.68], [SKIN, 1, 1], [SORE, 1, 0.5], [GLOW, 2, 1]].map(([color, dye, shade]) => ({ color: new THREE.Color(color), dye, shade }));
+/** Marks the vertices to be dyed, by their colour. */
+function dyed(geo: THREE.BufferGeometry) {
+  const c = geo.attributes.color, dyes = new Float32Array(c.count * 3);
+  for (let i = 0; i < c.count; i++) {
+    const is = DYED.find(({ color }) => Math.abs(color.r - c.getX(i)) + Math.abs(color.g - c.getY(i)) + Math.abs(color.b - c.getZ(i)) < 1e-4);
+    if (!is) continue;
+    c.setXYZ(i, is.shade, is.shade, is.shade);
+    dyes[i * 3 + is.dye] = 1;
+  }
+  geo.setAttribute('dyes', new THREE.BufferAttribute(dyes, 3));
+  return geo;
+}
+
+/** Up to 96 of them are drawn, each several times over, so the small parts are kept coarse. */
+const ball = (r: number) => (r > 0.3 ? new THREE.SphereGeometry(r, 14, 9) : new THREE.SphereGeometry(r, 10, 7));
+const bead = (r: number) => new THREE.SphereGeometry(r, 6, 4);
+const pill = (r: number, h: number) => new THREE.CapsuleGeometry(r, h, 1, 6);
+/** Head geometry is modelled small; the joints stay where they are. */
+const HEAD = 1.55;
+const headPart = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts).scale(HEAD, HEAD, HEAD);
+
+const suit = makeSuit({ suit: SUIT, seam: SEAM, boot: BOOT, glove: SKIN, lens: BLACK, skin: SKIN }, [
+  // Hunched back, and the skirt of the hood over the shoulders.
+  part(ball(0.44), SUIT, 0, 3.5, -0.2, 1.15, 0.9, 0.8),
+  part(new THREE.CylinderGeometry(0.4, 0.76, 0.42, 14, 1, true), SUIT, 0, 3.86, 0, 1, 1, 0.78),
+  part(new THREE.TorusGeometry(0.75, 0.045, 4, 16).rotateX(Math.PI / 2), FOLD, 0, 3.66, 0, 1, 1, 0.78),
+  // Torn open over the ribs.
+  part(ball(0.27), BLOOD, 0.27, 2.86, 0.27, 0.95, 1.15, 0.55),
+  part(ball(0.22), BLACK, 0.27, 2.86, 0.33, 0.95, 1.15, 0.5),
+  ...[0.13, 0, -0.13].map((y, i) => part(pill(0.038, 0.26 - i * 0.04).rotateZ(Math.PI / 2 + 0.2), BONE, 0.27, 2.87 + y, 0.45)),
+  // A patch with stitches.
+  part(new THREE.BoxGeometry(0.34, 0.3, 0.06).rotateZ(0.2).rotateY(-0.3), FOLD, -0.26, 3.12, 0.38),
+  ...[-0.13, 0, 0.13].map((x) => part(new THREE.BoxGeometry(0.03, 0.11, 0.04), BLACK, -0.29 + x, 3.28 + x * 0.2, 0.41 + x * 0.3)),
 ], []);
-const teeth = [-0.13, 0.02, 0.15].map((x, i) => part(new THREE.BoxGeometry(0.08, i === 1 ? 0.13 : 0.09, 0.05), 0xfff6d8, x, 0.1, 0.47));
-const headGeo = sized(mergeGeometries([
-  part(ball(0.44), 0xf2f5f0, 0, 0.36, -0.04, 1, 1.05, 1),
-  part(ball(0.37), SKIN, 0, 0.32, 0.12, 1, 1.02, 0.95),
-  part(ball(0.2), BLACK, 0.01, 0.07, 0.35, 1.15, 0.75, 0.6),
-  part(ball(0.1), 0xe0566a, 0.05, -0.03, 0.44, 0.9, 1.1, 0.7), // Tongue.
-  ...teeth,
-]), 1.55);
-/** Mismatched goggle eyes looking different ways. */
-const eyesGeo = sized(mergeGeometries([
-  part(ball(0.155), 0xffffff, -0.15, 0.45, 0.37), part(ball(0.06), BLACK, -0.12, 0.43, 0.505),
-  part(ball(0.115), 0xffffff, 0.16, 0.47, 0.39), part(ball(0.045), BLACK, 0.19, 0.5, 0.49),
-]), 1.55);
-const foreGeo = mergeGeometries([
-  suit.foreArm,
-  part(ball(0.27), SKIN, 0, -ARM - 0.08, 0),
-  ...[-0.17, 0, 0.17].map((x) => part(new THREE.CapsuleGeometry(0.085, 0.2, 3, 8), SKIN, x, -ARM - 0.36, 0.03)),
+
+/** Teeth in an arc around the mouth: angle, length. down is -1 for the upper row. */
+const teeth = (row: [number, number][], y: number, down: number, r: number) => row.map(([a, h]) =>
+  part(new THREE.CylinderGeometry(down > 0 ? 0.022 : 0.045, down > 0 ? 0.045 : 0.022, h, 5), BONE, Math.sin(a) * r, y + (down * h) / 2, 0.13 + Math.cos(a) * r));
+/** Hood with a rim around the face, sagging cheeks, nose holes and the upper half of the mouth. */
+const headGeo = headPart([
+  part(ball(0.44), SUIT, 0, 0.37, -0.06, 1.02, 1.08, 1),
+  part(ball(0.3), SUIT, 0, 0.12, -0.12, 1.15, 0.9, 0.95),
+  part(new THREE.TorusGeometry(0.365, 0.055, 5, 18), FOLD, 0, 0.35, 0.14, 1, 1.12, 1),
+  part(new THREE.TorusGeometry(0.447, 0.016, 3, 12, Math.PI).rotateY(Math.PI / 2), SEAM, 0, 0.38, -0.06, 1, 1.08, 1),
+  part(ball(0.36), SKIN, 0, 0.36, 0.13, 1, 1.05, 0.92),
+  part(ball(0.13), SKIN, -0.23, 0.2, 0.31, 1, 0.9, 0.8), part(ball(0.13), SKIN, 0.23, 0.2, 0.31, 1, 0.9, 0.8),
+  part(ball(0.2), BLACK, 0, 0.1, 0.27, 1.25, 0.75, 0.95),
+  ...[-0.035, 0.035].map((x) => part(bead(0.028), BLACK, x, 0.305, 0.455, 0.8, 1.5, 0.8)),
+  ...teeth([[-0.62, 0.08], [-0.3, 0.13], [0.02, 0.08], [0.55, 0.12]], 0.2, -1, 0.335),
 ]);
-const shinGeo = mergeGeometries([suit.shin, part(ball(0.36), 0x5d6f78, 0, -LEG + 0.12, 0.2, 0.85, 0.65, 1.35)]);
+/** Hangs from its own joint, at JAW. */
+const JAW = new THREE.Vector3(0, 0.13 * HEAD, 0.02 * HEAD);
+const jawGeo = headPart([
+  part(new THREE.SphereGeometry(0.29, 12, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), SKIN, 0, -0.03, 0.13, 1, 0.68, 1),
+  part(new THREE.CircleGeometry(0.285, 12).rotateX(-Math.PI / 2), BLACK, 0, -0.03, 0.13),
+  part(new THREE.TorusGeometry(0.275, 0.03, 4, 10, Math.PI).rotateX(Math.PI / 2), SORE, 0, -0.03, 0.13),
+  part(ball(0.1), 0xe0566a, 0.05, -0.02, 0.32, 0.95, 0.45, 1.5),
+  ...teeth([[-0.75, 0.07], [-0.42, 0.1], [0.32, 0.07], [0.68, 0.11]], -0.03, 1, 0.27),
+]);
+
+/** An eyeball with an iris that glows in the colour of the hazard. */
+function eye(x: number, y: number, z: number, r: number, lookX: number, lookY: number) {
+  const to = new THREE.Vector3(lookX, lookY, 1).normalize();
+  const on = (g: THREE.BufferGeometry, color: number, d: number) => part(g, color, x + to.x * r * d, y + to.y * r * d, z + to.z * r * d);
+  return [on(ball(r), 0xfffbe8, 0), on(ball(r * 0.55), GLOW, 0.55), on(ball(r * 0.375), BLACK, 0.76)];
+}
+/** Eyelid closed from above by the given angle, tilted (positive: angry on the left side of the picture), over a dark socket. */
+const lid = (x: number, y: number, z: number, r: number, shut: number, tilt: number) => [
+  part(ball(r * 1.28), SORE, x, y, z - r * 0.45, 1, 1, 0.7),
+  part(new THREE.SphereGeometry(r * 1.13, 12, 4, 0, Math.PI * 2, 0, 1.25).rotateX(shut).rotateZ(tilt), SKIN, x, y, z),
+];
+/** Everybody gets one of these pairs of eyes. */
+const FACES = [
+  // Angry, one eye bulging.
+  { eyes: [...eye(-0.17, 0.45, 0.35, 0.185, 0.12, -0.1), ...eye(0.175, 0.45, 0.38, 0.135, -0.15, -0.1)], lids: [...lid(-0.17, 0.45, 0.35, 0.185, 0.25, -0.4), ...lid(0.175, 0.45, 0.38, 0.135, 0.3, 0.45)] },
+  // Half asleep, looking two ways.
+  { eyes: [...eye(-0.165, 0.45, 0.36, 0.16, -0.3, -0.25), ...eye(0.165, 0.45, 0.36, 0.16, 0.3, 0.02)], lids: [...lid(-0.165, 0.45, 0.36, 0.16, 0.55, 0.12), ...lid(0.165, 0.45, 0.36, 0.16, 0, -0.1)] },
+  // One eye has dropped out.
+  { eyes: [...eye(0.15, 0.46, 0.35, 0.19, -0.1, -0.1), ...eye(-0.24, 0.2, 0.5, 0.12, -0.2, -0.3)], lids: [
+    ...lid(0.15, 0.46, 0.35, 0.19, 0.2, 0.35), part(ball(0.14), SORE, -0.18, 0.46, 0.33, 1, 1, 0.75), part(ball(0.11), BLACK, -0.18, 0.46, 0.385, 1, 1, 0.75),
+    part(pill(0.026, 0.2).rotateZ(-0.25), BLOOD, -0.21, 0.35, 0.48),
+  ] },
+].map(({ eyes, lids }) => ({ eyes: headPart(eyes), lids: headPart(lids) }));
+
+const foreGeo = mergeGeometries([
+  part(new THREE.CapsuleGeometry(0.17, ARM * 0.55, 2, 9), SUIT, 0, -0.24),
+  // Ragged cuff, with a bare wrist and a big hand.
+  part(new THREE.CylinderGeometry(0.17, 0.26, 0.24, 10), SUIT, 0, -0.55), part(new THREE.TorusGeometry(0.235, 0.035, 4, 10).rotateX(Math.PI / 2), FOLD, 0, -0.66),
+  part(pill(0.12, 0.2), SKIN, 0, -0.7), part(ball(0.25), SKIN, 0, -ARM - 0.1, 0, 1, 1, 0.8),
+  // Fingers bent like claws.
+  ...[-0.17, 0, 0.17].map((x) => part(pill(0.085, 0.16).rotateZ(x * 1.4), SKIN, x * 1.15, -ARM - 0.33, 0.02)),
+  ...[-0.17, 0, 0.17].map((x) => part(pill(0.075, 0.13).rotateX(0.9), SKIN, x * 1.4, -ARM - 0.5, -0.06)),
+  ...[-0.17, 0, 0.17].map((x) => part(new THREE.ConeGeometry(0.05, 0.15, 4).rotateX(Math.PI + 1.2), SORE, x * 1.45, -ARM - 0.56, -0.18)),
+]);
+const thighGeo = mergeGeometries([suit.thigh, part(ball(0.2), FOLD, 0, -LEG + 0.06, 0.2, 1, 1.1, 0.6)]);
+const shinGeo = mergeGeometries([
+  part(new THREE.CapsuleGeometry(0.235, LEG * 0.5, 2, 10), SUIT, 0, -0.32),
+  part(new THREE.CylinderGeometry(0.29, 0.25, 0.42, 11), BOOT, 0, -LEG + 0.38, 0), part(new THREE.TorusGeometry(0.28, 0.045, 4, 11).rotateX(Math.PI / 2), SEAM, 0, -LEG + 0.58, 0),
+  part(ball(0.36), BOOT, 0, -LEG + 0.14, 0.18, 0.85, 0.7, 1.3), part(ball(0.37), SOLE, 0, -LEG - 0.02, 0.18, 0.88, 0.28, 1.32),
+]);
 
 const steps = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);
 steps.minFilter = steps.magFilter = THREE.NearestFilter;
 steps.needsUpdate = true;
-const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps });
-const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** Lets a material take the dyes of each zombie. The shaded one also gets a hard rim of light in the colour of the hazard. */
+function takeDyes<T extends THREE.Material>(material: T, rim: boolean) {
+  material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 dyes, dyeSuit, dyeSkin, dyeGlow;\nvarying vec3 vRim;')
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        vColor.rgb *= mix(vec3(1.), dyeSuit, dyes.x) * mix(vec3(1.), dyeSkin, dyes.y) * mix(vec3(1.), dyeGlow, dyes.z);
+        vRim = dyeGlow;`);
+    if (rim) s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRim;')
+      .replace('#include <opaque_fragment>', `float edge = 1. - saturate(dot(normal, normalize(vViewPosition)));
+        outgoingLight += vRim * smoothstep(.6, .66, edge) * saturate(.25 + normal.y) * .5;
+        #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => `dyes-${rim}`;
+  return material;
+}
+const toon = takeDyes(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps }), true);
+const lit = takeDyes(new THREE.MeshBasicMaterial({ vertexColors: true }), false);
 const ink = new THREE.MeshBasicMaterial({ color: 0x0b0a10, side: THREE.BackSide });
-/** The same shape a little fatter, drawn inside out: an outline. */
+/** The same shape a little fatter, drawn inside out: an outline. Corners move as one, or the outline would come apart there. */
 function outlineOf(geo: THREE.BufferGeometry) {
   const g = geo.clone();
   const p = g.attributes.position, n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * 0.045, p.getY(i) + n.getY(i) * 0.045, p.getZ(i) + n.getZ(i) * 0.045);
+  const corners = new Map<string, THREE.Vector3>();
+  const at = Array.from({ length: p.count }, (_, i) => {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join();
+    if (!corners.has(key)) corners.set(key, new THREE.Vector3());
+    return corners.get(key)!.add(new THREE.Vector3().fromBufferAttribute(n, i));
+  });
+  for (const c of corners.values()) c.normalize().multiplyScalar(0.034);
+  at.forEach((c, i) => p.setXYZ(i, p.getX(i) + c.x, p.getY(i) + c.y, p.getZ(i) + c.z));
   return g;
 }
 
 const cone = (color: number, r: number, h: number, x: number, y: number, z: number, lean = 0, pitch = 0) =>
   part(new THREE.ConeGeometry(r, h, 7).translate(0, h / 2, 0).rotateX(pitch).rotateZ(lean), color, x, y, z);
+/** Flat faces, for ice. */
+function crystal(color: number, r: number, h: number, x: number, y: number, z: number, lean: number) {
+  const g = mergeGeometries([new THREE.CylinderGeometry(r, r * 0.75, h * 0.6, 5).translate(0, h * 0.3, 0), new THREE.ConeGeometry(r, h * 0.4, 5).translate(0, h * 0.8, 0)]).toNonIndexed();
+  g.rotateZ(lean).computeVertexNormals();
+  return part(g, color, x, y, z);
+}
 /** Lightning bolt made of three slanted bars. */
 const bolt = (x: number, y: number, z: number) => [0, 1, 2].map((i) =>
   part(new THREE.BoxGeometry(0.08, 0.4, 0.06).rotateZ(i % 2 ? -0.9 : 0.6), 0xe8fbff, x + (i % 2 ? 0.05 : -0.03), y - i * 0.27, z));
 const wedge = (a: number) => part(new THREE.CircleGeometry(0.25, 10, a, Math.PI / 3), BLACK, 0, 3.15, 0.5);
 /** What each hazard puts on them. Glowing pieces ignore the light in the fab. */
 const GEAR: { kind: ZombieKind; on: 'head' | 'torso'; geo: THREE.BufferGeometry; glows: boolean }[] = [
-  // Face mask torn from one ear.
-  { kind: 'walker', on: 'head', glows: false, geo: mergeGeometries([part(ball(0.32), 0x8fc4de, -0.52, 0.12, 0.42, 0.9, 0.8, 0.6)]) },
   // Slime over the head and shoulders, and bubbles.
   { kind: 'toxic', on: 'head', glows: true, geo: mergeGeometries([
     part(new THREE.SphereGeometry(0.72, 18, 8, 0, Math.PI * 2, 0, 1.15), 0x74ff2e, 0, 0.58, -0.05),
@@ -90,15 +196,21 @@ const GEAR: { kind: ZombieKind; on: 'head' | 'torso'; geo: THREE.BufferGeometry;
     wedge(0), wedge((Math.PI * 2) / 3), wedge((Math.PI * 4) / 3), part(ball(0.06), 0xffd21f, 0, 3.15, 0.49),
   ]) },
   { kind: 'radiated', on: 'head', glows: true, geo: mergeGeometries([
-    part(new THREE.TorusGeometry(0.62, 0.05, 8, 28).rotateX(1.3), 0xfff07a, 0, 1.35, 0),
-    ...[[-0.55, 0.75, 0.25], [0.5, 0.9, 0.2], [0.62, 0.35, 0.1]].map(([x, y, z]) => part(ball(0.13), 0xffb000, x, y, z)),
+    ...[0.45, -0.45].flatMap((lean, i) => [
+      part(new THREE.TorusGeometry(0.98, 0.028, 4, 26).rotateX(Math.PI / 2 - 0.45).rotateZ(lean), 0xfff07a, 0, 0.85, 0),
+      part(bead(0.1), 0xffffff, (i ? -1 : 1) * 0.98 * Math.cos(lean), 0.85 + 0.98 * Math.sin(0.45), 0),
+    ]),
+    ...[[-0.5, 0.95, 0.3, 0.13], [0.42, 1.08, 0.25, 0.16], [0.62, 0.75, 0.2, 0.1], [-0.2, 1.22, 0.15, 0.1]].map(([x, y, z, r]) => part(bead(r), 0xffb000, x, y, z)),
   ]) },
-  // Icicles, and a block of ice on top.
-  { kind: 'frozen', on: 'head', glows: true, geo: mergeGeometries([
-    part(new THREE.BoxGeometry(0.95, 0.42, 0.9).rotateY(0.3), 0xc4f3ff, 0, 1.12, -0.03),
-    ...[-0.4, -0.12, 0.2, 0.45].map((x, i) => cone(0xe6fbff, 0.09, 0.32 + (i % 2) * 0.2, x, 0.95, 0.45, 0, Math.PI)),
+  // Ice crystals grown out of the head and shoulders, and icicles.
+  { kind: 'frozen', on: 'head', glows: false, geo: mergeGeometries([
+    ...[[0, 1.05, -0.1, 0.27, 0.75, 0.05], [-0.3, 0.98, -0.05, 0.21, 0.6, 0.5], [0.32, 0.98, -0.1, 0.22, 0.62, -0.55], [-0.55, 0.72, -0.1, 0.17, 0.45, 1.1], [0.56, 0.7, -0.1, 0.17, 0.42, -1.1]].map(([x, y, z, r, h, lean]) => crystal(0xaeeaff, r, h, x, y, z, lean)),
+    ...[-0.45, -0.24, 0.02, 0.27, 0.46].map((x, i) => crystal(0xe2f8ff, 0.075, 0.26 + (i % 2) * 0.16, x, 1.02 - Math.abs(x) * 0.35, 0.62 - Math.abs(x) * 0.4, Math.PI)),
   ]) },
-  { kind: 'frozen', on: 'torso', glows: true, geo: mergeGeometries([-0.75, -0.55, 0.55, 0.78].map((x, i) => cone(0xc4f3ff, 0.14, 0.75 + (i % 2) * 0.3, x, 3.85, 0.05, 0, Math.PI))) },
+  { kind: 'frozen', on: 'torso', glows: false, geo: mergeGeometries([
+    ...[-0.78, -0.56, 0.56, 0.8].map((x, i) => crystal(0xe2f8ff, 0.12, 0.6 + (i % 2) * 0.25, x, 3.75, 0.05, Math.PI)),
+    ...[-1, 1].flatMap((s) => [crystal(0xaeeaff, 0.2, 0.6, s * 0.66, 3.75, -0.05, -s * 0.6), crystal(0xaeeaff, 0.15, 0.4, s * 0.45, 3.8, -0.25, -s * 0.2)]),
+  ]) },
   // On fire.
   { kind: 'plasma', on: 'head', glows: true, geo: mergeGeometries([
     cone(0xd040ff, 0.36, 1.1, 0, 0.85, -0.05), cone(0xff62d8, 0.24, 0.8, -0.35, 0.8, 0, 0.35), cone(0xff62d8, 0.24, 0.75, 0.36, 0.8, 0, -0.35),
@@ -124,15 +236,47 @@ const GEAR: { kind: ZombieKind; on: 'head' | 'torso'; geo: THREE.BufferGeometry;
     part(new THREE.BoxGeometry(0.28, 0.36, 0.05), 0xffffff, 0.4, 3.1, 0.42), part(new THREE.BoxGeometry(0.2, 0.12, 0.05), 0x2f7fd0, 0.4, 3.18, 0.45),
   ]) },
 ];
-/** Suit colours, multiplied over the white. */
-const TINT: Record<ZombieKind, [number, number, number]> = {
-  walker: [0.95, 0.95, 0.9], toxic: [0.62, 1, 0.5], radiated: [1, 0.88, 0.35], frozen: [0.62, 0.88, 1.05], plasma: [0.72, 0.42, 0.95], shocked: [0.5, 0.68, 1], boss: [1, 0.62, 0.5],
+/** What the plain ones have on or in their heads; each wears one of these. */
+const EXTRAS = [
+  // Face mask torn from one ear.
+  [
+    part(new THREE.SphereGeometry(0.21, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).rotateY(-0.7), 0x8fd0f0, -0.33, 0.02, 0.27, 1, 0.85, 0.8),
+    ...[0.06, 0, -0.06].map((y) => part(new THREE.TorusGeometry(0.17, 0.012, 4, 10, 1.8).rotateX(Math.PI / 2).rotateY(-2.3), 0x5a9cc0, -0.36, y + 0.02, 0.31)),
+    part(new THREE.TorusGeometry(0.13, 0.012, 4, 14), 0xffffff, -0.4, 0.2, 0.2),
+  ],
+  // Goggles pushed up, with one lens gone.
+  [
+    part(new THREE.TorusGeometry(0.46, 0.04, 4, 16).rotateX(Math.PI / 2 - 0.35), 0x2b3440, 0, 0.6, -0.04, 1, 1, 1),
+    ...[-0.15, 0.15].flatMap((x) => [
+      part(new THREE.CylinderGeometry(0.135, 0.15, 0.1, 16).rotateX(Math.PI / 2 - 0.55), 0x2b3440, x, 0.74, 0.32),
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16).rotateX(Math.PI / 2 - 0.55), x < 0 ? 0x38c8ff : BLACK, x, 0.77, 0.365),
+    ]),
+  ],
+  // A wafer that somebody threw earlier.
+  [
+    part(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 28), 0x8d9cf0, 0, 0, 0),
+    part(new THREE.CylinderGeometry(0.3, 0.3, 0.036, 28), 0xc9a0f0, 0, 0, 0),
+    ...[-0.18, -0.06, 0.06, 0.18].flatMap((d) => [part(new THREE.BoxGeometry(0.014, 0.042, 0.56), 0x4c57a8, d, 0, 0), part(new THREE.BoxGeometry(0.56, 0.042, 0.014), 0x4c57a8, 0, 0, d)]),
+  ].map((g) => g.rotateX(Math.PI / 2 - 0.35).rotateY(0.75).rotateZ(-0.35).translate(0.2, 0.86, 0.04)),
+  // The hood is torn, and so is what was under it.
+  [
+    part(ball(0.27), BLOOD, 0.12, 0.66, 0.04, 1.1, 0.75, 1),
+    ...[[0, 0.8, 0.1], [0.14, 0.84, 0.02], [0.27, 0.78, 0.06], [0.08, 0.79, -0.1], [0.23, 0.79, -0.1], [0.17, 0.77, 0.17]].map(([x, y, z]) => part(bead(0.105), 0xf08aa6, x, y, z)),
+  ],
+].map(headPart);
+
+type Shade = [number, number, number];
+/** Suit and skin of each kind. */
+const TINT: Record<ZombieKind, { suit: Shade; skin: number }> = {
+  walker: { suit: [1, 1, 0.96], skin: 0x9ccf6a }, toxic: { suit: [0.62, 0.95, 0.45], skin: 0xb6dc48 }, radiated: { suit: [1, 0.8, 0.25], skin: 0xd6d85a },
+  frozen: { suit: [0.6, 0.85, 1.05], skin: 0x7fbfe0 }, plasma: { suit: [0.6, 0.34, 0.9], skin: 0xe58ad0 }, shocked: { suit: [0.35, 0.52, 1], skin: 0x8fdcc8 },
+  boss: { suit: [0.5, 0.13, 0.14], skin: 0x8fc45a },
 };
 /** Hazards a boss goes through as it loses health. */
 const BOSS_STAGES: ZombieKind[] = ['boss', 'toxic', 'plasma'];
 const BOSS_SIZE = 1.85;
 /** Tint of the ionized ones. */
-const ION = new THREE.Color(0.75, 0.5, 1.6);
+const ION = new THREE.Color(0.75, 0.5, 1.6), WHITE = new THREE.Color(1, 1, 1);
 
 /** Soft disc of light on the floor around the glowing ones. */
 function haloTexture() {
@@ -147,9 +291,9 @@ function haloTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-const joint = (parent: THREE.Object3D, x = 0, y = 0) => {
+const joint = (parent: THREE.Object3D, x = 0, y = 0, z = 0) => {
   const o = new THREE.Object3D();
-  o.position.set(x, y, 0);
+  o.position.set(x, y, z);
   parent.add(o);
   return o;
 };
@@ -161,21 +305,28 @@ export class Zombie {
   private root = new THREE.Object3D();
   private torso = joint(this.root);
   private head = joint(this.torso, 0, 4.1);
+  private jaw = joint(this.head, JAW.x, JAW.y, JAW.z);
   private arms = [-1, 1].map((s) => joint(this.torso, s * 0.68, SHOULDER));
   private fores = this.arms.map((a) => joint(a, 0, -ARM));
   private legs = [-1, 1].map((s) => joint(this.root, s * 0.28, HIP));
   private shins = this.legs.map((l) => joint(l, 0, -LEG));
   /** Joints in the order of Zombies.parts. */
-  readonly joints = [[this.torso], [this.head], [this.head], this.arms, this.fores, this.legs, this.shins];
+  readonly joints = [[this.torso], [this.head], [this.jaw], this.arms, this.fores, this.legs, this.shins];
   get headMatrix() { return this.head.matrixWorld; }
   /** Whether something at this height hits the head rather than the body. */
   headAt(y: number) { return y >= this.head.matrixWorld.elements[13] - CHIN * this.root.scale.y; }
   get torsoMatrix() { return this.torso.matrixWorld; }
+  /** Which of FACES and EXTRAS it has. */
+  readonly face: number;
+  readonly extra = Math.floor(rnd(0, EXTRAS.length));
   /** Colour of its glow and goo. */
   readonly glow = new THREE.Color();
   private stage = 0;
   private clock = rnd(0, 9);
-  readonly color = new THREE.Color();
+  readonly suit = new THREE.Color();
+  readonly skin = new THREE.Color();
+  /** Burnt black. */
+  private charred = false;
   hp: number;
   /** Full health. */
   readonly most: number;
@@ -199,11 +350,14 @@ export class Zombie {
 
   constructor(private speed: number, readonly kind: ZombieKind, hp = KINDS[kind].hp) {
     this.hp = this.most = hp;
+    // Managers are always angry.
+    this.face = kind === 'boss' ? 0 : Math.floor(rnd(0, FACES.length));
     this.pace = KINDS[kind].pace * rnd(0.85, 1.15);
     this.wear(kind);
     if (kind === 'radiated') this.limp = 0;
     this.root.rotation.order = 'YXZ';
-    this.root.scale.setScalar(rnd(0.88, 1));
+    const tall = rnd(0.88, 1), wide = rnd(0.88, 1.1);
+    this.root.scale.set(wide, tall, wide);
     // Wide rather than tall, to fit under the hanging FOUPs.
     if (kind === 'plasma') this.root.scale.set(1.4, 1.02, 1.35);
     if (kind === 'boss') {
@@ -229,7 +383,8 @@ export class Zombie {
   /** Close enough to grab the robot. */
   get arrived() { return this.distance < REACH + (this.kind === 'boss' ? 1.2 : 0); }
   private wear(kind: ZombieKind) {
-    this.color.setRGB(...TINT[kind]).multiplyScalar(rnd(0.92, 1.05));
+    this.suit.setRGB(...TINT[kind].suit).multiplyScalar(rnd(0.88, 1.05));
+    this.skin.set(TINT[kind].skin).offsetHSL(rnd(-0.025, 0.025), 0, rnd(-0.05, 0.03));
     this.glow.set(KINDS[kind].color);
   }
   /** For a boss: moves on to its next hazard when it has lost another third of its health. */
@@ -254,7 +409,7 @@ export class Zombie {
     this.from = { x: this.position.x, z: this.position.z, yaw: this.root.rotation.y };
     this.push.copy(dir).normalize();
     this.hop = cause === 'blast' ? rnd(2.5, 4.5) : 0;
-    if (cause === 'laser' || cause === 'blast') this.color.multiplyScalar(0.25);
+    if (cause === 'laser' || cause === 'blast') this.charred = true;
     if (cause === 'xray' || cause === 'litho' || cause === 'guard' || cause === 'killall') this.flash = 0.5;
   }
 
@@ -291,6 +446,8 @@ export class Zombie {
       this.arms[i].rotation.set(this.reach[i] + swing * 0.1, 0, (i ? -1 : 1) * 0.08);
       this.fores[i].rotation.x = -0.18 + Math.sin(this.gait * 1.3 + i * 2) * 0.14;
     }
+    // Chews on what it is about to eat.
+    this.jaw.rotation.x = 0.22 + Math.sin(this.gait * 1.7) * 0.2;
     // Bouncy, like a cartoon.
     p.y = Math.abs(Math.cos(this.gait)) * 0.16;
   }
@@ -318,6 +475,7 @@ export class Zombie {
     };
     pose(this.torso, 0);
     pose(this.head, 0.1, this.tilt * 1.5);
+    pose(this.jaw, 0.5);
     pose(this.legs[0], 0.05, 0, -0.16);
     pose(this.shins[0], 0.06);
     pose(this.legs[1], -0.7 - twitch * 0.3, 0, 0.1);
@@ -326,11 +484,13 @@ export class Zombie {
     pose(this.arms[1], -0.1, 0, 1.6);
     for (const f of this.fores) pose(f, -0.3 - twitch * 0.5);
   }
-  /** Tint for this frame. */
+  /** Tint over the whole zombie for this frame. */
   tint(out: THREE.Color) {
     if (this.flash > 0) return out.setRGB(2.5, 3, 3.5);
     if (this.chill > 0) return out.setRGB(0.35, 0.8, 1.5);
-    return this.ionized ? out.copy(this.color).lerp(ION, 0.45) : out.copy(this.color);
+    out.copy(WHITE);
+    if (this.ionized) out.lerp(ION, 0.45);
+    return this.charred ? out.multiplyScalar(0.2) : out;
   }
   /** Size of the light around it; flickers for the electric ones. */
   get aura() {
@@ -345,11 +505,17 @@ export class Zombies {
   readonly root = new THREE.Group();
   walking: Zombie[] = [];
   private bodies: Zombie[] = [];
-  private parts = [suit.torso, headGeo, eyesGeo, suit.upperArm, foreGeo, suit.thigh, shinGeo].map((geo, i) =>
-    this.batch(geo, geo === eyesGeo ? lit : toon, CAP * (i > 2 ? 2 : 1), geo !== eyesGeo));
-  private gear = GEAR.map(({ kind, on, geo, glows }) => ({
-    kind, on, batch: this.batch(geo, glows ? lit : toon, kind === 'boss' ? 4 : CAP, !glows),
-  }));
+  /** One batch per moving part. */
+  private parts = [suit.torso, headGeo, jawGeo, suit.upperArm, foreGeo, thighGeo, shinGeo].map((geo, i) => this.batch(geo, toon, CAP * (i > 2 ? 2 : 1), true));
+  /** What only some of them have. Eyes keep their colour whatever happens to the rest. */
+  private worn = [
+    ...FACES.flatMap(({ eyes, lids }, i) => {
+      const has = (z: Zombie) => z.face === i;
+      return [{ has, on: 'head', plain: true, batch: this.batch(eyes, lit, CAP, false) }, { has, on: 'head', plain: false, batch: this.batch(lids, toon, CAP, true, false) }];
+    }),
+    ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i, on: 'head', plain: false, batch: this.batch(geo, toon, CAP, true, false) })),
+    ...GEAR.map(({ kind, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind, on, plain: true, batch: this.batch(geo, glows ? lit : toon, kind === 'boss' ? 4 : CAP, !glows) })),
+  ];
   private halos: THREE.InstancedMesh;
 
   constructor() {
@@ -363,11 +529,14 @@ export class Zombies {
   }
 
   /** An instanced mesh, with an ink outline that shares its instances. */
-  private batch(geo: THREE.BufferGeometry, material: THREE.Material, most: number, outlined: boolean) {
-    const m = new THREE.InstancedMesh(geo, material, most);
+  private batch(geo: THREE.BufferGeometry, material: THREE.Material, most: number, outlined: boolean, shadow = outlined) {
+    const outline = outlined ? new THREE.InstancedMesh(outlineOf(geo), ink, most) : null;
+    const dye = () => new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
+    const dyes = { dyeSuit: dye(), dyeSkin: dye(), dyeGlow: dye() };
+    const m = new THREE.InstancedMesh(dyed(geo), material, most);
+    for (const [name, a] of Object.entries(dyes)) geo.setAttribute(name, a);
     // Allocated up front, so that the shader is compiled with instance colours from the start.
     m.setColorAt(0, new THREE.Color());
-    const outline = outlined ? new THREE.InstancedMesh(outlineOf(geo), ink, most) : null;
     if (outline) outline.instanceMatrix = m.instanceMatrix;
     for (const o of [m, outline]) {
       if (!o) continue;
@@ -375,8 +544,8 @@ export class Zombies {
       o.count = 0;
       this.root.add(o);
     }
-    m.castShadow = outlined;
-    return { m, outline };
+    m.castShadow = shadow;
+    return { m, outline, dyes };
   }
 
   /** Returns false when the floor is full; try again later. */
@@ -429,28 +598,36 @@ export class Zombies {
     const all = [...this.walking, ...this.bodies];
     for (const z of all) z.updateMatrix();
     const c = new THREE.Color();
-    const fill = ({ m, outline }: { m: THREE.InstancedMesh; outline: THREE.InstancedMesh | null }, put: (add: (at: THREE.Matrix4, color: THREE.Color) => void) => void) => {
+    const fill = ({ m, outline, dyes }: ReturnType<Zombies['batch']>, put: (add: (z: Zombie, at: THREE.Matrix4, color: THREE.Color) => void) => void) => {
       let n = 0;
-      put((at, color) => {
+      put((z, at, color) => {
         m.setMatrixAt(n, at);
-        m.setColorAt(n++, color);
+        m.setColorAt(n, color);
+        z.suit.toArray(dyes.dyeSuit.array, n * 3);
+        z.skin.toArray(dyes.dyeSkin.array, n * 3);
+        z.glow.toArray(dyes.dyeGlow.array, n * 3);
+        n++;
       });
+      const had = m.count;
       m.count = n;
       if (outline) outline.count = n;
-      m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true;
+      if (!n && !had) return;
+      for (const a of [m.instanceMatrix, m.instanceColor!, ...Object.values(dyes)]) a.needsUpdate = true;
     };
-    const white = new THREE.Color(1, 1, 1);
     this.parts.forEach((batch, i) => fill(batch, (add) => {
-      for (const z of all) for (const j of z.joints[i]) add(j.matrixWorld, i === 2 ? white : z.tint(c));
+      for (const z of all) for (const j of z.joints[i]) add(z, j.matrixWorld, z.tint(c));
     }));
-    for (const { kind, on, batch } of this.gear) fill(batch, (add) => {
-      for (const z of all) if (z.kind === kind) add(on === 'head' ? z.headMatrix : z.torsoMatrix, white);
+    for (const { has, on, plain, batch } of this.worn) fill(batch, (add) => {
+      for (const z of all) if (has(z)) add(z, on === 'head' ? z.headMatrix : z.torsoMatrix, plain ? WHITE : z.tint(c));
     });
-    const at = new THREE.Matrix4();
-    fill({ m: this.halos, outline: null }, (add) => {
-      for (const z of this.walking) {
-        if (z.kind !== 'walker') add(at.makeScale(z.aura, 1, z.aura).setPosition(z.position.x, 0.05, z.position.z), z.glow);
-      }
-    });
+    const at = new THREE.Matrix4(), halos = this.halos;
+    let n = 0;
+    for (const z of this.walking) {
+      if (z.kind === 'walker') continue;
+      halos.setMatrixAt(n, at.makeScale(z.aura, 1, z.aura).setPosition(z.position.x, 0.05, z.position.z));
+      halos.setColorAt(n++, z.glow);
+    }
+    halos.count = n;
+    halos.instanceMatrix.needsUpdate = halos.instanceColor!.needsUpdate = true;
   }
 }
