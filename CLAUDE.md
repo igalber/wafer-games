@@ -65,7 +65,7 @@ Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 15-20 with the full tree, which took about 14 runs in the latest check. They have beaten the bosses of waves 10 and 20, and many runs end in those waves.
 A first run lasts 1 to 3 minutes, the longest ones about 17.
 Not yet checked: sound, the real system share sheet, real touch devices, frame rate on phones, balance with real people.
-The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`. `.github/workflows/deploy.yml` deploys to the former address on GitHub Pages.
+The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`.
 
 ## Conventions and gotchas
 
