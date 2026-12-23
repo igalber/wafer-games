@@ -38,15 +38,16 @@ export function shareButtons(row: HTMLElement, text: () => string) {
 /* ---------- Sharing a result ---------- */
 const dialog = $('share') as HTMLDialogElement;
 const picture = $('share-picture') as HTMLImageElement;
+const save = $('share-save') as HTMLAnchorElement;
 let message = '';
 
-/** Shows the picture of a result with the share buttons. */
+/** Shows the picture of a result with the share buttons and a link that saves it. */
 export async function shareResult(result: Result, text: string) {
   const blob = await drawCard(result, SITE_URL.replace(/^https?:\/\/|\/$/g, ''));
   if (!blob || dialog.open) return;
   message = text;
   URL.revokeObjectURL(picture.src);
-  picture.src = URL.createObjectURL(blob);
+  picture.src = save.href = URL.createObjectURL(blob);
   picture.alt = `${result.mode}. ${result.label}: ${result.value}`;
   dialog.showModal();
 }
