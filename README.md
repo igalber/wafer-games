@@ -9,7 +9,7 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
 
-Play it at https://igalber.github.io/wafer-games/
+Play it at https://wafer-games.pages.dev/
 
     npm install
     npm run dev      # local development
