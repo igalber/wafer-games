@@ -44,18 +44,7 @@ export async function open(page: Page, saved?: { ram: number; owned: string[] })
 
 /** Waits until the loading screen is gone; `window.game` does not exist before that. Also needed after a reload. */
 export async function loaded(page: Page) {
-  const t0 = Date.now();
-  await expect(page.locator('#loading')).toHaveCount(0, { timeout: 100_000 });
-  const waited = Date.now() - t0;
-  const m = await page.evaluate(() => {
-    const at = (n: string, i = 0) => Math.round(performance.getEntriesByName(n)[i]?.startTime ?? -1);
-    const res = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
-    return { loadEvent: Math.round(nav.loadEventEnd), boot: at('boot'), drawn: at('drawn'), fetched: at('imports-fetched'), evaluated: at('modules-evaluated'), main: at('main-done'), compiled: at('compiled'),
-      f1s: at('frame-start'), f1e: at('frame-end'), f4e: at('frame-end', 3), ready: at('ready'), lastRes: Math.round(Math.max(...res.map((r) => r.responseEnd))), nres: res.length, now: Math.round(performance.now()) };
-  });
-  const i = base.info();
-  console.log(`LOADTIME ${JSON.stringify({ test: i.title.slice(0, 40), project: i.project.name, worker: i.workerIndex, waited, ...m })}`);
+  await expect(page.locator('#loading')).toHaveCount(0);
   await expect(page.locator('#menu')).toBeVisible();
 }
 
