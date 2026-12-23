@@ -73,7 +73,7 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
-- Everything is procedural: no image, model or audio assets.
+- Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, so nodes can be moved around in the code freely.
