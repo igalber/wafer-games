@@ -1,4 +1,5 @@
 import { drawCard, type Result } from './card';
+import { track } from './diagnostics';
 import { $ } from './stage';
 
 /* Share buttons for the menu, and the dialog that shows a result as a picture. */
@@ -17,16 +18,19 @@ const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encode
 
 /** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it. */
 export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (text: string) => void = openWhatsApp) {
-  const add = (click: () => void) => {
+  const add = (way: string, click: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.addEventListener('click', click);
+    b.addEventListener('click', () => {
+      track('share', { way });
+      click();
+    });
     row.append(b);
     // Small screens show only the icon; the name stays there for screen readers.
     return (picture: string, name: string) => { b.innerHTML = `${picture}<b>${name}</b>`; };
   };
-  add(() => whatsApp(text()))(WHATSAPP, 'WhatsApp');
-  const show = add(async () => {
+  add('whatsapp', () => whatsApp(text()))(WHATSAPP, 'WhatsApp');
+  const show = add('link', async () => {
     try {
       await navigator.clipboard.writeText(SITE_URL);
       show(CHECK, 'Copied');
@@ -98,6 +102,7 @@ export async function shareResult(result: Result, text: string) {
   picture.alt = `${result.mode}. ${result.label}: ${result.value}`;
   dialog.showModal();
 }
+save.addEventListener('click', () => track('share', { way: 'picture' }));
 shareButtons($('share-link'), () => message, (text) => void sendPicture(text));
 $('share-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.

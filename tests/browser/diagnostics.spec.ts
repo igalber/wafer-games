@@ -1,0 +1,115 @@
+import type { Page } from '@playwright/test';
+import { expect, open, pass, play, test } from './game';
+
+type Event = { player: string; name: string; mode?: string; data: Record<string, any>; state: { badges: string[]; upgrades: string[]; score: number } };
+
+/** Collects what is sent. `real` makes the page believe that this server is the public address. */
+async function listen(page: Page, real = true) {
+  const sent: Event[] = [];
+  await page.route('**/api/diagnostics', (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  // Before the game's scripts, which are deferred.
+  if (real) await page.addInitScript(() => document.addEventListener('readystatechange', () => {
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', `${location.origin}/`);
+  }, { once: true }));
+  return sent;
+}
+
+test('a visit, the mode, a finished run and the time played are reported', async ({ page }) => {
+  const sent = await listen(page);
+  const find = (name: string, mode?: string) => sent.find((e) => e.name === name && (!mode || e.mode === mode));
+  await open(page);
+  await expect.poll(() => find('visit')?.data.load).toBeGreaterThan(0);
+  await page.click('#play-defense');
+  await expect.poll(() => find('play', 'defense')).toBeTruthy();
+  await page.click('#run');
+  await play(page, 'game', '#over', 900);
+  await expect.poll(() => find('run')).toBeTruthy();
+  const run = find('run')!;
+  const end = await page.evaluate(() => (window as any).game.state);
+  expect(run.data).toMatchObject({ wave: end.wave, score: end.score, kills: end.kills, upgrades: 0 });
+  expect(run.data.seconds).toBeGreaterThan(5);
+  expect(run.state).toMatchObject({ score: end.score, upgrades: [] });
+  expect(run.state.badges).toContain('first');
+
+  await page.waitForTimeout(1500); // Time played is measured by the real clock.
+  await page.click('#pause');
+  await page.click('#play-practice');
+  await expect.poll(() => find('time', 'defense')?.data.seconds).toBeGreaterThan(0);
+  await expect.poll(() => find('play', 'practice')).toBeTruthy();
+  expect(new Set(sent.map((e) => e.player)).size).toBe(1);
+
+  const { player } = sent[0];
+  sent.length = 0;
+  await page.reload();
+  await expect.poll(() => find('visit')?.player).toBe(player);
+});
+
+test('a finished lot, throws in Practice and errors are reported', async ({ page }) => {
+  const sent = await listen(page);
+  await open(page);
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await expect.poll(() => sent.find((e) => e.name === 'lot')?.data.best).toBeGreaterThan(0);
+
+  await page.click('#pause');
+  await page.click('#play-practice');
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate(() => (window as any).practice.key(' '));
+    await pass(page, 'practice', 2);
+  }
+  const thrown = await page.evaluate(() => (window as any).practice.state.thrown);
+  expect(thrown).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  await page.click('#pause');
+  await page.click('#play-olympics');
+  await expect.poll(() => sent.find((e) => e.name === 'time' && e.mode === 'practice')?.data.thrown).toBe(thrown);
+
+  // Not thrown, as that would fail the test.
+  await page.evaluate(() => { for (let i = 0; i < 3; i++) dispatchEvent(new ErrorEvent('error', { message: 'Broken arm' })); });
+  await expect.poll(() => sent.filter((e) => e.name === 'error').map((e) => e.data.message)).toEqual(['Broken arm']);
+});
+
+test('nothing is sent from another address, or from the browser of the owner', async ({ page }) => {
+  const sent = await listen(page, false);
+  await open(page);
+  await page.click('#play-defense');
+  await page.unrouteAll();
+  const own = await listen(page);
+  await page.evaluate(() => { localStorage['wafer-games.stats-key'] = 'secret'; });
+  await open(page);
+  await page.click('#play-defense');
+  await page.waitForTimeout(500);
+  expect([...sent, ...own]).toEqual([]);
+  expect(await page.evaluate(() => localStorage['wafer-games.player'])).toBeUndefined();
+});
+
+test('the statistics page asks for the key and shows the numbers as text', async ({ page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/diagnostics?*', (route) => {
+    asked.push(`${new URL(route.request().url()).search} ${route.request().headers().authorization}`);
+    return route.fulfill({ json: {
+      totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
+      days: [{ day: '2026-12-23', players: 25 }, { day: '2026-12-22', players: 15 }],
+      modes: [{ mode: 'defense', players: 35, plays: 80, seconds: 30000 }, { mode: 'olympics', players: 12, plays: 15, seconds: 4000 }],
+      runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5 }, { wave: 4, runs: 40 }],
+      lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: null, closed: null }],
+      badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }],
+      devices: [{ touch: 0, players: 10, slow: 0, fps: 60 }, { touch: 1, players: 30, slow: null, fps: null }],
+      countries: [{ country: 'IL', players: 38 }, { country: '', players: 2 }], shares: [{ way: 'whatsapp', times: 6 }],
+      errors: [{ message: '<img src=x onerror=alert(1)>', times: 3, players: 1, last: 1_797_000_000_000 }],
+    } });
+  });
+  await page.goto('/stats.html');
+  await page.fill('#key', 'secret');
+  await page.click('#login button');
+  await expect(page.locator('dd').first()).toHaveText('40');
+  await expect(page.locator('tr', { hasText: 'First Silicon' })).toContainText('34 · 85%');
+  await expect(page.locator('tr', { hasText: 'Zombie attack' })).toContainText('35 · 80× · 8.3 h');
+  await expect(page.locator('tr', { hasText: '<img' })).toBeVisible();
+  await expect(page.locator('main img')).toHaveCount(0);
+  await page.selectOption('#days', '0');
+  await expect.poll(() => asked).toEqual(['?days=30 Bearer secret', '?days=0 Bearer secret']);
+});

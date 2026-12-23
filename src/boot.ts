@@ -1,6 +1,8 @@
 /* Entry point: shows the loading screen, then loads the game behind it.
    Starting the game blocks the page, so the captions are CSS animations, which go on meanwhile. Keep this file free of heavy imports. */
 
+import { track, trackError } from './diagnostics';
+
 const loading = document.getElementById('loading')!, hud = document.getElementById('hud')!;
 
 // A load may be too short for more than one caption, so each visit starts at another one.
@@ -16,12 +18,12 @@ try {
   await drawn;
   await (await import('./main')).ready;
   hud.inert = false;
+  track('visit', { load: Math.round(performance.now() / 100) / 10 });
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
 } catch (e) {
   loading.classList.add('failed');
   loading.querySelector('p')!.textContent = 'The game could not start. Check the connection and reload the page.';
+  trackError(e);
   throw e;
 }
-
-export {}; // Makes this a module, which may await.

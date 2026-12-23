@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Wafer Games statistics</title>
+    <link rel="stylesheet" href="/src/stats.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Wafer Games statistics</h1>
+      <label id="period" hidden>Period
+        <select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option></select>
+      </label>
+    </header>
+    <form id="login" hidden>
+      <label>Key<input id="key" type="password" required autocomplete="current-password" /></label>
+      <button type="submit">Show</button>
+    </form>
+    <p id="message" role="status"></p>
+    <main id="stats"></main>
+    <script type="module" src="/src/stats.ts"></script>
+  </body>
+</html>

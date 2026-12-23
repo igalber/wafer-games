@@ -25,6 +25,17 @@ Play it at https://wafer-games.pages.dev/
 It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues.
 `npm run dev` does not run the function, so sending fails there.
 
+**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, achievements, upgrades, frame rates, countries and errors.
+`functions/api/diagnostics.ts` stores them in a Cloudflare D1 database. To set it up, once:
+
+1. In Cloudflare, create a D1 database, for example `wafer-games`. It needs no tables; they create themselves.
+2. In the Pages project, under Settings > Bindings (Production), add a D1 binding named `DB` to it.
+3. Under Variables and Secrets, add the secret `STATS_KEY`: a long random password, which `/stats` asks for.
+4. Deploy again, as bindings only count from the next deployment.
+
+Players are a random id per browser, so one person on two devices counts twice. No IP address, name or typed text is stored.
+Only the public address counts; browsers that send Global Privacy Control, and those with the key saved, do not.
+
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
@@ -58,4 +69,6 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 | `src/guards.ts` | Light curtain, protective bar, safety mat and ionizer |
 | `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/report.ts`, `functions/api/report.ts` | The Open TFS dialog; the server side that opens the issue |
+| `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores and sums them up |
+| `stats.html`, `src/stats.ts` | The page that shows them |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

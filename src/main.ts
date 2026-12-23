@@ -1,9 +1,10 @@
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
+import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
 import { practice } from './practice';
-import { progress } from './progress';
+import { nodes, progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
@@ -15,6 +16,7 @@ let mode: Mode = defense;
 /** Whether a game has been started since the page was opened. */
 let playing = false;
 const paused = () => !menu.hidden;
+const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === practice ? 'practice' : 'defense');
 
 function openMenu() {
   mode.cancel();
@@ -33,6 +35,7 @@ function closeMenu() {
   pause.hidden = mode.hud.hidden = shared.hint.hidden = false;
 }
 function play(next: Mode) {
+  reportTime(modeName());
   mode.stop();
   mode.root.visible = false;
   mode.hud.hidden = true;
@@ -43,6 +46,7 @@ function play(next: Mode) {
   resize();
   closeMenu(); // Before the start, so that the mode can measure its HUD.
   mode.start();
+  track('play', {}, modeName());
 }
 $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));
@@ -64,6 +68,14 @@ reportButton($('open-tfs'), () => [
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
 ].join('\n'));
+
+describe(() => ({
+  badges: achievements.earned,
+  upgrades: nodes.filter((n) => progress.owns(n)).map((n) => n.id),
+  score: readNumber('wafer-games.best-score'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
+}));
+// The last event that a phone reliably gives before the page is closed.
+document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });
 
 let muted = false;
 mute.addEventListener('click', () => {
@@ -116,12 +128,13 @@ openMenu();
 
 let last = 0;
 function frame(now: number) {
-  const dt = Math.min(Math.max(0, now - last) / 1000, 0.05);
+  const gap = (now - last) / 1000, dt = Math.min(Math.max(0, gap), 0.05);
   last = now;
   if (!paused() || !playing) {
     mode.update(dt);
     bays.update(dt);
   }
+  if (!paused()) clock(gap);
   renderer.render(scene, camera);
 }
 
