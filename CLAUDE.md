@@ -49,6 +49,7 @@ It must work with both touch and mouse.
 - `src/fab.ts`: the corridor that is played in, zones, distance marks
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in both modes and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
+- `src/share.ts`: share buttons, in the menu and on the game-over panel; they share the `og:url` address
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.
