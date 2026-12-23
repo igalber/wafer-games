@@ -7,6 +7,7 @@ A Three.js browser game (Vite + TypeScript, no framework). The player is the ZTT
 Three modes, chosen from the menu:
 
 - **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
+  Its records reward both skill and game progress: upgrades such as toss speed are meant to make throws go farther.
 - **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
   Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
 - **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "unknown error").
