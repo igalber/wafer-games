@@ -93,6 +93,12 @@ export const sfx = {
     noise(1900, 0.1, 1);
     [0, 0.13, 0.23, 0.3, 0.35, 0.39].forEach((t, i) => tone('triangle', 760 - i * 25, 420, 0.07, 0.3 / (i + 1), t));
   },
+  /** A safety device strikes. */
+  zap: () => { tone('square', 1200, 90, 0.3, 0.2); noise(2600, 0.25, 1); },
+  /** Everything powers down at once. */
+  killall: () => { tone('square', 990, 990, 0.08, 0.15); tone('sawtooth', 700, 28, 1.3, 0.3, 0.1); tone('sine', 120, 26, 1, 1, 0.1); },
+  /** A zombie passes the ionizer. */
+  ion: () => tone('sine', 2400, 1300, 0.22, 0.05),
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
   alarm: () => { for (let i = 0; i < 3; i++) tone('square', 520, 390, 0.28, 0.07, i * 0.36); },

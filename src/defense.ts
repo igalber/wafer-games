@@ -1,27 +1,28 @@
 import * as THREE from 'three';
-import { frame, groundAt, headingOf, makeAimLine } from './aim';
+import { frame, groundAt, headingOf, makeAimLine, MAX_YAW } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, bossPlan, CHILL, isBossWave, kindFor, KINDS, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan } from './balance';
 import { Cell } from './cell';
 import { HALF_WIDTH } from './fab';
 import { aimAt, FLAT, stepFlight } from './flight';
+import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
-import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
-import { shareButtons } from './share';
+import { $, aimSun, camera, canvas, castFrom, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { shareResult } from './share';
 import { Splats } from './splat';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type Wafer, WAFER_R } from './wafer';
-import { COLD, explode, FIRE, Weapons } from './weapons';
-import { type Cause, turn, type Zombie, Zombies } from './zombies';
+import { explode, Weapons } from './weapons';
+import { bearing, type Cause, turn, type Zombie, Zombies } from './zombies';
 
 const ui = {
   wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,
   banner: $('banner'), pops: $('pops'), flash: $('flash'),
-  laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement,
+  laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement, cryo: $('cryo') as HTMLButtonElement, killall: $('killall') as HTMLButtonElement,
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'),
   over: $('over'), overText: $('over-text'), overRam: $('over-ram'), again: $('again'),
@@ -32,6 +33,8 @@ const splats = new Splats();
 const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
+const guards = new Guards(guard);
+const ionizer = new Ionizer();
 const aimLine = makeAimLine();
 const root = new THREE.Group();
 const cell = new Cell(root, {
@@ -42,7 +45,7 @@ const cell = new Cell(root, {
 const { robot } = cell;
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, splats.mesh, beacons.root, traffic.root, weapons.root, aimLine, effects);
+root.add(zombies.root, splats.mesh, beacons.root, traffic.root, weapons.root, guards.root, ionizer.root, aimLine, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -57,6 +60,8 @@ let bonked = 0, horde = 0;
 /** RAM earned in this run, in GB. It is banked as it comes in. */
 let earned = 0;
 let shake = 0;
+/** The weapon being aimed, and where on screen it points: at the nearest zombie until the pointer has been moved. */
+let aim: { weapon: 'laser' | 'xray'; at: { x: number; y: number } | null; held: boolean } | null = null;
 /** struck: everyone this wafer has already hit. */
 type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie> };
 let flights: Flight[] = [];
@@ -64,6 +69,8 @@ let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
 const BEST_KEY = 'wafer-games.best-score';
 let best = readNumber(BEST_KEY);
+/** Whether the run that just ended set the best score. */
+let record = false;
 
 function refresh() {
   ui.wave.textContent = String(wave);
@@ -81,6 +88,7 @@ function banner(text: string) {
 const needsOrder = () => !lots.ordered && cell.stations.every((s) => s.state === 'empty');
 function hintText() {
   if (phase === 'tree' || phase === 'over') return '';
+  if (aim) return aim.weapon === 'laser' ? 'Tap a zombie: the laser takes three' : 'Tap where to fire the X-ray';
   if (cell.hovered) return cell.hovered.label;
   if (cell.ready) {
     const held = robot.arms[robot.loaded].wafer!;
@@ -124,7 +132,10 @@ function reset() {
   splats.clear();
   boss = null;
   setMood(true);
-  weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'));
+  weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'), progress.level('cryo'), progress.level('killall'));
+  guards.reset((id) => progress.level(id) > 0);
+  ionizer.reset(progress.level('ionizer') > 0);
+  aim = null;
   score = earned = kills = toSpawn = bonked = horde = 0;
   lots.reset();
   wave = 1;
@@ -148,6 +159,7 @@ function startWave() {
   toSpawn = horde = wavePlan(wave).count;
   bonked = 0;
   spawnIn = 0.5;
+  guards.arm();
   if (isBossWave(wave)) {
     const plan = bossPlan(wave);
     horde++;
@@ -167,6 +179,7 @@ function runWave(dt: number) {
     spawnIn = plan.interval * (0.6 + Math.random() * 0.8);
     if (Math.random() < 0.4) sfx.groan();
   }
+  guards.watch(zombies);
   const reached = zombies.walking.find((z) => z.arrived);
   if (reached) gameOver();
   else if (!toSpawn && !zombies.walking.length) void clearWave();
@@ -183,12 +196,13 @@ async function clearWave() {
 function gameOver() {
   phase = 'over';
   weapons.cease();
+  endAim();
   swipe = null;
   aimLine.visible = false;
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
-  const record = score > best;
+  record = score > best;
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
@@ -218,7 +232,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     boss = null;
     shake = 1;
     sfx.boom();
-    explode(effects, z.position.clone().setY(4), 12, FIRE);
+    explode(effects, z.position.clone().setY(4), 12);
     banner(`${ui.bossName.textContent} down`);
   }
   const points = Math.round(reward(z.distance) * factor);
@@ -238,8 +252,15 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   refresh();
 }
 const SHOUTS: Record<Cause, string[]> = {
-  wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'],
+  wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'], guard: ['HALT!', 'NO ENTRY!'], killall: ['KILLED!', 'RUN!'],
 };
+/** A safety device got one. It only throws a boss back. */
+function guard(z: Zombie) {
+  sfx.zap();
+  shake = 0.3;
+  if (z === boss) z.position.z -= BOSS_THROW;
+  hit(z, z === boss ? BOSS_HIT.guard : Infinity, 'guard', new THREE.Vector2(0, -1));
+}
 /** The boss changes hazard and calls in some of the same kind. */
 function enrage(z: Zombie) {
   sfx.roar();
@@ -255,17 +276,88 @@ function flash(color: string) {
   ui.flash.style.background = color;
   ui.flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
 }
-const WEAPONS = ['laser', 'xray', 'litho'] as const;
+const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall'] as const;
+/** The laser and the X-ray are aimed first; asking for the same one again puts it away. The others need no aim. */
 function fire(which: (typeof WEAPONS)[number]) {
   if (phase !== 'wave') return;
-  if (which === 'laser') {
-    if (weapons.fireLaser()) sfx.laser(weapons.laser.burst);
-  } else if (which === 'litho') {
+  if (which === 'litho') {
     if (weapons.fireLitho()) sfx.litho(weapons.litho.burst);
-  } else if (weapons.fireXray()) {
+  } else if (which === 'cryo') {
+    if (weapons.fireCryo()) {
+      sfx.freeze();
+      flash('#bfeaff');
+    }
+  } else if (which === 'killall') {
+    if (weapons.fireKillAll()) {
+      sfx.killall();
+      flash('#3f74d8');
+      shake = 0.8;
+    }
+  } else {
+    const again = aim?.weapon === which;
+    endAim();
+    if (again || !weapons[which].ready) return;
+    swipe = null;
+    aimLine.visible = false;
+    cell.hovered = null;
+    canvas.style.cursor = 'crosshair';
+    aim = { weapon: which, at: null, held: false };
+  }
+}
+function endAim() {
+  if (!aim) return;
+  aim = null;
+  canvas.style.cursor = 'default';
+  weapons.hideAim();
+}
+/** Pixels between a point on screen and a zombie, from its feet to its head. */
+function gapTo(z: Zombie, x: number, y: number) {
+  const px = (h: number) => {
+    v3.copy(z.position).setY(h).project(camera);
+    return { x: (v3.x + 1) * 0.5 * innerWidth, y: (1 - v3.y) * 0.5 * innerHeight };
+  };
+  const feet = px(0), head = px(5);
+  return Math.hypot(feet.x - x, y - THREE.MathUtils.clamp(y, head.y, feet.y));
+}
+/** What the weapon being aimed would hit right now. The laser takes the zombie closest to the pointer. */
+function laserTargets() {
+  const at = aim?.at;
+  const near = zombies.walking.filter((z) => z.exposed && z.distance < LASER.range)
+    .map((z) => ({ z, gap: at ? gapTo(z, at.x, at.y) : z.distance })).sort((a, b) => a.gap - b.gap)[0];
+  return near ? weapons.laserTargets(near.z) : [];
+}
+function xrayYaw() {
+  const from = weapons.xray.root.position;
+  let p: THREE.Vector3 | null | undefined;
+  if (aim?.at) {
+    p = groundAt(aim.at.x, aim.at.y);
+    if (!p) { // Above the horizon: far off in that direction.
+      const { origin, direction } = castFrom(aim.at.x, aim.at.y).ray;
+      p = origin.clone().addScaledVector(direction, 200);
+    }
+  } else p = [...zombies.walking].sort((a, b) => a.distance - b.distance)[0]?.position;
+  return p ? THREE.MathUtils.clamp(bearing(from, p), -MAX_YAW, MAX_YAW) : 0;
+}
+/** Keeps the aim marks on what they mark. */
+function takeAim() {
+  if (!aim) return;
+  if (phase !== 'wave') endAim();
+  else if (aim.weapon === 'laser') weapons.showLaser(laserTargets());
+  else weapons.showXray(xrayYaw());
+}
+function shoot() {
+  if (!aim || phase !== 'wave') return;
+  if (aim.weapon === 'laser') {
+    if (!weapons.fireLaser(laserTargets())) { // Nobody there yet: keep aiming.
+      aim.held = false;
+      return;
+    }
+    sfx.laser(weapons.laser.burst);
+  } else if (weapons.fireXray(xrayYaw())) {
     sfx.xray();
     flash('#9fefff');
   }
+  endAim();
 }
 
 /* ---------- Robot ---------- */
@@ -296,12 +388,8 @@ function shatter({ wafer, v }: Flight, normal: THREE.Vector3) {
     sfx.boom();
     shake = 0.5;
     const radius = BLAST_R[progress.level('blast')];
-    explode(effects, at.clone(), radius, FIRE);
+    explode(effects, at.clone(), radius);
     for (const { z, dir } of around(at, radius)) hit(z, 3, 'blast', dir);
-  } else if (wafer.kind === 'cryo') {
-    sfx.freeze();
-    explode(effects, at.clone(), CHILL.radius, COLD);
-    for (const { z } of around(at, CHILL.radius)) if (z.kind !== 'frozen') z.chill = CHILL.time[progress.level('cryo')] ?? 0;
   }
 }
 function around(at: THREE.Vector3, radius: number) {
@@ -344,13 +432,20 @@ function fly(f: Flight, dt: number) {
 let swipe: Sample[] | null = null;
 
 function down(e: PointerEvent) {
+  if (aim) {
+    aim.at = { x: e.clientX, y: e.clientY };
+    aim.held = true;
+    return;
+  }
   swipe = [sampleOf(e)];
-  if (weapons.laser.burst > 0) weapons.steer = groundAt(e.clientX, e.clientY);
 }
 function move(e: PointerEvent) {
+  if (aim) {
+    if (aim.held || e.pointerType === 'mouse') aim.at = { x: e.clientX, y: e.clientY };
+    return;
+  }
   if (swipe) {
     swipe.push(sampleOf(e));
-    if (weapons.laser.burst > 0) weapons.steer = groundAt(e.clientX, e.clientY);
     const dx = e.clientX - swipe[0].x, dy = e.clientY - swipe[0].y;
     aimLine.visible = phase !== 'over' && robot.loaded >= 0 && dy < -TAP_PX;
     if (aimLine.visible) aimLine.rotation.y = -headingOf(dx, dy);
@@ -360,10 +455,16 @@ function move(e: PointerEvent) {
   canvas.style.cursor = cell.hover(e) ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
 }
 function cancel() {
+  endAim();
   swipe = null;
   aimLine.visible = false;
 }
 function up(e: PointerEvent) {
+  if (aim?.held) {
+    aim.at = { x: e.clientX, y: e.clientY };
+    shoot();
+    return;
+  }
   if (!swipe) return;
   const path = swipe;
   swipe = null;
@@ -385,10 +486,18 @@ for (const which of WEAPONS) {
 }
 $('run').addEventListener('click', startRun);
 ui.again.addEventListener('click', openTree);
-shareButtons($('over-share'), () => `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`);
+$('over-share').addEventListener('click', () => void shareResult({
+  mode: 'Zombie attack', label: 'Final score', value: String(score), record, color: '#ffc247',
+  stats: [['High score', String(best)], ['Reached wave', String(wave)], ['Zombies bonked', String(kills)]],
+  eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9),
+}, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`));
 
 /** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
+  if (aim) {
+    shoot();
+    return;
+  }
   if (robot.loaded >= 0) {
     if (cell.busy) return;
     const z = zombies.walking.filter((o) => o.exposed).sort((a, b) => a.distance - b.distance)[0];
@@ -403,6 +512,8 @@ function key(k: string) {
   if (k === '1') fire('laser');
   else if (k === '2') fire('xray');
   else if (k === '3') fire('litho');
+  else if (k === '4') fire('cryo');
+  else if (k === '5') fire('killall');
   else if (k === ' ' || k === 'Enter') autoStep();
 }
 
@@ -414,6 +525,8 @@ function update(dt: number) {
   updateTweens(dt);
   if (phase === 'wave') runWave(dt);
   zombies.update(dt);
+  if (ionizer.update(dt, zombies)) sfx.ion();
+  takeAim();
   splats.update(dt);
   beacons.update(dt, phase === 'over' || boss ? 2 : phase === 'wave' ? 1 : 0);
   weapons.update(dt);
@@ -446,6 +559,7 @@ function drawHud() {
     const t = weapons[which], b = ui[which];
     b.hidden = !t.level || phase === 'over' || phase === 'tree';
     b.disabled = !t.ready;
+    b.setAttribute('aria-pressed', String(aim?.weapon === which));
     b.style.setProperty('--charge', String(1 - t.cool / t.reload));
   }
 }
@@ -456,7 +570,7 @@ export const defense: Mode = { root, hud: $('hud-defense'), start: openTree, sto
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, zombies, progress, tree,
+      update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, progress, tree,
       get boss() { return boss; },
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },

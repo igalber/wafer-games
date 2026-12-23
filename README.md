@@ -3,14 +3,16 @@
 You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned wafer and toss it down the fab.
 
 - **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. They differ by fab hazard (toxic, radiated, frozen, plasma, shocked), and every 10th wave is a boss fight. Every zombie and every wave
-  earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers and weapons.
+  earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers, weapons and safety barriers.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
 - **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.
 
-Upgrades of the robot and its load ports count in every mode. Weapons and special wafers are for Zombie attack only.
+Upgrades of the robot and its load ports count in every mode. Weapons, special wafers and safety barriers are for Zombie attack only.
 
-Play it at https://igalber.github.io/wafer-games/
+When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
+
+Play it at https://wafer-games.pages.dev/
 
     npm install
     npm run dev      # local development
@@ -18,9 +20,9 @@ Play it at https://igalber.github.io/wafer-games/
 
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 
-- Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons; drag while the laser burns to steer it.
+- Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
-- Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray, 3 the litho scanner, Escape pauses.
+- Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray, 3 the litho scanner, 4 the chill, 5 Kill All, Escape pauses.
 
 | File | What it holds |
 | --- | --- |
@@ -43,5 +45,7 @@ Play it at https://igalber.github.io/wafer-games/
 | `src/zombies.ts` | Zombies: walking, falling, instanced drawing |
 | `src/alarm.ts`, `src/splat.ts` | Red warning beacons; goo |
 | `src/station.ts` | A load port with its hoist and FOUP supply |
-| `src/weapons.ts` | Laser, X-ray, litho scanner, explosions |
+| `src/weapons.ts` | Laser, X-ray, litho scanner, chill, Kill All, explosions |
+| `src/guards.ts` | Light curtain, protective bar, safety mat and ionizer |
+| `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

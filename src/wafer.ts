@@ -237,14 +237,13 @@ function partsOf(d: Design) {
   if (!p) parts.set(d, p = [patternedMaterial(paint(d, d.hue + shift)), silicon]);
   return p;
 }
-export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic', 'cryo'] as const;
+export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic'] as const;
 export type SpecialKind = (typeof SPECIAL_KINDS)[number];
 /** glow is strong enough to tell the kinds apart at the flat angle they are seen from. */
 const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number }> = {
   explosive: { label: 'Explosive wafer: throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
-  ricochet: { label: 'Ricochet wafer: bounces to two more', die: photonics, hue: 315, color: 0xff9ae0, glow: 0xb0208a },
+  ricochet: { label: 'AlTiC wafer: bounces to two more', die: photonics, hue: 315, color: 0xff9ae0, glow: 0xb0208a },
   sic: { label: 'Silicon carbide wafer: cuts through a whole line', die: nand, hue: 130, color: 0xa8ffb0, glow: 0x138a3a },
-  cryo: { label: 'Cryo wafer: slows everyone around', die: microled, hue: 200, color: 0xb0ecff, glow: 0x1580c8 },
 };
 const specialParts = new Map<SpecialKind, THREE.Material[]>();
 function partsOfSpecial(kind: SpecialKind) {

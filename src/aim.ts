@@ -27,7 +27,7 @@ const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -HOME_Z);
 export function groundAt(x: number, y: number) {
   return castFrom(x, y).ray.intersectPlane(plane, new THREE.Vector3());
 }
-const MAX_YAW = 1.05;
+export const MAX_YAW = 1.05;
 const base = new THREE.Vector3();
 /**
  * Heading for a swipe in pixels. A straight line on the floor is a straight line on screen, so the swipe is laid

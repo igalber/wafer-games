@@ -9,7 +9,7 @@ Three modes, chosen from the menu:
 - **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
   Its records reward both skill and game progress: upgrades such as toss speed are meant to make throws go farther.
 - **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
-  Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
+  Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers, safety barriers, the ionizer and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
 - **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "unknown error").
 
 1. The robot is fed FOUPs, each with a single type of wafer. The player chooses which type to bring next; special types are scarce. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
@@ -20,8 +20,10 @@ Three modes, chosen from the menu:
    Each node is a new feature or an improvement of one. What it holds:
    - load ports: more ports (up to 4), faster hoist, automatic loading
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
-   - special wafers: explosive (and a bigger blast), ricochet, silicon carbide (pierces), cryo (slows)
-   - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
+   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
+   - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run" button (kills everyone at once, with the slowest reload of all)
+   - ionizer: slows every zombie that passes it
+   - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
 6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack. Low-detail tool corridors on both sides make the fab look huge.
@@ -53,11 +55,13 @@ It must work with both touch and mouse.
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
-- `src/weapons.ts`: laser, X-ray, litho scanner, explosions
+- `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
+- `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones, distance marks
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in every mode and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
-- `src/share.ts`: share buttons, in the menu and on the game-over panel; they share the `og:url` address
+- `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
+- `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.
@@ -66,13 +70,13 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 ## Status (2026-12-23)
 
-All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 15-20 with the full tree, which took about 14 runs in the latest check. They have beaten the bosses of waves 10 and 20, and many runs end in those waves.
-A first run lasts 1 to 3 minutes, the longest ones about 17.
+All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result (with a stubbed system share sheet).
+Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
+A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
 In Practice, scripted throws hit, miss and count correctly; how hard it is for people is not known.
-Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
-Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
+Not yet checked: sound, the real system share sheet, real touch devices, frame rate on phones, balance with real people.
+The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`.
 
 ## Conventions and gotchas
 
@@ -82,6 +86,8 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - `pose.z` is the height of the blade surface. The FOUP opens toward +X, reached at `theta = π/2`.
 - Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
+- An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
+- A share link cannot carry a picture: WhatsApp, X, Facebook and LinkedIn links show the `og:` preview. Only the system share sheet sends the result picture; elsewhere players save or copy it.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
@@ -90,7 +96,9 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
-- Every node of `WEB` has three nodes after it or none. Its place on screen is computed, so nodes can be moved around in the code freely.
-- Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray, 3 the litho scanner.
+- Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
+- The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
+- Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.
+- Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack), `window.olympics` and `window.practice` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
 - `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres) and `wafer-games.best-streak` (Practice).

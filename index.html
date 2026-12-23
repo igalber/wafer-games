@@ -11,8 +11,8 @@
     <meta property="og:site_name" content="Wafer Games" />
     <meta property="og:title" content="The fab has fallen. Throw wafers." />
     <meta property="og:description" content="Zombies in bunny suits have breached the fab. You are a robot armed with silicon wafers. How many waves can you survive?" />
-    <meta property="og:url" content="https://igalber.github.io/wafer-games/" />
-    <meta property="og:image" content="https://igalber.github.io/wafer-games/preview.jpg" />
+    <meta property="og:url" content="https://wafer-games.pages.dev/" />
+    <meta property="og:image" content="https://wafer-games.pages.dev/preview.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -41,6 +41,8 @@
       <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
       <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
       <button id="litho" class="weapon" type="button" hidden><i></i><b>Litho</b></button>
+      <button id="cryo" class="weapon" type="button" hidden><i></i><b>Chill</b></button>
+      <button id="killall" class="weapon" type="button" aria-label="Kill All" hidden><i></i><svg viewBox="0 0 72 16" aria-hidden="true"><path d="M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2M29 5h14M40 2l3 3-3 3M43 11H29M32 8l-3 3 3 3M59 6l4 4 4-4"/></svg><b>Kill All<br>Run</b></button>
       <section id="tree" hidden aria-label="Upgrades">
         <header><b id="tree-ram" class="ram"></b><span id="tree-count"></span></header>
         <div id="web"><div id="world"><svg id="links" aria-hidden="true"></svg></div></div>
@@ -54,7 +56,7 @@
         <p id="over-text"></p>
         <p id="over-ram" class="ram"></p>
         <button id="again" class="primary" type="button">Upgrades and next run</button>
-        <div id="over-share" class="share" role="group" aria-label="Share your score"><span>Share your score</span></div>
+        <button id="over-share" class="secondary" type="button">Share your result</button>
       </section>
       </div>
       <div id="hud-olympics" hidden>
@@ -66,6 +68,12 @@
         </div>
         <div id="distance" hidden></div>
         <div id="result" hidden></div>
+        <section id="lot" class="panel" hidden aria-labelledby="lot-title">
+          <h1 id="lot-title">Lot finished</h1>
+          <p id="lot-text"></p>
+          <button id="next-lot" class="primary" type="button">Next lot</button>
+          <button id="lot-share" class="secondary" type="button">Share your result</button>
+        </section>
       </div>
       <div id="hud-practice" hidden>
         <div id="fixes" class="pops" aria-hidden="true"></div>
@@ -91,6 +99,13 @@
         <p id="about">Made with AI Love by Igal Livne</p>
       </section>
     </div>
+    <dialog id="share" class="panel" aria-labelledby="share-title">
+      <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>
+      <img id="share-picture" alt="" />
+      <button id="share-send" class="primary" type="button">Share image</button>
+      <div class="share"><a id="share-save" download="wafer-games.png">Save image</a><button id="share-copy" type="button">Copy image</button></div>
+      <div id="share-link" class="share" role="group" aria-label="Share the link"><span>Or post the link, and add the image yourself</span></div>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
