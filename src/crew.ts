@@ -183,6 +183,10 @@ export class Crew {
     }
   }
 
+  /** Whether a wafer at p would come within this margin of hitting someone. */
+  near(p: THREE.Vector3, margin: number) {
+    return p.y <= HEIGHT && this.working.some(({ root }) => Math.hypot(root.position.x - p.x, root.position.z - p.z) < HIT_R + margin);
+  }
   /** Knocks down whoever the wafer at p is touching, and returns where they stood. */
   hit(p: THREE.Vector3, v: THREE.Vector3): THREE.Vector3 | null {
     if (p.y > HEIGHT) return null;

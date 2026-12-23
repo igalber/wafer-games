@@ -8,6 +8,8 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
   the lot loses 20 m, and they stay hurt on the floor.
 - **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.
 
+Upgrades of the robot and its load ports count in every mode. Weapons and special wafers are for Zombie attack only.
+
 Play it at https://igalber.github.io/wafer-games/
 
     npm install
@@ -24,6 +26,7 @@ Play it at https://igalber.github.io/wafer-games/
 | --- | --- |
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
+| `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |
 | `src/defense.ts` | Zombie attack |
 | `src/olympics.ts` | Olympics |
 | `src/practice.ts`, `src/dialogs.ts` | Practice and its error messages |

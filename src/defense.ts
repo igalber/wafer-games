@@ -1,20 +1,18 @@
 import * as THREE from 'three';
-import { frame, groundAt, headingOf, makeAimLine, slotAt, stationAt } from './aim';
+import { frame, groundAt, headingOf, makeAimLine } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, kindFor, KINDS, RAM_YIELD, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
+import { ASSIST, BLAST_R, bossPlan, CHILL, isBossWave, kindFor, KINDS, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan } from './balance';
+import { Cell } from './cell';
 import { HALF_WIDTH } from './fab';
-import { aimAt, FLAT, launch, stepFlight } from './flight';
-import { DOCK_X, PORT_Y } from './foup';
+import { aimAt, FLAT, stepFlight } from './flight';
 import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
-import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
 import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareButtons } from './share';
 import { Splats } from './splat';
-import { Station } from './station';
-import { cancelTweens, easeIn, updateTweens, wait } from './tween';
+import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 import { COLD, explode, FIRE, Weapons } from './weapons';
@@ -29,7 +27,6 @@ const ui = {
   over: $('over'), overText: $('over-text'), overRam: $('over-ram'), again: $('again'),
 };
 
-const robot = new Robot();
 const zombies = new Zombies();
 const splats = new Splats();
 const beacons = new Beacons();
@@ -37,9 +34,15 @@ const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
 const aimLine = makeAimLine();
 const root = new THREE.Group();
+const cell = new Cell(root, {
+  supply: () => lots.take(),
+  onHeld: () => { if (phase === 'ready') startWave(); },
+  onThrown: (wafer, v) => flights.push({ wafer, v, struck: new Set() }),
+});
+const { robot } = cell;
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, splats.mesh, beacons.root, traffic.root, robot.root, weapons.root, aimLine, effects);
+root.add(zombies.root, splats.mesh, beacons.root, traffic.root, weapons.root, aimLine, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -53,10 +56,6 @@ let score = 0, kills = 0;
 let bonked = 0, horde = 0;
 /** RAM earned in this run, in GB. It is banked as it comes in. */
 let earned = 0;
-let stations: Station[] = [];
-let robotBusy = false;
-let queued: { station: Station; slot: number } | null = null;
-let hovered: Wafer | null = null;
 let shake = 0;
 /** struck: everyone this wafer has already hit. */
 type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie> };
@@ -79,22 +78,21 @@ function banner(text: string) {
   ui.banner.classList.add('show');
 }
 /** Every port stands empty, and nothing is on order. */
-const needsOrder = () => !lots.ordered && stations.every((s) => s.state === 'empty');
+const needsOrder = () => !lots.ordered && cell.stations.every((s) => s.state === 'empty');
 function hintText() {
   if (phase === 'tree' || phase === 'over') return '';
-  if (hovered) return hovered.label;
-  if (!robotBusy && robot.loaded >= 0) {
+  if (cell.hovered) return cell.hovered.label;
+  if (cell.ready) {
     const held = robot.arms[robot.loaded].wafer!;
     if (held.kind) return held.label;
     return wave === 1 ? 'Swipe toward a zombie: faster flies farther' : '';
   }
-  if (robotBusy) return '';
+  if (cell.busy) return '';
   if (needsOrder()) return 'Choose the next FOUP';
   if (wave > 1) return '';
-  const has = (s: Station['state']) => stations.some((st) => st.state === s);
-  if (has('open')) return phase === 'ready' ? 'Tap a wafer. The zombies come once you hold one' : 'Tap a wafer';
-  if (has('closed')) return 'Tap the FOUP to open it';
-  if (has('load')) return 'Tap the FOUP to load it';
+  if (cell.has('open')) return phase === 'ready' ? 'Tap a wafer. The zombies come once you hold one' : 'Tap a wafer';
+  if (cell.has('closed')) return 'Tap the FOUP to open it';
+  if (cell.has('load')) return 'Tap the FOUP to load it';
   return '';
 }
 
@@ -112,18 +110,11 @@ function earn(base: number) {
 }
 
 /* ---------- Game flow ---------- */
-function addStation() {
-  const s = new Station(stations.length, { supply: () => lots.take(), pace: HOIST_PACE[progress.level('hoist')], auto: progress.level('auto') });
-  stations.push(s);
-  root.add(s.root, s.rail);
-}
 /** Clears the floor and sets up the robot with the upgrades bought so far. */
 function reset() {
   cancelTweens(); // Abandons every running sequence.
-  for (const s of stations) s.dispose();
   for (const f of flights) f.wafer.removeFromParent();
   for (const d of debris) d.dispose();
-  stations = [];
   flights = [];
   debris = [];
   effects.clear();
@@ -133,12 +124,7 @@ function reset() {
   splats.clear();
   boss = null;
   setMood(true);
-  robot.reset();
-  robot.dual = progress.level('arm') > 0;
-  robot.pace = SERVO_PACE[progress.level('servo')];
   weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'));
-  robotBusy = false;
-  queued = hovered = null;
   score = earned = kills = toSpawn = bonked = horde = 0;
   lots.reset();
   wave = 1;
@@ -146,7 +132,7 @@ function reset() {
   ui.over.hidden = true;
   tree.close();
   document.body.classList.remove('lost');
-  for (let i = 0; i <= progress.level('port'); i++) addStation();
+  cell.reset(); // After the lots, which the ports order from.
   refresh();
 }
 function openTree() {
@@ -283,51 +269,6 @@ function fire(which: (typeof WEAPONS)[number]) {
 }
 
 /* ---------- Robot ---------- */
-/** Loads one wafer, the tapped one or the top one. A tap on another FOUP meanwhile is served on the same trip while an arm is free. */
-async function pick(station: Station, slot: number) {
-  if (robotBusy) {
-    queued = { station, slot };
-    return;
-  }
-  if (station.state !== 'open' || robot.free < 0) return;
-  robotBusy = true;
-  sfx.servo(0.45);
-  let next: typeof queued = { station, slot };
-  for (let first = true; next; first = false) {
-    hovered = null;
-    await take(next.station, next.slot, first || next.station !== station ? 0.42 : 0.15);
-    station = next.station;
-    next = queued?.station.state === 'open' && robot.free >= 0 ? queued : null;
-    if (next) queued = null;
-  }
-  await robot.move({ theta: 0, z: HOME_Z }, 0.4);
-  robotBusy = false;
-  if (phase === 'ready') startWave();
-  runQueue();
-}
-/** Takes a wafer out of an open FOUP with a free arm, turning there in the given time. */
-async function take(station: Station, slot: number, time: number) {
-  const { foup } = station;
-  const from = foup.slots[slot]?.wafer ? foup.slots[slot] : foup.slots.findLast((s) => s.wafer)!;
-  const arm = robot.free;
-  const wafer = from.wafer!;
-  const z = PORT_Y + from.y - arm * ARM_GAP;
-  const reach = arm ? 'r1' : 'r0';
-  await robot.move({ theta: station.theta, z: z - 0.05 }, time);
-  await robot.move({ [reach]: -DOCK_X - HAND }, 0.26);
-  await robot.move({ z }, 0.06);
-  wafer.position.x = 0;
-  robot.arms[arm].grip.attach(wafer);
-  from.wafer = null;
-  robot.arms[arm].wafer = wafer;
-  await robot.move({ [reach]: HOME_R }, 0.26);
-  if (!foup.remaining) void station.swap();
-}
-function runQueue() {
-  const q = queued;
-  queued = null;
-  if (q) void pick(q.station, q.slot);
-}
 /** Nudges the throw onto a zombie that is nearly in line. */
 function assist(yaw: number) {
   let off = ASSIST[progress.level('align')];
@@ -340,24 +281,7 @@ function assist(yaw: number) {
   return result;
 }
 async function toss(power: number, loft: number, aim: number) {
-  const i = robot.loaded;
-  if (robotBusy || i < 0) return;
-  robotBusy = true;
-  const arm = robot.arms[i];
-  const reach = i ? 'r1' : 'r0';
-  const yaw = assist(aim);
-  await robot.move({ theta: -yaw, [reach]: 0.05 }, 0.1);
-  sfx.whoosh();
-  await robot.move({ [reach]: 2.5 }, 0.1, easeIn);
-  const wafer = arm.wafer!;
-  arm.wafer = null;
-  root.attach(wafer);
-  const v = new THREE.Vector3();
-  launch(v, power, loft, yaw, FLAT, TOSS_BOOST[progress.level('toss')]);
-  flights.push({ wafer, v, struck: new Set() });
-  void robot.move({ [reach]: HOME_R }, 0.3);
-  robotBusy = false;
-  runQueue();
+  if (cell.ready) await cell.toss(power, loft, assist(aim), FLAT);
 }
 function shatter({ wafer, v }: Flight, normal: THREE.Vector3) {
   const pile = new Debris(wafer, v, normal);
@@ -417,12 +341,6 @@ function fly(f: Flight, dt: number) {
 }
 
 /* ---------- Input ---------- */
-function tap(station: Station, slot: number) {
-  if (station.state === 'load') void station.load();
-  else if (station.state === 'closed') void station.open();
-  else if (station.state === 'open') void pick(station, slot);
-}
-
 let swipe: Sample[] | null = null;
 
 function down(e: PointerEvent) {
@@ -439,9 +357,7 @@ function move(e: PointerEvent) {
     return;
   }
   if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
-  const s = stationAt(e, stations);
-  hovered = s?.state === 'open' ? s.foup.slots[slotAt(e, s)]?.wafer ?? null : null;
-  canvas.style.cursor = s && s.state !== 'busy' ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
+  canvas.style.cursor = cell.hover(e) ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
 }
 function cancel() {
   swipe = null;
@@ -455,8 +371,7 @@ function up(e: PointerEvent) {
   if (phase === 'over' || phase === 'tree') return;
   const { dx, dy, speed } = readSwipe(path, sampleOf(e));
   if (Math.hypot(dx, dy) < TAP_PX) {
-    const s = stationAt(e, stations);
-    if (s) tap(s, slotAt(e, s));
+    cell.tapAt(e);
     return;
   }
   if (dy > -TAP_PX) return;
@@ -475,19 +390,13 @@ shareButtons($('over-share'), () => `I scored ${score} and reached wave ${wave} 
 /** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
   if (robot.loaded >= 0) {
-    if (robotBusy) return;
+    if (cell.busy) return;
     const z = zombies.walking.filter((o) => o.exposed).sort((a, b) => a.distance - b.distance)[0];
     if (z) void toss(THREE.MathUtils.clamp(z.distance / 80, 0.15, 1), 0.5, Math.atan2(z.position.x, -z.position.z));
     return;
   }
-  for (const state of ['open', 'closed', 'load'] as const) {
-    const s = stations.find((o) => o.state === state);
-    if (!s) continue;
-    tap(s, -1);
-    if (state === 'open' && robot.dual) queued = { station: s, slot: -1 }; // One for the reserve.
-    return;
-  }
-  if (!lots.ordered && stations.some((s) => s.state === 'empty')) lots.orderAny();
+  if (cell.step()) return;
+  if (!lots.ordered && cell.has('empty')) lots.orderAny();
 }
 function key(k: string) {
   if (phase === 'over' || phase === 'tree') return;
@@ -510,12 +419,7 @@ function update(dt: number) {
   weapons.update(dt);
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of debris) d.update(dt);
-  for (const s of stations) {
-    s.update(dt);
-    if (s.state === 'open') for (const { wafer } of s.foup.slots) {
-      if (wafer) wafer.position.x = THREE.MathUtils.damp(wafer.position.x, wafer === hovered ? 0.3 : 0, 14, dt);
-    }
-  }
+  cell.update(dt);
   traffic.update(dt);
   shake = Math.max(0, shake - dt);
   camera.position.copy(eye);
@@ -527,7 +431,7 @@ function update(dt: number) {
 function drawHud() {
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
-  ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && !robotBusy && robot.loaded >= 0 && !swipe);
+  ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && cell.ready && !swipe);
   ui.bonks.hidden = !horde || phase === 'over';
   if (!ui.bonks.hidden) {
     const text = `${bonked}/${horde} bonked`;
@@ -535,7 +439,7 @@ function drawHud() {
     ui.bonkBar.style.transform = `scaleX(${bonked / horde})`;
     ui.bonks.classList.toggle('done', bonked >= horde);
   }
-  lots.draw(phase !== 'tree' && phase !== 'over', stations.some((s) => s.state === 'empty'));
+  lots.draw(phase !== 'tree' && phase !== 'over', cell.has('empty'));
   ui.boss.hidden = !boss || phase !== 'wave';
   if (boss) ui.bossBar.style.transform = `scaleX(${boss.hp / boss.most})`;
   for (const which of WEAPONS) {
@@ -554,7 +458,7 @@ if (import.meta.env.DEV) {
     game: {
       update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, zombies, progress, tree,
       get boss() { return boss; },
-      get stations() { return stations; },
+      get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
     },

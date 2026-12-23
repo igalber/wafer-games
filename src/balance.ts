@@ -1,7 +1,7 @@
 import { UNITS_PER_M } from './fab';
 import type { SpecialKind } from './wafer';
 
-/* All progression and difficulty tuning for Zombie attack. */
+/* Difficulty of Zombie attack, and the upgrades, which count in every mode. */
 
 /** What the fab did to them. */
 export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'boss';
@@ -67,7 +67,7 @@ export const TRACKS: Record<TrackId, { name: string; about: string; gives: strin
   servo: { name: 'Arm speed', about: 'The robot picks and turns faster.', gives: ['20% faster', '40% faster', '65% faster', '100% faster'] },
   toss: { name: 'Toss speed', about: 'Wafers fly faster and farther for the same swipe.', gives: ['15% faster', '30% faster', '45% faster'] },
   arm: { name: 'Second arm', about: 'Holds a second wafer in reserve, from any FOUP you like. The top one is always tossed first.', gives: ['Room for a second wafer'] },
-  align: { name: 'Aligner', about: 'Corrects your aim toward the nearest zombie in line.', gives: ['Stronger aim correction', 'Strongest aim correction'] },
+  align: { name: 'Aligner', about: 'Corrects your aim toward the nearest target in line. In Olympics it steers past people instead.', gives: ['Stronger aim correction', 'Strongest aim correction'] },
   yield: { name: 'RAM yield', about: 'Zombies and waves are worth more RAM.', gives: ['25% more RAM', '50% more RAM', 'Twice the RAM'] },
   explosive: { name: 'Explosive wafer', about: 'Explodes on impact and hits everyone around. Comes in its own FOUP, and supply is short.', gives: ['3 in a FOUP', '4 in a FOUP', '5 in a FOUP'] },
   blast: { name: 'Bigger blast', about: 'Explosive wafers reach farther.', gives: ['20% wider', '45% wider'] },
@@ -78,6 +78,9 @@ export const TRACKS: Record<TrackId, { name: string; about: string; gives: strin
   xray: { name: 'X-ray beam', about: 'One flash through everyone in a wide cone.', gives: ['40 s reload', 'Wider, 32 s reload', 'Widest, 24 s reload'] },
   litho: { name: 'Litho scanner', about: 'Steps from zombie to zombie, nearest first, and exposes each in turn.', gives: ['7 exposures, 35 s reload', '12 exposures, 28 s reload'] },
 };
+
+/** Tracks that count in Zombie attack only. The rest belong to the robot and its ports, and count in every mode. */
+export const ZOMBIES_ONLY: ReadonlySet<TrackId> = new Set<TrackId>(['yield', 'explosive', 'blast', 'ricochet', 'sic', 'cryo', 'laser', 'xray', 'litho']);
 
 /** track and number make the id that is saved, so keep them stable. price is in GB. */
 export type WebNode = { id: string; track: TrackId; price: number; next: WebNode[] };
@@ -121,6 +124,8 @@ export const SERVO_PACE = [1, 1.2, 1.4, 1.65, 2];
 export const TOSS_BOOST = [1, 1.15, 1.3, 1.45];
 /** Largest correction to a throw, in radians. */
 export const ASSIST = [0.07, 0.12, 0.18];
+/** The same for Olympics, where it serves to avoid people, along a corridor that takes far smaller angles. */
+export const SWERVE = [0, 0.03, 0.06];
 export const LASER = { burst: [0, 1.2, 1.8, 2.4], reload: [0, 20, 17, 14], dwell: 0.14, range: 90 };
 export const XRAY = { burst: 0.35, reload: [0, 40, 32, 24], halfAngle: [0, 0.24, 0.29, 0.34], range: 80 };
 export const LITHO = { shots: [0, 7, 12], reload: [0, 35, 28], step: 0.1, scan: 0.17, range: 90 };

@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { frame } from './aim';
 import { sfx } from './audio';
+import { SWERVE } from './balance';
+import { Cell } from './cell';
 import { Crew } from './crew';
 import { CEILING, HALF_WIDTH, makeBestMarker, UNITS_PER_M } from './fab';
 import { launch, LOFTED, stepFlight } from './flight';
-import { DOCK_X, PORT_Y } from './foup';
+import { showLot } from './lots';
 import { Traffic } from './oht';
-import { HAND, HOME_R, Robot } from './robot';
-import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
-import { Station } from './station';
-import { cancelTweens, easeIn, updateTweens, wait } from './tween';
+import { progress } from './progress';
+import { $, aimSun, camera, canvas, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { cancelTweens, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
 
 /* Olympics: one wafer at a time, thrown for distance. */
@@ -18,21 +20,26 @@ const ui = {
   distance: $('distance'), result: $('result'), injured: $('injured'), injuredStat: $('injured-stat'),
 };
 const root = new THREE.Group();
-const robot = new Robot();
 const marker = makeBestMarker();
 const traffic = new Traffic(4.35, -7.2);
-root.add(robot.root, marker, traffic.root);
-let crew: Crew;
-let station: Station;
+root.add(marker, traffic.root);
+let crew: Crew | null = null;
+/** Height of a throw. */
+const THROW_Z = 2.6;
+/** Patterned wafers only, and no weapons. */
+const cell = new Cell(root, { supply: showLot, onHeld: held, onThrown: thrown, tempo: 0.6, height: THROW_Z });
+const { robot } = cell;
 
 /* ---------- State ---------- */
-/** port: the next step is a tap on the FOUP or a wafer, depending on the station. */
+/** port: the next step is a tap on a FOUP or a wafer; held: facing the corridor, ready to toss. */
 type State = 'busy' | 'port' | 'held' | 'flying' | 'landed';
 let state: State = 'busy';
 /** Shown while busy; the other states have hints of their own. */
 let note = '';
-let held: Wafer | null = null;
-let hovered: Wafer | null = null;
+let flying: Wafer | null = null;
+/** Throws in a lot, whichever FOUPs the wafers come from, and how many are left. */
+const LOT = 8;
+let left = LOT;
 let slowmo = 0;
 let total = 0;
 let lotBest = 0;
@@ -45,7 +52,9 @@ const BEST_KEY = 'wafer-games.best';
 let best = readNumber(BEST_KEY);
 const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 
-const views = {
+const views: Record<'all' | 'load' | 'port' | 'aim', [THREE.Vector3, THREE.Vector3]> = {
+  /** Set in `resize`. */
+  all: [new THREE.Vector3(), new THREE.Vector3()],
   load: [new THREE.Vector3(2.2, 4.4, 9.5), new THREE.Vector3(-2.7, 3.7, 0)],
   port: [new THREE.Vector3(0.5, 4.1, 4), new THREE.Vector3(-3.6, 2.3, 0)],
   // High enough to see who is in the corridor before throwing.
@@ -57,13 +66,19 @@ function view(name: keyof typeof views) {
   wantPos.copy(views[name][0]);
   wantLook.copy(views[name][1]);
 }
+/** One port is seen from close by; more of them only fit into the view from behind. */
+function viewPorts() {
+  if (cell.stations.length > 1) view('all');
+  else if (cell.has('closed') || cell.has('open')) view('port');
+  else if (!cell.has('busy')) view('load');
+}
 
 function refresh() {
   ui.best.textContent = metres(best);
   ui.total.textContent = metres(total);
-  ui.left.textContent = String(station.foup.remaining + (held ? 1 : 0));
-  ui.injured.textContent = String(crew.injured);
-  ui.injuredStat.hidden = !crew.injured;
+  ui.left.textContent = String(left);
+  ui.injured.textContent = String(crew!.injured);
+  ui.injuredStat.hidden = !crew!.injured;
   marker.visible = best > 0;
   marker.position.z = -best * UNITS_PER_M;
 }
@@ -71,20 +86,21 @@ function hintText() {
   if (state === 'busy') return note;
   if (state === 'held') return 'Swipe up to toss: faster for distance, longer for height. Mind the people';
   if (state !== 'port') return '';
-  if (hovered) return hovered.label;
-  return { load: 'Tap the FOUP to load it', closed: 'Tap the FOUP to open it', open: 'Tap a wafer', busy: '', empty: '' }[station.state];
+  if (cell.hovered) return cell.hovered.label;
+  if (cell.busy) return '';
+  if (cell.ready) return 'Tap one more for the second arm, or swipe up to toss';
+  if (cell.has('open')) return 'Tap a wafer';
+  if (cell.has('closed')) return 'Tap the FOUP to open it';
+  return cell.has('load') ? 'Tap the FOUP to load it' : '';
 }
 function clear() {
   cancelTweens(); // Abandons every running sequence.
-  if (station) {
-    station.dispose();
-    crew.root.removeFromParent();
-  }
-  if (held) held.removeFromParent();
+  crew?.root.removeFromParent();
+  flying?.removeFromParent();
   for (const d of debris) d.dispose();
   debris = [];
-  held = hovered = swipe = null;
-  robot.reset();
+  crew = flying = swipe = null;
+  cell.clear();
   state = 'busy';
   note = '';
   slowmo = 0;
@@ -96,63 +112,75 @@ function clear() {
 function start() {
   clear();
   setMood(false);
-  station = new Station(0);
+  cell.reset();
   crew = new Crew();
-  root.add(station.root, station.rail, crew.root);
+  root.add(crew.root);
   best = readNumber(BEST_KEY);
   view('load');
+  viewPorts();
   camPos.copy(wantPos);
   camLook.copy(wantLook);
   newLot();
 }
 function newLot() {
   total = lotBest = lotInjured = 0;
-  state = 'port';
+  left = LOT;
   refresh();
+  next();
 }
-async function pick(index: number) {
-  const slot = station.foup.slots[index];
-  const wafer = slot?.wafer;
-  if (!wafer) return;
-  state = 'busy';
-  note = wafer.label;
-  hovered = null;
-  wafer.position.x = 0;
-  const z = PORT_Y + slot.y;
-  sfx.servo(0.7);
-  await robot.move({ theta: station.theta, z: z - 0.05 }, 0.7);
-  sfx.servo(0.5);
-  await robot.move({ r0: -DOCK_X - HAND }, 0.5);
-  await robot.move({ z }, 0.15);
-  robot.arms[0].grip.attach(wafer);
-  slot.wafer = null;
-  held = wafer;
-  sfx.servo(0.5);
-  await robot.move({ r0: HOME_R }, 0.5);
-  view('aim');
-  sfx.servo(0.7);
-  await robot.move({ theta: 0, z: 2.6 }, 0.7);
+/** The robot is back with a wafer. With an arm to spare, it waits for one more. */
+function held() {
   sfx.chime();
+  if (robot.free >= 0 && left > 1 && cell.has('open')) return;
   state = 'held';
+  view('aim');
 }
-async function toss(power: number, loft: number, aim: number) {
-  const wafer = held!;
+/** Back to the ports, or straight to the next throw if there is a wafer in reserve. */
+function next() {
+  if (robot.loaded >= 0) {
+    state = 'held';
+    view('aim');
+    return;
+  }
+  state = 'port';
+  view('load'); // While the FOUP is still on its way.
+}
+const probe = new THREE.Vector3(), probeV = new THREE.Vector3();
+/** Whether a throw would come down without touching anyone or the tools. */
+function clean(power: number, loft: number, yaw: number) {
+  probe.set(Math.sin(yaw) * 4, THROW_Z, -Math.cos(yaw) * 4);
+  launch(probeV, power, loft, yaw, LOFTED, cell.boost);
+  while (probe.y > 0.03 && probe.y < CEILING) {
+    stepFlight(probe, probeV, 1 / 60);
+    if (crew!.near(probe, 0.6) || Math.abs(probe.x) > HALF_WIDTH - WAFER_R) return false;
+  }
+  return true;
+}
+/** The aligner: the smallest change of heading, within its reach, that hurts nobody. */
+function assist(power: number, loft: number, yaw: number) {
+  for (let by = 0; by <= SWERVE[progress.level('align')]; by += 0.01) {
+    for (const to of [yaw - by, yaw + by]) if (clean(power, loft, to)) return to;
+  }
+  return yaw;
+}
+function toss(power: number, loft: number, aim: number) {
+  if (!cell.ready) return;
   state = 'busy';
   note = '';
-  await robot.move({ r0: 0.05 }, 0.12);
-  sfx.whoosh();
-  await robot.move({ r0: 2.5 }, 0.13, easeIn);
-  root.attach(wafer);
   // The corridor is long and narrow, so the swipe angle counts for little.
-  launch(velocity, power, loft, aim * 0.12, LOFTED);
+  void cell.toss(power, loft, assist(power, loft, aim * 0.12), LOFTED);
+}
+function thrown(wafer: Wafer, v: THREE.Vector3) {
+  flying = wafer;
+  velocity.copy(v);
+  left--;
   ui.distance.hidden = false;
   state = 'flying';
-  void robot.move({ r0: HOME_R }, 0.6);
 }
 /** victim is where the person hit by the wafer stood, if anyone was. */
 async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3) {
-  const wafer = held!;
-  held = null;
+  const wafer = flying!;
+  flying = null;
   state = 'landed';
   const d = Math.max(0, -wafer.position.z / UNITS_PER_M);
   const pile = new Debris(wafer, velocity, normal, 60);
@@ -188,73 +216,54 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   await wait(victim ? 5.5 : 3);
   document.body.classList.remove('grief');
   ui.distance.hidden = ui.result.hidden = true;
-  if (station.foup.remaining) {
-    view('port');
-    state = 'port';
+  if (left) {
+    next();
     return;
   }
   view('load');
   state = 'busy';
   note = `Lot finished. Best ${metres(lotBest)}, total ${metres(total)}${lotInjured ? `, injured ${lotInjured}` : ''}`;
-  await wait(2);
-  await station.swap();
-  crew.staff();
+  await wait(3);
+  crew!.staff();
   newLot();
 }
 
 /* ---------- Input ---------- */
 let swipe: Sample[] | null = null;
 
-function slotAt(e: PointerEvent) {
-  const { slots } = station.foup;
-  const hit = castFrom(e.clientX, e.clientY).intersectObjects(slots.filter((s) => s.wafer).map((s) => s.hit), false)[0]?.object;
-  return slots.findIndex((s) => s.hit === hit);
-}
-/** Moves the FOUP along, or picks the wafer in the given slot. */
-function advance(slot: () => number) {
-  if (station.state === 'load') void station.load().then(() => view('port'));
-  else if (station.state === 'closed') void station.open();
-  else if (station.state === 'open') void pick(slot());
-}
 function down(e: PointerEvent) { swipe = [sampleOf(e)]; }
 function move(e: PointerEvent) {
   swipe?.push(sampleOf(e));
   if (e.pointerType !== 'mouse') return;
-  hovered = null;
-  let over = false;
-  if (state === 'port' && station.state === 'open') {
-    hovered = station.foup.slots[slotAt(e)]?.wafer ?? null;
-    over = !!hovered;
-  } else if (state === 'port' && station.state !== 'busy') over = overFoup(e);
-  canvas.style.cursor = over ? 'pointer' : state === 'held' ? 'grab' : 'default';
+  const over = state === 'port' && cell.hover(e);
+  if (state !== 'port') cell.hovered = null;
+  canvas.style.cursor = over ? 'pointer' : cell.ready ? 'grab' : 'default';
 }
-const overFoup = (e: PointerEvent) => castFrom(e.clientX, e.clientY).intersectObject(station.foup.hit, false).length > 0;
 function up(e: PointerEvent) {
   if (!swipe) return;
   const { dx, dy, speed } = readSwipe(swipe, sampleOf(e));
   swipe = null;
-  if (state === 'held') {
-    if (dy > -Math.max(TAP_PX, innerHeight * 0.07)) return;
-    void toss(powerOf(speed), THREE.MathUtils.clamp(-dy / innerHeight / 0.7, 0, 1), Math.atan2(dx, -dy));
-  } else if (state === 'port' && (station.state === 'open' || overFoup(e))) advance(() => slotAt(e));
+  if (state !== 'held' && state !== 'port') return;
+  if (dy < -Math.max(TAP_PX, innerHeight * 0.07)) toss(powerOf(speed), THREE.MathUtils.clamp(-dy / innerHeight / 0.7, 0, 1), Math.atan2(dx, -dy));
+  else if (state === 'port') cell.tapAt(e);
 }
 function cancel() { swipe = null; }
 function key(k: string) {
   if (k !== ' ' && k !== 'Enter') return;
-  if (state === 'port') advance(() => station.foup.slots.findLastIndex((s) => s.wafer));
-  else if (state === 'held') void toss(0.6 + Math.random() * 0.3, 0.3 + Math.random() * 0.4, 0);
+  if (state === 'port' && robot.loaded < 0) cell.step();
+  else if (state === 'held' || state === 'port') toss(0.6 + Math.random() * 0.3, 0.3 + Math.random() * 0.4, 0);
 }
 
 /* ---------- Loop ---------- */
 function fly(dt: number) {
-  const w = held!;
+  const w = flying!;
   const p = w.position;
   stepFlight(p, velocity, dt);
   w.rotateY(13 * dt);
   ui.distance.textContent = metres(Math.max(0, -p.z / UNITS_PER_M));
   wantPos.set(p.x * 0.7, Math.min(p.y + 2.5, CEILING - 0.6), p.z + 5.2);
   wantLook.set(p.x, p.y - 0.4, p.z - 5);
-  const victim = crew.hit(p, velocity);
+  const victim = crew!.hit(p, velocity);
   if (victim) {
     void smash(new THREE.Vector3(-velocity.x, 0, -velocity.z).normalize(), 'You hurt someone. This throw does not count', victim);
   } else if (traffic.hit(p)) {
@@ -274,12 +283,10 @@ function update(dt: number) {
   for (let i = 0; i < 4 && state === 'flying'; i++) fly(dt / 4);
   const slow = slowmo > 0 ? dt * 0.3 : dt;
   for (const d of debris) d.update(slow);
-  crew.update(slow, camera.position);
+  crew?.update(slow, camera.position);
   traffic.update(dt);
-  station.update(dt);
-  if (station.state === 'open') for (const { wafer } of station.foup.slots) {
-    if (wafer && wafer !== held) wafer.position.x = THREE.MathUtils.damp(wafer.position.x, wafer === hovered ? 0.3 : 0, 14, dt);
-  }
+  cell.update(dt);
+  if (state === 'port') viewPorts();
   const follow = 1 - Math.exp(-(state === 'flying' ? 14 : 4) * dt);
   camPos.lerp(wantPos, follow);
   camLook.lerp(wantLook, follow);
@@ -292,10 +299,10 @@ function update(dt: number) {
 }
 
 export const olympics: Mode = {
-  root, hud: $('hud-olympics'), start, stop: clear, update, resize: () => {}, down, move, up, cancel, key,
+  root, hud: $('hud-olympics'), start, stop: clear, update, resize: (portrait) => frame(...views.all, portrait), down, move, up, cancel, key,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, key, camera, get station() { return station; }, get state() { return { state, station: station.state, total, best, injured: crew.injured, left: station.foup.remaining }; } },
+    olympics: { update, key, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }

@@ -8,6 +8,7 @@ Three modes, chosen from the menu:
 
 - **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
 - **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
+  Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
 - **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "unknown error").
 
 1. The robot is fed FOUPs, each with a single type of wafer. The player chooses which type to bring next; special types are scarce. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
@@ -36,12 +37,13 @@ It must work with both touch and mouse.
 
 - `src/main.ts`: shell: menu, pause, choosing the mode, passing input and time to it, render loop
 - `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
-- `src/defense.ts`: Zombie attack: waves, robot actions (`pick`, `toss`), HUD
+- `src/cell.ts`: `Cell`, used by every mode: the robot with its load ports, `pick` and `toss`; its `reset()` applies the game-wide upgrades
+- `src/defense.ts`: Zombie attack: waves, zombies going down, HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
-- `src/practice.ts`: Practice: endless, two ports that load and open by themselves, no upgrades; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
+- `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
 - `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the body and limbs
-- `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does
+- `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
@@ -57,7 +59,7 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons, in the menu and on the game-over panel; they share the `og:url` address
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
-Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.
+Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.
 Each station has its own state, `empty → busy → load → closed → open`, independent of the robot, so FOUPs can be prepared while it works.
 An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `lots.take()`, which waits for the player's order once a special wafer is unlocked, and is plain silicon before that.
 
@@ -66,6 +68,7 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 15-20 with the full tree, which took about 14 runs in the latest check. They have beaten the bosses of waves 10 and 20, and many runs end in those waves.
 A first run lasts 1 to 3 minutes, the longest ones about 17.
+Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
 In Practice, scripted throws hit, miss and count correctly; how hard it is for people is not known.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
@@ -83,6 +86,7 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
+- Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, so nodes can be moved around in the code freely.

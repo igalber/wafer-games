@@ -1,5 +1,5 @@
 import { sfx } from './audio';
-import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
+import { TRACKS, type TrackId, WEB, type WebNode, ZOMBIES_ONLY } from './balance';
 import { gb, nodes, progress } from './progress';
 import { $ } from './stage';
 
@@ -120,7 +120,7 @@ function draw() {
     line('b', nameOf(chosen)),
     line('i', owned ? 'Unlocked' : FEATURES.has(chosen.track) && level === 1 ? 'New feature' : 'Improvement'),
     line('p', track.about),
-    line('p', track.gives[level - 1]),
+    line('p', `${track.gives[level - 1]}. ${ZOMBIES_ONLY.has(chosen.track) ? 'Zombie attack only' : 'Counts in every mode'}.`),
   );
   buy.hidden = owned;
   buy.disabled = !progress.canBuy(chosen);
