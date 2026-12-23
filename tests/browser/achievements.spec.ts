@@ -69,7 +69,6 @@ test('a first bonk shows a toast, and is kept in the list', async ({ page }) => 
   await expect(page.locator('#menu')).toBeVisible();
 
   await page.click('#play-defense');
-  await page.click('#run');
   await play(page, 'game', '#over', 900);
   await expect(page.locator('.toast')).toContainText('First Silicon');
   expect(await earned(page)).toContain('first');

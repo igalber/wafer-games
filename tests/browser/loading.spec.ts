@@ -22,7 +22,7 @@ test('the loading screen covers the menu until the game is ready', async ({ page
   release();
   await loaded(page);
   await page.click('#play-defense');
-  await expect(page.locator('#tree')).toBeVisible();
+  await expect(page.locator('#wave')).toBeVisible();
 });
 
 // Without the watch for errors, as this one is expected.

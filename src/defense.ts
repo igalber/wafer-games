@@ -184,6 +184,11 @@ function startRun() {
   reset();
   phase = 'ready';
 }
+/** Until the first RAM is earned there is nothing to buy, so a new player goes straight into a run. */
+function enter() {
+  if (progress.lifetime) openTree();
+  else startRun();
+}
 function startWave() {
   phase = 'wave';
   toSpawn = horde = wavePlan(wave).count;
@@ -667,7 +672,7 @@ function drawHud() {
   }
 }
 
-export const defense: Mode = { root, hud: $('hud-defense'), start: openTree, stop: reset, update, resize, down, move, up, cancel, key };
+export const defense: Mode = { root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel, key };
 
 // Lets a script play faster than real time, to check the balance and take screenshots.
 if (import.meta.env.DEV) {

@@ -8,7 +8,7 @@ Three modes, chosen from the menu:
 
 - **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
   Its records reward both skill and game progress: upgrades such as toss speed are meant to make throws go farther.
-- **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
+- **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. The very first run starts without the tree. There is no shop during a run.
   Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers, safety barriers, the ionizer and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
 - **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "error not exists").
 
@@ -86,7 +86,7 @@ It must work with both touch and mouse.
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
-Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.
+Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. A player who has never earned RAM skips the tree and starts in `ready`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.
 Each station has its own state, `empty → busy → load → closed → open`, independent of the robot, so FOUPs can be prepared while it works.
 An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `lots.take()`, which waits for the player's order once a special wafer is unlocked, and is plain silicon before that.
 

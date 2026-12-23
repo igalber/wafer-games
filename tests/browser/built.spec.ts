@@ -4,7 +4,6 @@ test('the bundle that is deployed starts every mode', { tag: '@critical' }, asyn
   await open(page);
   expect(await page.evaluate(() => 'game' in window)).toBe(false); // No test hooks for players.
   await page.click('#play-defense');
-  await page.click('#run');
   await expect(page.locator('#wave')).toBeVisible();
   await drawn(page);
   await page.click('#pause');
