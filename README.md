@@ -22,7 +22,7 @@ Play it at https://wafer-games.pages.dev/
     npm test         # unit and browser tests; once before: npx playwright install chromium
 
 **Open TFS** in the menu reports a bug or an idea: `functions/api/report.ts`, a Cloudflare Pages function, opens a GitHub issue labelled `player-report`.
-It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues.
+It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues and nothing else.
 `npm run dev` does not run the function, so sending fails there.
 
 **Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
@@ -32,6 +32,9 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 2. In the Pages project, under Settings > Bindings (Production), add a D1 binding named `DB` to it.
 3. Under Variables and Secrets, add the secret `STATS_KEY`: a long random password, which `/stats` asks for.
 4. Deploy again, as bindings only count from the next deployment.
+
+Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,
+so after a security fix or a new secret, delete the older deployments in the Pages project.
 
 Players are a random id per browser, so one person on two devices counts twice. No IP address, name or typed text is stored.
 Only the public address counts; browsers that send Global Privacy Control, and those with the key saved, do not.
@@ -70,5 +73,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/report.ts`, `functions/api/report.ts` | The Open TFS dialog; the server side that opens the issue |
 | `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores and sums them up |
+| `functions/shared.ts` | The public address, the tables and the daily limits |
+| `public/_headers` | Security headers |
 | `stats.html`, `src/stats.ts` | The page that shows them |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

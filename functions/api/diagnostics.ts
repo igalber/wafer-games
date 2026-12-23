@@ -2,49 +2,31 @@
    Needs a D1 database bound as DB, and for reading the secret STATS_KEY. The tables create themselves.
    Neither the IP address nor the browser's name is stored. Anyone can call this address, so the numbers can be forged. */
 
-interface Statement { bind(...values: unknown[]): Statement }
-interface Database {
-  prepare(sql: string): Statement;
-  /** Runs all of them in one transaction. */
-  batch(statements: Statement[]): Promise<{ results: Record<string, unknown>[] }[]>;
-}
+import { type Database, DAY, fromGame, reply, run, takePlace } from '../shared';
+
 interface Context { request: Request & { cf?: { country?: string } }; env: { DB?: Database; STATS_KEY?: string } }
 
-const SCHEMA = [
-  // What a player has reached, as of the last event.
-  `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, first INTEGER, last INTEGER, country TEXT, touch INTEGER,
-    badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL)`,
-  // data is a JSON object, with what src/diagnostics.ts sends for that name.
-  'CREATE TABLE IF NOT EXISTS events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT)',
-];
 const NAMES = ['visit', 'play', 'time', 'run', 'lot', 'share', 'error'];
 const MODES = ['defense', 'olympics', 'practice'];
-const MAX_BODY = 8_000;
-const DAY = 86_400_000;
+/** A real event is under 3,000. */
+const MAX_BODY = 4_000;
+/** Events stored in a day, from everyone together. Each writes up to 4 rows, and Cloudflare's free plan stops every database of the account after 100,000. */
+const DAILY = 15_000;
+/** Far above anything the game sends, and far below where a sum of them would overflow, which makes SQLite refuse the whole question. */
+const MOST = 1e9;
 
-const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-
-/** Runs the statements, and creates the tables first if they are not there yet. */
-async function run(db: Database, statements: Statement[]) {
-  try {
-    return await db.batch(statements);
-  } catch (e) {
-    if (!String(e).includes('no such table')) throw e;
-    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
-    return db.batch(statements);
-  }
-}
-
-const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const number = (v: unknown) => (typeof v === 'number' ? Math.min(Math.max(v, -MOST), MOST) : 0);
 /** Ids of achievements or upgrades, as JSON. */
 const ids = (v: unknown) => JSON.stringify([...new Set(Array.isArray(v) ? v : [])].filter((s) => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s)).slice(0, 100));
-/** Only plain values, so that nothing unexpected gets into the sums. */
+/** The only data that is text. */
+const TEXTS = ['way', 'message', 'stack'];
+/** Only numbers and known texts, so that nothing unexpected gets into the sums. */
 const plain = (v: unknown) => JSON.stringify(Object.fromEntries(Object.entries(Object(v)).slice(0, 12)
-  .filter(([, x]) => typeof x === 'string' || Number.isFinite(x))
-  .map(([k, x]) => [k.slice(0, 24), typeof x === 'string' ? x.slice(0, 300) : x])));
+  .filter(([k, x]) => typeof x === (TEXTS.includes(k) ? 'string' : 'number'))
+  .map(([k, x]) => [k.slice(0, 24), typeof x === 'string' ? x.slice(0, 300) : number(x)])));
 
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
-  if (request.headers.get('Origin') !== new URL(request.url).origin) return reply(403, { error: 'origin' });
+  if (!fromGame(request)) return reply(403, { error: 'origin' });
   if (!env.DB) return reply(503, { error: 'not configured' });
   if (Number(request.headers.get('Content-Length')) > MAX_BODY) return reply(413, { error: 'too long' });
   let body: Record<string, unknown>;
@@ -62,6 +44,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   // Missing when the game could not start; what is known from before then stays.
   const state = body.state ? Object(body.state) as Record<string, unknown> : null;
   try {
+    if (!await takePlace(env.DB, 'events', DAILY)) return reply(429, { error: 'daily limit' });
     await run(env.DB, [
       env.DB.prepare(`INSERT INTO players (id, first, last, country, touch, badges, upgrades, score, metres, streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET last = excluded.last, country = excluded.country, touch = excluded.touch,
@@ -81,27 +64,29 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
 
 /** The questions; each gets the start of the period as its only parameter. */
 const value = (key: string) => `json_extract(data, '$.${key}')`;
+/** For sums and averages. REAL, as a sum of integers may overflow. */
+const amount = (key: string) => `CAST(${value(key)} AS REAL)`;
 const QUERIES = {
   totals: `SELECT COUNT(*) AS players, COALESCE(SUM(first >= ?1), 0) AS fresh,
     (SELECT COUNT(*) FROM (SELECT player FROM events WHERE name = 'visit' AND at >= ?1 GROUP BY player HAVING COUNT(DISTINCT at / ${DAY}) > 1)) AS returned,
     (SELECT COUNT(*) FROM events WHERE name = 'visit' AND at >= ?1) AS visits,
-    (SELECT AVG(${value('load')}) FROM events WHERE name = 'visit' AND at >= ?1) AS load,
+    (SELECT AVG(${amount('load')}) FROM events WHERE name = 'visit' AND at >= ?1) AS load,
     MAX(score) AS score, MAX(metres) AS metres, MAX(streak) AS streak FROM players WHERE last >= ?1`,
   days: `SELECT date(at / 1000, 'unixepoch') AS day, COUNT(DISTINCT player) AS players FROM events WHERE at >= ?1 GROUP BY day ORDER BY day DESC`,
-  modes: `SELECT mode, COUNT(DISTINCT player) AS players, SUM(name = 'play') AS plays, COALESCE(SUM(${value('seconds')}) FILTER (WHERE name = 'time'), 0) AS seconds
+  modes: `SELECT mode, COUNT(DISTINCT player) AS players, SUM(name = 'play') AS plays, COALESCE(SUM(${amount('seconds')}) FILTER (WHERE name = 'time'), 0) AS seconds
     FROM events WHERE mode != '' AND name IN ('play', 'time') AND at >= ?1 GROUP BY mode ORDER BY players DESC`,
-  runs: `SELECT COUNT(*) AS runs, AVG(${value('seconds')}) AS seconds, AVG(${value('kills')}) AS kills FROM events WHERE name = 'run' AND at >= ?1`,
+  runs: `SELECT COUNT(*) AS runs, AVG(${amount('seconds')}) AS seconds, AVG(${amount('kills')}) AS kills FROM events WHERE name = 'run' AND at >= ?1`,
   waves: `SELECT ${value('wave')} AS wave, COUNT(*) AS runs FROM events WHERE name = 'run' AND at >= ?1 GROUP BY wave ORDER BY wave LIMIT 200`,
-  lots: `SELECT COUNT(*) AS lots, AVG(${value('best')}) AS best, AVG(${value('injured')}) AS injured FROM events WHERE name = 'lot' AND at >= ?1`,
+  lots: `SELECT COUNT(*) AS lots, AVG(${amount('best')}) AS best, AVG(${amount('injured')}) AS injured FROM events WHERE name = 'lot' AND at >= ?1`,
   // Unlike runs and lots, these include games that were not finished. The dummy wafers are in practice.
-  counts: `SELECT ${['silicon', 'explosive', 'ricochet', 'sic', 'bonked', 'injured'].map((k) => `SUM(${value(k)}) AS ${k}`).join(', ')}
+  counts: `SELECT ${['silicon', 'explosive', 'ricochet', 'sic', 'bonked', 'injured'].map((k) => `SUM(${amount(k)}) AS ${k}`).join(', ')}
     FROM events WHERE name = 'time' AND at >= ?1`,
-  practice: `SELECT SUM(${value('thrown')}) AS thrown, SUM(${value('closed')}) AS closed FROM events WHERE name = 'time' AND mode = 'practice' AND at >= ?1`,
+  practice: `SELECT SUM(${amount('thrown')}) AS thrown, SUM(${amount('closed')}) AS closed FROM events WHERE name = 'time' AND mode = 'practice' AND at >= ?1`,
   badges: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(badges) WHERE last >= ?1 GROUP BY value LIMIT 500`,
   upgrades: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(upgrades) WHERE last >= ?1 GROUP BY value LIMIT 500`,
   // Grouped before the join: D1 charges for every row read, so the events must not be read again for each player.
   devices: `SELECT touch, COUNT(*) AS players, SUM(fps < 30) AS slow, AVG(fps) AS fps FROM players LEFT JOIN (
-      SELECT player, SUM(${value('fps')} * ${value('seconds')}) / SUM(${value('seconds')}) AS fps FROM events WHERE name = 'time' AND at >= ?1 GROUP BY player
+      SELECT player, SUM(${amount('fps')} * ${amount('seconds')}) / SUM(${amount('seconds')}) AS fps FROM events WHERE name = 'time' AND at >= ?1 GROUP BY player
     ) ON player = id WHERE last >= ?1 GROUP BY touch ORDER BY touch`,
   countries: `SELECT country, COUNT(*) AS players FROM players WHERE last >= ?1 GROUP BY country ORDER BY players DESC LIMIT 100`,
   shares: `SELECT ${value('way')} AS way, COUNT(*) AS times FROM events WHERE name = 'share' AND at >= ?1 GROUP BY way ORDER BY times DESC LIMIT 20`,
