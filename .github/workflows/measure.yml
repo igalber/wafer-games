@@ -11,9 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3, 4, 5, 6]
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
-      PICK: by hand|damaged storage|a node without|granted without
+      PICK: by hand|first bonk|what was reached|loading screen covers|cannot be loaded|damaged storage|a lot of 8|second arm earns|dummy wafers|1000 bonks|a node without
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,10 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: nproc; free -m; lscpu | grep -E 'Model name|MHz|L3'
-      - name: cold-2-workers
-        run: ls node_modules/.vite || true; echo "RUN cold2"; npx playwright test --project=desktop -g "$PICK"
-      - name: warm-2-workers
-        run: ls node_modules/.vite || true; echo "RUN warm2"; npx playwright test --project=desktop -g "$PICK"
-      - name: warm-1-worker
-        run: echo "RUN warm1"; npx playwright test --project=desktop --workers=1 -g "$PICK"
+      - run: lscpu | grep 'Model name'
+      - run: npx playwright test --project=unit
+      - name: first browser tests, as in the full suite
+        run: echo "RUN suite"; npx playwright test --project=desktop -g "$PICK"
