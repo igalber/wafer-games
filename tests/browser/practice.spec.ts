@@ -5,7 +5,7 @@ import { expect, open, pass, test } from './game';
 const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
 const practice = (page: Page) => page.evaluate(() => (window as any).practice.state as { thrown: number; closed: number; streak: number; best: number; loaded: number });
 
-test('dummy wafers close error messages, and a miss ends the streak', async ({ page }) => {
+test('dummy wafers close error messages, and a miss ends the streak', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-practice');
   await pass(page, 'practice', 3);

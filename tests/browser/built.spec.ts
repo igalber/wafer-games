@@ -1,6 +1,6 @@
 import { drawn, expect, open, test } from './game';
 
-test('the bundle that is deployed starts every mode', async ({ page }) => {
+test('the bundle that is deployed starts every mode', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   expect(await page.evaluate(() => 'game' in window)).toBe(false); // No test hooks for players.
   await page.click('#play-defense');

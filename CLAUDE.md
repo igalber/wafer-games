@@ -34,11 +34,20 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU). **Run it before creating a pull request**, on the committed code, and paste the result it prints (also in `test-results/full-suite.md`) into the pull request, under "Full test suite". Run it again and update the result after pushing more changes. Never write that result by hand.
-- `npm run test:fast`: the same tests with nothing drawn (`graphics: false` in `playwright.fast.config.ts`). It cannot see that something looks wrong.
+- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU).
+- `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn (`playwright.fast.config.ts`).
 - `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
-- `.github/workflows/test.yml` runs the fast suite on every pull request and the full one on `main`. A pull request that changes behaviour adds or updates tests for it.
+- `.github/workflows/test.yml` runs the fast suite on every pull request and the full one on `main`.
 - There is no linter.
+
+## Tests and pull requests
+
+- A pull request that changes behaviour adds or updates tests for it.
+- Every new flow test (a browser test that plays through something) belongs to the full suite. That is the default: put it in `tests/browser/` without a tag.
+- Tag a test `@critical` only if its failure means the game cannot be played: a mode does not start, wafers cannot be loaded or tossed, a run cannot end. The fast suite must stay fast; when in doubt, leave the tag out.
+- **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description.
+- The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, or not for the last commit.
+- Never write or edit that result by hand. If the full suite fails, fix the cause before creating the pull request.
 
 ## Code map
 
@@ -67,9 +76,9 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
-- `tests/unit/`: balance, flight, tweens, the report function, in Node; only for modules that do not touch the page when imported
+- `tests/unit/`: balance, flight, tweens, the report function, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
-- `tests/summary.ts`: the reporter that writes the full suite's result for the pull request
+- `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.

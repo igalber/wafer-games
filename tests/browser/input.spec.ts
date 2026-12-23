@@ -40,7 +40,7 @@ async function swipeUp(page: Page, touch: boolean) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('load, open, pick and toss by hand', async ({ page, hasTouch }) => {
+test('load, open, pick and toss by hand', { tag: '@critical' }, async ({ page, hasTouch }) => {
   const touch = !!hasTouch;
   await open(page);
   await page.click('#play-defense');
