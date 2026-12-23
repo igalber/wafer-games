@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMBER, BLACK, BLUE, DARK, figure, GREEN, GREY, inkOf, Kit, LIGHT, STEEL, steps, tinted, toon, WHITE, YELLOW } from './toon';
+import { AMBER, BLACK, BLUE, DARK, solid, GREEN, GREY, inkOf, Kit, LIGHT, STEEL, steps, tinted, toon, WHITE, YELLOW } from './toon';
 import { lerp, tween } from './tween';
 import { Wafer, WAFER_R } from './wafer';
 
@@ -120,7 +120,7 @@ export function gripper(k = new Kit(true), y = 0) {
 export function makeRail(z0: number, z1: number) {
   const k = new Kit(true), z: [number, number] = [z0, z1];
   k.box([-0.25, 0.25], [-0.125, 0.125], z, GREY, { bevel: 0.03 }).box([-0.32, 0.32], [-0.17, -0.1], z, LIGHT);
-  const rail = figure(k.flanks(0.256, [-0.03, 0.05], z, BLUE).build());
+  const rail = solid(k.flanks(0.256, [-0.03, 0.05], z, BLUE).build());
   rail.castShadow = false;
   return rail;
 }
@@ -147,7 +147,7 @@ const portModel = once(() => {
   [GREEN, AMBER, 0x5ad1ff].forEach((c, i) => k.front(face + 0.11, [3.68, 3.82], [-0.48 + i * 0.36, -0.24 + i * 0.36], c, { glow: i ? 1 : 1.3 }));
   return k.build();
 });
-export const makeLoadPort = () => figure(portModel(0));
+export const makeLoadPort = () => solid(portModel(0));
 
 export class Foup {
   readonly root = new THREE.Group();
@@ -157,8 +157,8 @@ export class Foup {
 
   /** wafers go in from the bottom slot up; pace speeds up every movement. */
   constructor(wafers: Wafer[], color: number, private pace: number) {
-    this.root.add(figure(frames(`${color}/${wafers.length}`)), new THREE.Mesh(foupWalls, walls(color)));
-    this.door.add(figure(doors(color)));
+    this.root.add(solid(frames(`${color}/${wafers.length}`)), new THREE.Mesh(foupWalls, walls(color)));
+    this.door.add(solid(doors(color)));
     this.door.position.set(D / 2, H / 2, 0);
     this.hit = target(hitGeo);
     this.root.add(this.door, this.hit);
@@ -195,11 +195,11 @@ export class Foup {
 export class Hoist {
   readonly root = new THREE.Group();
   private belts: THREE.Mesh[] = [];
-  private gripper = figure(gripperModel(0));
+  private gripper = solid(gripperModel(0));
 
   /** The vehicle keeps in line with its rail, which is turned by `heading` from the load port. */
   constructor(private pace: number, heading: number) {
-    const body = figure(vehicleModel(0));
+    const body = solid(vehicleModel(0));
     body.rotation.y = heading;
     for (const z of [-0.35, 0.35]) {
       const b = new THREE.Mesh(beltGeo, toon);

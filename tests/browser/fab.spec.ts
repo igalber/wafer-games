@@ -45,7 +45,7 @@ test('no tool sticks out into the corridor that is played in', async ({ page }) 
   expect(Math.max(...reach)).toBeLessThanOrEqual(2.61);
 });
 
-test('the robot, its port and the carriers stay cheap, and leave nothing behind', async ({ page }) => {
+test('the robot, its port, the carriers and the people stay cheap, and leave nothing behind', async ({ page }) => {
   await open(page, { ram: 0, owned: ['servo1', 'port1', 'toss1', 'arm1'] });
   await page.locator('#play-olympics').click();
   const seen = await page.evaluate(async () => {
@@ -76,9 +76,15 @@ test('the robot, its port and the carriers stay cheap, and leave nothing behind'
       void s.swap();
       await pass(6);
     }
-    return { first, later: count() };
+    const later = count();
+    // Halfway down the corridor, where the most people and tools are around.
+    camera.position.set(3, 5, -215);
+    camera.lookAt(-1, 2, -260);
+    g.crew.update(0, camera.position);
+    return { first, later, midway: count() };
   });
   expect(seen.first.calls).toBeLessThan(260);
   expect(seen.first.triangles).toBeLessThan(200_000);
+  expect(seen.midway.triangles).toBeLessThan(200_000);
   expect(seen.later.geometries).toBeLessThanOrEqual(seen.first.geometries + 12); // Broken wafers and the like, but no new FOUPs.
 });

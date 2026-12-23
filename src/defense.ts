@@ -19,7 +19,8 @@ import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 import { explode, Weapons } from './weapons';
-import { bearing, type Cause, turn, type Zombie, Zombies } from './zombies';
+import { turn } from './suit';
+import { bearing, type Cause, type Zombie, Zombies } from './zombies';
 
 const ui = {
   wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,

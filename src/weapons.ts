@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BOSS_HIT, CHILL, KILL_ALL, LASER, LITHO, XRAY } from './balance';
 import { CEILING, HALF_WIDTH } from './fab';
 import { tween } from './tween';
-import { bearing, type Cause, turn, type Zombie, type Zombies } from './zombies';
+import { turn } from './suit';
+import { bearing, type Cause, type Zombie, type Zombies } from './zombies';
 
 const MUZZLE_Y = 3.4;
 const housing = new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: 0.35, metalness: 0.1 });

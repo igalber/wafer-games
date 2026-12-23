@@ -68,7 +68,9 @@ It must work with both touch and mouse.
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
-- `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the body and limbs
+- `src/toon.ts`: the cartoon style of everything: light in three steps (`steps`) and the ink outline (`outlineOf`, `inkOf`). For machines also `Kit`, which builds a model as one merged mesh plus its outline, `toon`, their material, and `solid`, which makes a mesh of a model
+- `src/figure.ts`: what zombies and people add to that style: materials that take dyes, and instanced batches (`makeBatch`, `fill`)
+- `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs, hood, eyes and joints; faces, forearms and hands are their own
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
@@ -77,12 +79,11 @@ It must work with both touch and mouse.
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: models of the FOUP, the overhead vehicle (used by the hoist, `Traffic` and `Bays`), its rail and the load port
-- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
+- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of `FACES`, `EXTRAS` (plain walkers only) and hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
-- `src/toon.ts`: the cartoon style of all machines: `Kit` builds a model as one merged mesh plus its ink outline, `toon` and `inkOf` are the materials, `figure` makes a mesh of a model
 - `src/tools.ts`: the nine kinds of tools (`MODELS`), toon-shaded and ink-outlined like the zombies; `Tools` draws those of all corridors, instanced, detailed near the camera and coarse beyond
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, instanced; the outer ones are plain blocks; shown in every mode and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
@@ -138,8 +139,13 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Dummy wafers do not break: they land as a `Debris` of one piece.
 - Geometry of the robot, FOUPs, ports and vehicles is shared as well: never dispose of it, and add parts to a `Kit` rather than as meshes, since each mesh costs up to three draw calls.
 - A tool's front must stay behind x = 10 (`HALF_WIDTH`), where wafers bounce off. `tools.focus(camera)` must run before a render from another camera, as it leaves out the tools that the camera cannot see. `tests/browser/fab.spec.ts` holds the limits on draw calls and triangles.
-- The wafer and tool shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
+- The wafer, machine, ink and figure shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
+- The geometry of zombies and people is painted in reserved colours (`SUIT`, `SKIN`, `GLOW` and their shades, see `DYED` in `figure.ts`), which `takeDyes` replaces with the suit, skin and glow of each figure (for people, the glow is the eye colour); every other colour stays as painted. The instance colour tints the whole body (flash, chill, ionized, charred).
+- The owner wants the zombies and the link preview playful, not gory: no wounds, bones, brains or loose eyes on them.
+- A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
+- People cost as much as zombies, so `Crew.draw` leaves out those behind the camera, and gives only the near ones an outline, a face (`NEAR`) and a shadow (`SHADED`).
+- People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMBER, BLUE, COPPER, DARK, figure, GREY, Kit, LIGHT, type Span, STEEL, WHITE } from './toon';
+import { AMBER, BLUE, COPPER, DARK, solid, GREY, Kit, LIGHT, type Span, STEEL, WHITE } from './toon';
 import { inOut, lerp, tween } from './tween';
 import type { Wafer } from './wafer';
 
@@ -79,11 +79,11 @@ class Arm {
   private hand = new THREE.Group();
 
   constructor(private side: 1 | -1) {
-    this.root.add(figure(upper), this.fore);
+    this.root.add(solid(upper), this.fore);
     this.fore.position.set(0, 0.14, -LINK);
-    this.fore.add(figure(lower), this.hand);
+    this.fore.add(solid(lower), this.hand);
     this.hand.position.set(0, 0.12, -LINK);
-    this.hand.add(figure(hand));
+    this.hand.add(solid(hand));
     this.grip.position.set(0, 0.075, -HAND);
     this.hand.add(this.grip);
   }
@@ -104,12 +104,12 @@ export class Robot {
   pace = 1;
   readonly arms = [new Arm(1), new Arm(-1)];
   private turret = new THREE.Group();
-  private post = figure(post);
+  private post = solid(post);
 
   constructor() {
-    this.root.add(figure(baseModel), this.turret);
+    this.root.add(solid(baseModel), this.turret);
     this.arms[1].root.position.y = ARM_GAP;
-    this.turret.add(figure(lift), this.arms[0].root, this.post, this.arms[1].root);
+    this.turret.add(solid(lift), this.arms[0].root, this.post, this.arms[1].root);
     this.reset();
   }
   get dual() { return this.arms[1].root.visible; }

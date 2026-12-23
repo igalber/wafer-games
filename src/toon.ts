@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/* The cartoon style of the machines, which matches the zombies: chunky shapes, light in three steps, ink outline.
- * A `Kit` collects the parts of a model and merges them, so that a whole machine is one mesh and its outline another. */
+/* The cartoon style: light in three steps and an ink outline. Zombies and people build on it in figure.ts.
+ * For machines, a `Kit` collects the parts of a model and merges them, so that a whole machine is one mesh and its outline another. */
 
 export const WHITE = 0xe9eef0, LIGHT = 0xc6d0d6, GREY = 0x8b98a3, STEEL = 0x66747f, DARK = 0x2b343d, BLACK = 0x10161c, GLASS = 0x18303f;
 export const YELLOW = 0xffc93a, COPPER = 0xd98245, BLUE = 0x3f8fd8, RED = 0xff4a4a, AMBER = 0xffb52e, GREEN = 0x5dff9b;
@@ -146,23 +146,24 @@ export class Kit {
   /** Any of the three is empty when nothing was meant for it. */
   build() {
     const merge = (parts: THREE.BufferGeometry[]) => (parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry());
-    const bare = this.inked.map((g) => new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal).setIndex(g.index));
-    return { near: merge(this.near), far: merge(this.far), ink: bare.length ? outlineOf(mergeGeometries(bare)) : merge([]) };
+    return { near: merge(this.near), far: merge(this.far), ink: this.inked.length ? outlineOf(mergeGeometries(this.inked.map(bare))) : merge([]) };
   }
 }
 
-/** Turns the normals of a shape into the way each corner moves out for the outline. Corners move as one, or it would come apart there. */
-function outlineOf(g: THREE.BufferGeometry) {
-  const p = g.attributes.position, n = g.attributes.normal;
+/** Only the shape, without colours. */
+const bare = (g: THREE.BufferGeometry) => new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal).setIndex(g.index);
+/** The same shape for `inkOf`, with the way each corner moves out in place of its normal. Corners move as one, or the outline would come apart there. */
+export function outlineOf(geo: THREE.BufferGeometry) {
+  const g = bare(geo), p = geo.attributes.position, n = geo.attributes.normal.clone();
   const corners = new Map<string, THREE.Vector3>();
   const at = Array.from({ length: p.count }, (_, i) => {
-    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e3)).join();
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join();
     if (!corners.has(key)) corners.set(key, new THREE.Vector3());
     return corners.get(key)!.add(new THREE.Vector3().fromBufferAttribute(n, i));
   });
   for (const c of corners.values()) c.normalize();
   at.forEach((c, i) => n.setXYZ(i, c.x, c.y, c.z));
-  return g;
+  return g.setAttribute('normal', n);
 }
 
 /* ---------- Materials ---------- */
@@ -220,7 +221,7 @@ export function tinted(g: THREE.BufferGeometry, tint: THREE.ColorRepresentation)
 }
 
 /** A mesh of a model that `build` made, with its outline. */
-export function figure({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }) {
+export function solid({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }) {
   const m = new THREE.Mesh(near, toon);
   m.castShadow = m.receiveShadow = true;
   m.add(new THREE.Mesh(outline, ink));
