@@ -90,7 +90,7 @@ test('with every upgrade, each weapon works and the boss can be beaten', async (
   expect(result.chilled).toBeLessThan(result.normal * 0.6);
 });
 
-test('a wafer to the head scores double and says so', async ({ page }) => {
+test('a wafer to the head scores double, says so, and earns its achievement', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
   await page.click('#run');
@@ -119,7 +119,11 @@ test('a wafer to the head scores double and says so', async ({ page }) => {
     const pop = document.querySelector('#pops i')!;
     return { score: g.state.score - score, ram: g.state.earned - earned, text: pop.textContent, marked: pop.classList.contains('headshot') };
   }, loft);
-  const body = await toss(0.5), head = await toss(1);
+  const badges = () => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.achievements') ?? '{}').done as string[]);
+  const body = await toss(0.5);
+  expect(await badges()).not.toContain('headshot');
+  const head = await toss(1);
+  expect(await badges()).toContain('headshot');
   expect(body).toMatchObject({ score: 22, ram: 1, marked: false });
   expect(body.text).not.toContain('HEADSHOT');
   expect(head).toEqual({ score: 44, ram: 1, text: 'HEADSHOT!+44', marked: true });

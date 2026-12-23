@@ -309,7 +309,8 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
     if (wave === 30) award('auditor');
     if (!helped) award('wafers-only');
   }
-  if ((cause === 'wafer' || cause === 'blast') && z.distance <= AT.edgeMetres * UNITS_PER_M) award('edge');
+  if (cause === 'headshot') award('headshot');
+  if ((cause === 'wafer' || cause === 'headshot' || cause === 'blast') && z.distance <= AT.edgeMetres * UNITS_PER_M) award('edge');
   const all = (volley[cause] ??= []);
   all.push(z.kind);
   if (cause === 'laser' && all.filter((k) => k === 'plasma').length >= LASER.targets) award('plasma');
