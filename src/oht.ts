@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
 
-/** Background traffic. The delivery hoists run on rails in between, so they never meet. */
-const LANES = [{ x: 7.2, speed: -15 }, { x: -7.2, speed: 12 }];
 const PER_LANE = 9;
 const NEAR = 30, FAR = -430, SPAN = NEAR - FAR;
 
@@ -21,9 +19,10 @@ export class Traffic {
   private parts: { mesh: THREE.InstancedMesh; cargo: boolean }[] = [];
   private m = new THREE.Matrix4();
 
-  constructor() {
+  /** x positions of the lane running away from the player and of the one coming back. They must keep off the hoist rails. */
+  constructor(away: number, back: number) {
     const railMat = new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 });
-    for (const { x, speed } of LANES) {
+    for (const { x, speed } of [{ x: away, speed: -15 }, { x: back, speed: 12 }]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, SPAN), railMat);
       rail.position.set(x, RAIL_Y, (NEAR + FAR) / 2);
       this.root.add(rail);
@@ -79,4 +78,10 @@ export class Traffic {
     for (const { mesh } of this.parts) mesh.instanceMatrix.needsUpdate = true;
   }
 
+
+  /** Whether a wafer at p touches a vehicle or its FOUP. */
+  hit(p: THREE.Vector3) {
+    return this.cars.some((c) => p.y < RAIL_Y && p.y > (c.loaded ? HANG_Y : RAIL_Y - 0.95)
+      && Math.abs(p.x - c.x) < D / 2 + 0.6 && Math.abs(p.z - c.z) < 1.6);
+  }
 }

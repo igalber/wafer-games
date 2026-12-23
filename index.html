@@ -10,6 +10,7 @@
   <body>
     <canvas id="scene" aria-label="Wafer Games 3D scene"></canvas>
     <div id="hud">
+      <div id="hud-defense" hidden>
       <div id="flash" aria-hidden="true"></div>
       <div id="pops" aria-hidden="true"></div>
       <div class="stats">
@@ -18,21 +19,40 @@
         <div><span>Money</span><b id="cash">$0</b></div>
         <div><span>Best</span><b id="best">0</b></div>
       </div>
-      <button id="mute" type="button" aria-pressed="false">Mute</button>
       <div id="banner" role="status"></div>
-      <div id="swipe" hidden aria-hidden="true"><i></i></div>
-      <p id="hint" role="status"></p>
       <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
       <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
       <section id="shop" class="panel" hidden aria-labelledby="shop-title">
         <header><h1 id="shop-title"></h1><b id="shop-cash"></b></header>
-        <div id="items"></div>
+        <div id="items" class="choices"></div>
         <button id="next" class="primary" type="button"></button>
       </section>
       <section id="over" class="panel" hidden aria-labelledby="over-title">
         <h1 id="over-title">They got the robot</h1>
         <p id="over-text"></p>
         <button id="again" class="primary" type="button">Play again</button>
+      </section>
+      </div>
+      <div id="hud-olympics" hidden>
+        <div class="stats">
+          <div><span>Best</span><b id="far-best">0.0 m</b></div>
+          <div><span>Wafers left</span><b id="left">8</b></div>
+          <div><span>Lot total</span><b id="total">0.0 m</b></div>
+          <div id="injured-stat" hidden><span>Injured</span><b id="injured">0</b></div>
+        </div>
+        <div id="distance" hidden></div>
+        <div id="result" hidden></div>
+      </div>
+      <div id="swipe" hidden aria-hidden="true"><i></i></div>
+      <p id="hint" role="status"></p>
+      <button id="pause" class="corner" type="button" hidden>Menu</button>
+      <section id="menu" class="panel" aria-labelledby="menu-title">
+        <header><h1 id="menu-title">Wafer Games</h1><button id="mute" class="corner" type="button" aria-pressed="false">Mute</button></header>
+        <button id="resume" class="primary" type="button" hidden>Resume</button>
+        <div class="choices">
+          <button id="play-defense" type="button"><b>Zombie attack</b><em id="menu-score"></em><span>Zombies in bunny suits are coming for the robot. Hold them off with wafers and buy upgrades between waves.</span></button>
+          <button id="play-olympics" type="button"><b>Olympics</b><em id="menu-far"></em><span>Toss wafers as far down the fab as you can. No zombies, and mind the people.</span></button>
+        </div>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

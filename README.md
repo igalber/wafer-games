@@ -1,9 +1,11 @@
 # Wafer Games
 
-You are the Z-theta-T robot in an EFEM, and the fab is overrun by zombies in bunny suits.
-Load a FOUP, open it, pick a patterned wafer and toss it at them. One zombie reaching the robot ends the game.
-Every zombie you drop earns score and money, more the farther away it was. Spend the money between waves on load ports
-(up to 4), a second arm, a laser, an X-ray flash and explosive golden wafers.
+You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned wafer and toss it down the fab.
+
+- **Zombie attack:** zombies in bunny suits are coming, and one reaching the robot ends the game. Every zombie you drop earns score and money,
+  more the farther away it was. Spend it between waves on load ports (up to 4), a second arm, a laser, an X-ray flash and explosive golden wafers.
+- **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
+  the lot loses 20 m, and they stay hurt on the floor.
 
 Play it at https://igalber.github.io/wafer-games/
 
@@ -11,13 +13,20 @@ Play it at https://igalber.github.io/wafer-games/
     npm run dev      # local development
     npm run build    # type-check and bundle to dist/
 
-**Controls:** tap a FOUP to load it, tap again to open it, tap a wafer (or anywhere on the FOUP for the top one), then swipe toward a zombie.
-The wafer goes where the swipe points, and a faster swipe flies farther. Laser and X-ray have buttons; drag while the laser burns to steer it.
-Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray.
+**Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
+
+- Zombie attack: the wafer goes where the swipe points. Laser and X-ray have buttons; drag while the laser burns to steer it.
+- Olympics: a longer swipe flies higher.
+- Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray, Escape pauses.
 
 | File | What it holds |
 | --- | --- |
-| `src/main.ts` | Scene, waves, shop, robot actions, input, camera, loop |
+| `src/main.ts` | Menu, pause, choosing the mode, loop |
+| `src/stage.ts` | Renderer, scene, camera, what a mode is |
+| `src/defense.ts` | Zombie attack |
+| `src/olympics.ts` | Olympics |
+| `src/crew.ts` | The people in Olympics |
+| `src/suit.ts` | Bunny suit model |
 | `src/balance.ts` | Wave, price, reward and weapon tuning |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |

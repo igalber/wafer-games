@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { makeFab } from './fab';
+
+/** One of the games. Only one is active at a time; it owns everything under its root. */
+export interface Mode {
+  readonly root: THREE.Group;
+  /** Element with the mode's own HUD. */
+  readonly hud: HTMLElement;
+  /** Begins from scratch. */
+  start(): void;
+  /** Abandons the game and clears up. */
+  stop(): void;
+  update(dt: number): void;
+  resize(portrait: boolean): void;
+  down(e: PointerEvent): void;
+  move(e: PointerEvent): void;
+  up(e: PointerEvent): void;
+  /** The pointer was lost, or the game is being paused. */
+  cancel(): void;
+  key(key: string): void;
+}
+
+export const $ = (id: string) => document.getElementById(id)!;
+/** HUD elements that both modes use. */
+export const shared = { hint: $('hint'), swipe: $('swipe') };
+
+/* ---------- Scene ---------- */
+export const canvas = $('scene') as HTMLCanvasElement;
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+export const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x22303b);
+scene.fog = new THREE.Fog(0x22303b, 50, 260);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x50606c, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 26, bottom: -22, far: 60 });
+scene.add(sun, sun.target);
+
+export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+scene.add(makeFab());
+
+/** Centres the area that receives shadows. */
+export function aimSun(x: number, z: number) {
+  sun.position.set(x + 6, 24, z + 12);
+  sun.target.position.set(x, 0, z);
+}
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+/** Points the shared ray at a screen position. */
+export function castFrom(x: number, y: number) {
+  ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+  ray.setFromCamera(ndc, camera);
+  return ray;
+}
+
+export type Sample = { x: number; y: number; t: number };
+export const sampleOf = (e: PointerEvent): Sample => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+/** Speed over the last moments of a swipe, in screen heights per second; dx and dy cover the whole swipe in pixels. */
+export function readSwipe(path: Sample[], end: Sample) {
+  const recent = path.find((p) => end.t - p.t < 160);
+  const a = recent && end.t - recent.t > 20 ? recent : path[0];
+  return {
+    dx: end.x - path[0].x,
+    dy: end.y - path[0].y,
+    speed: Math.hypot(end.x - a.x, end.y - a.y) / innerHeight / Math.max(0.016, (end.t - a.t) / 1000),
+  };
+}
+export const powerOf = (speed: number) => THREE.MathUtils.clamp((speed - 0.3) / 3, 0, 1);
+export const TAP_PX = 14;
+
+export function readNumber(key: string) {
+  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+}
+export function saveNumber(key: string, value: number) {
+  try { localStorage.setItem(key, String(value)); } catch { /* storage may be blocked */ }
+}

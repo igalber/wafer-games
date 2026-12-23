@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF_WIDTH } from './fab';
+import { ARM, HEIGHT, HIP, LEG, makeSuit, part, SHOULDER, suitMat } from './suit';
 
-const HEIGHT = 4.95;
 const HIT_R = 1.15;
 /** A zombie this close to the robot's axis has reached it. */
 export const REACH = 2.7;
@@ -11,7 +11,6 @@ const CAP = 96;
 const MAX_BODIES = 30;
 const FALL_TIME = 0.55, LIE_TIME = 6, SINK_TIME = 1.5;
 const LIE_Y = 0.46;
-const HIP = 2.35, SHOULDER = 3.72, LEG = 1.12, ARM = 0.82;
 
 const { lerp, clamp } = THREE.MathUtils;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -20,45 +19,17 @@ export const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from)
 /** Heading from a to b: 0 is down the corridor (-Z), positive is to the right. */
 export const bearing = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - a.x, a.z - b.z);
 
-/* ---------- Model. Faces +Z with the feet at the origin. All zombies are drawn from these geometries by instancing. ---------- */
-
-const SUIT = 0xe6ebe6, SEAM = 0xa9b5b0, BOOT = 0xc4ccc8, GLOVE = 0x7f9f5a, MASK = 0x9fb9c4, LENS = 0x14100f, SKIN = 0x7fa05c, BLOOD = 0x7a0f1a;
-
-function part(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-  geo.scale(sx, sy, sz).translate(x, y, z);
-  const c = new THREE.Color(color);
-  const n = geo.attributes.position.count;
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-  return geo;
-}
-/** Capsule hanging down from the origin. */
-const limb = (r: number, len: number) => part(new THREE.CapsuleGeometry(r, len, 4, 12), SUIT, 0, -len / 2);
-
-const torsoGeo = mergeGeometries([
-  part(new THREE.CapsuleGeometry(0.52, 0.95, 6, 18), SUIT, 0, 3.02, 0, 1.08, 1, 0.78),
-  part(new THREE.CylinderGeometry(0.3, 0.6, 0.42, 18), SUIT, 0, 3.98, 0, 1, 1, 0.85),
-  part(new THREE.BoxGeometry(0.05, 1.5, 0.03), SEAM, 0, 3.05, 0.405),
-  part(new THREE.CylinderGeometry(0.555, 0.555, 0.09, 18), SEAM, 0, 2.62, 0, 1.03, 1, 0.77),
+/* Faces +Z with the feet at the origin. All zombies are drawn from these geometries by instancing. */
+const BLOOD = 0x7a0f1a;
+const suit = makeSuit({ suit: 0xe6ebe6, seam: 0xa9b5b0, boot: 0xc4ccc8, glove: 0x7f9f5a, lens: 0x14100f, skin: 0x7fa05c }, [
   part(new THREE.SphereGeometry(0.24, 12, 8), BLOOD, -0.2, 3.45, 0.36, 1, 1.5, 0.35),
   part(new THREE.SphereGeometry(0.17, 12, 8), BLOOD, 0.24, 2.85, 0.36, 1.2, 0.9, 0.35),
-]);
-const headGeo = mergeGeometries([
-  part(new THREE.SphereGeometry(0.41, 20, 16), SUIT, 0, 0.35, 0, 0.92, 1.08, 1),
-  part(new THREE.SphereGeometry(0.3, 16, 12), SKIN, 0, 0.36, 0.15, 0.95, 1.05, 1),
-  part(new THREE.BoxGeometry(0.5, 0.17, 0.14), LENS, 0, 0.44, 0.38),
+], [
   part(new THREE.SphereGeometry(0.17, 14, 10), 0x2a0509, 0, 0.16, 0.36, 1, 0.95, 0.5),
   // The face mask hangs torn from one ear.
-  part(new THREE.SphereGeometry(0.2, 14, 10), MASK, -0.25, 0.02, 0.27, 0.9, 0.8, 0.6),
-]);
-const upperArmGeo = limb(0.19, ARM);
-const foreArmGeo = mergeGeometries([limb(0.165, ARM * 0.8), part(new THREE.SphereGeometry(0.19, 12, 10), GLOVE, 0, -ARM, 0, 0.8, 1.2, 0.95)]);
-const thighGeo = limb(0.29, LEG);
-const shinGeo = mergeGeometries([
-  limb(0.235, LEG * 0.85),
-  part(new THREE.BoxGeometry(0.4, 0.24, 0.78), BOOT, 0, -LEG + 0.01, 0.14),
+  part(new THREE.SphereGeometry(0.2, 14, 10), 0x9fb9c4, -0.25, 0.02, 0.27, 0.9, 0.8, 0.6),
 ]);
 const eyesGeo = mergeGeometries([-1, 1].map((x) => new THREE.SphereGeometry(0.055, 10, 8).translate(x * 0.12, 0.44, 0.46)));
-const suitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 const eyesMat = new THREE.MeshBasicMaterial({ color: 0xff3b1f });
 
 const joint = (parent: THREE.Object3D, x = 0, y = 0) => {
@@ -188,9 +159,9 @@ export class Zombies {
   readonly root = new THREE.Group();
   walking: Zombie[] = [];
   private bodies: Zombie[] = [];
-  private parts = [torsoGeo, headGeo, eyesGeo, upperArmGeo, foreArmGeo, thighGeo, shinGeo].map((geo) => {
+  private parts = [suit.torso, suit.head, eyesGeo, suit.upperArm, suit.foreArm, suit.thigh, suit.shin].map((geo) => {
     const eyes = geo === eyesGeo;
-    const paired = geo !== torsoGeo && geo !== headGeo && !eyes;
+    const paired = geo !== suit.torso && geo !== suit.head && !eyes;
     const m = new THREE.InstancedMesh(geo, eyes ? eyesMat : suitMat, CAP * (paired ? 2 : 1));
     m.frustumCulled = false; // The instances move, so the cached bounds would go stale.
     m.castShadow = !eyes;

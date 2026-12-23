@@ -293,9 +293,9 @@ export class Debris {
   readonly group = new THREE.Group();
   private shards: Shard[] = [];
 
-  constructor(wafer: Wafer, velocity: THREE.Vector3, normal: THREE.Vector3) {
+  constructor(wafer: Wafer, velocity: THREE.Vector3, normal: THREE.Vector3, pieces = 32) {
     const polys = [rim(48, false)];
-    while (polys.length < 32) {
+    while (polys.length < pieces) {
       // Always split the biggest piece. Silicon <100> cleaves mostly along two perpendicular directions.
       polys.sort((p, q) => area(q) - area(p));
       const p = polys.shift()!;

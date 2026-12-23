@@ -161,7 +161,7 @@ export class Weapons {
 }
 
 /** Fireball and floor ring of a golden wafer. */
-export function explode(scene: THREE.Scene, at: THREE.Vector3, radius: number) {
+export function explode(parent: THREE.Object3D, at: THREE.Vector3, radius: number) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), glow(0xffa030));
   const core = new THREE.Mesh(ball.geometry, glow(0xfff2c0));
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2), glow(0xffc247));
@@ -169,7 +169,7 @@ export function explode(scene: THREE.Scene, at: THREE.Vector3, radius: number) {
   core.position.copy(at);
   ring.position.set(at.x, 0.06, at.z);
   const all = [ball, core, ring];
-  scene.add(...all);
+  parent.add(...all);
   void tween(0.7, (k) => {
     ball.scale.setScalar(0.4 + radius * 0.6 * k);
     core.scale.setScalar(0.3 + radius * 0.35 * k);

@@ -4,7 +4,10 @@ A Three.js browser game (Vite + TypeScript, no framework). The player is the ZTT
 
 ## Game brief (from the owner)
 
-Zombie defence (this replaced the earlier distance-throwing game; the setting and the toss stayed).
+Two modes, chosen from the menu:
+
+- **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
+- **Zombie attack**: the rules below. The owner wants roguelike mechanics here, with upgrades that carry into the next run after dying. Not built yet; the design is being discussed.
 
 1. The robot is fed FOUPs. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
 2. Zombies in bunny suits walk toward the robot. A single one reaching it is game over. They spawn progressively more.
@@ -27,9 +30,13 @@ It must work with both touch and mouse.
 
 ## Code map
 
-- `src/main.ts`: scene setup, waves, shop, robot actions (`pick`, `toss`), input, HUD, loop
+- `src/main.ts`: shell: menu, pause, choosing the mode, passing input and time to it, render loop
+- `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
+- `src/defense.ts`: Zombie attack: waves, shop, robot actions (`pick`, `toss`), HUD
+- `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
+- `src/suit.ts`: bunny suit geometry shared by `crew.ts` and `zombies.ts`
 - `src/balance.ts`: wave plan, reward, upgrade prices, weapon numbers
-- `src/flight.ts`: toss physics; the swipe-to-power mapping is in `main.ts`
+- `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
@@ -39,12 +46,12 @@ It must work with both touch and mouse.
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
-Game phases: `ready → wave → cleared → shop → wave …`, and `over`. The first wave starts when the first wafer is picked.
+Zombie attack phases: `ready → wave → cleared → shop → wave …`, and `over`. The first wave starts when the first wafer is picked.
 Each station has its own state, `busy → load → closed → open`, independent of the robot, so FOUPs can be prepared while it works.
 
 ## Status (2026-12-23)
 
-Zombie version. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, shop, all upgrades, game over, restart.
+Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, shop, all upgrades, game over, restart, switching modes, pause and resume.
 Scripted players reached waves 3 to 14 depending on speed and accuracy.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
@@ -57,11 +64,12 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - `pose.z` is the height of the blade surface. The FOUP opens toward +X, reached at `theta = π/2`.
 - Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
-- The camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
-- Zombies are 4.95 units tall, and throws are kept low so they never pass over a head.
+- A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
+- In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - Everything is procedural: no image, model or audio assets.
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
 - Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray.
-- In dev builds `window.game` exposes the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
-- The best score is in `localStorage` under `wafer-games.best-score`.
+- In dev builds `window.game` (Zombie attack) and `window.olympics` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
+- `localStorage`: `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).

@@ -53,7 +53,16 @@ export const sfx = {
   clunk: () => { tone('sine', 130, 55, 0.18, 0.6); noise(900, 0.08, 0.4); },
   chime: () => { tone('sine', 880, 880, 0.25, 0.14); tone('sine', 1318, 1318, 0.4, 0.14, 0.11); },
   whoosh: () => noise(700, 0.7, 0.9),
-  /** A body hitting the floor, with a groan. */
+  /** A body hitting the floor, then a slow falling minor phrase. */
+  injury: () => {
+    tone('sine', 95, 38, 0.35, 0.9, 0.1);
+    tone('sine', 70, 32, 0.4, 0.8, 0.6);
+    [440, 415, 349, 330, 220].forEach((f, i) => {
+      tone('triangle', f, f * 0.985, 1.5, 0.16, 1 + i * 0.65);
+      tone('sine', f / 2, f / 2, 1.7, 0.14, 1 + i * 0.65);
+    });
+  },
+  /** A zombie hitting the floor, with a groan. */
   down: () => {
     tone('sine', 110, 40, 0.3, 0.8);
     tone('sawtooth', 150 + Math.random() * 50, 60, 0.6, 0.12);
