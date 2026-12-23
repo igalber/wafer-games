@@ -1,34 +1,15 @@
-import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
+import type { DatabaseSync } from 'node:sqlite';
 import { onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
+import { SITE } from '../../functions/shared';
+import { BADGES } from '../../src/badges';
+import { WEB, type WebNode } from '../../src/balance';
+import { database } from './d1';
 
-/* The server side of the play statistics, with SQLite in memory in place of Cloudflare's D1, which is SQLite too. */
+/* The server side of the play statistics. */
 
-const SITE = 'https://game.example';
-class Statement {
-  private values: any[] = [];
-  constructor(readonly sql: string) {}
-  bind(...values: any[]) { this.values = values; return this; }
-  run(db: DatabaseSync) { return { results: db.prepare(this.sql).all(...this.values) as Record<string, unknown>[] }; }
-}
 let sqlite: DatabaseSync, DB: any;
-test.beforeEach(() => {
-  sqlite = new DatabaseSync(':memory:');
-  DB = {
-    prepare: (sql: string) => new Statement(sql),
-    batch: async (all: Statement[]) => {
-      sqlite.exec('BEGIN');
-      try {
-        const results = all.map((s) => s.run(sqlite));
-        sqlite.exec('COMMIT');
-        return results;
-      } catch (e) {
-        sqlite.exec('ROLLBACK');
-        throw e;
-      }
-    },
-  };
-});
+test.beforeEach(() => { ({ sqlite, DB } = database()); });
 test.afterEach(() => sqlite.close());
 
 const ANN = '00000000-0000-4000-8000-000000000001', BOB = '00000000-0000-4000-8000-000000000002';
@@ -91,12 +72,12 @@ test('bad requests store nothing, and odd values are left out', async () => {
   const good = { player: ANN, name: 'visit', state: nothing };
   expect(await send(good, 'https://other.example')).toBe(403);
   for (const body of ['{', 'null', { ...good, player: 'me' }, { ...good, name: 'other' }]) expect(await send(body)).toBe(400);
-  expect(await send('x'.repeat(8_001))).toBe(413);
+  expect(await send('x'.repeat(4_001))).toBe(413);
   expect((await read()).totals[0].players).toBe(0);
-  await send({ ...good, mode: 'chess', data: { load: { a: 1 }, long: 'x'.repeat(1000) }, state: { ...nothing, badges: ['first', 'first', '<b>', 7] } });
+  await send({ ...good, mode: 'chess', data: { load: { a: 1 }, seconds: '9e999', other: 'text', message: 'x'.repeat(1000) }, state: { ...nothing, badges: ['first', 'first', '<b>', 7] } });
   const row = sqlite.prepare('SELECT mode, data FROM events').get() as { mode: string; data: string };
   expect(row.mode).toBe('');
-  expect(JSON.parse(row.data)).toEqual({ long: 'x'.repeat(300) });
+  expect(JSON.parse(row.data)).toEqual({ message: 'x'.repeat(300) });
   expect((await read()).badges).toEqual([{ id: 'first', players: 1 }]);
 });
 
@@ -105,4 +86,40 @@ test('reading needs the key, and both need to be set up', async () => {
   expect((await ask('', '', { DB })).status).toBe(503);
   expect((await ask('', 'secret', { STATS_KEY: 'secret' })).status).toBe(503);
   expect(await send({ player: ANN, name: 'visit' }, SITE, {})).toBe(503);
+});
+
+test('huge numbers do not break the statistics', async () => {
+  const time = (seconds: number) => send({ player: ANN, name: 'time', mode: 'defense', data: { seconds, fps: 60, silicon: seconds }, state: { ...nothing, score: 1e300 } });
+  for (const seconds of [9e18, 9e18, -9e18]) expect(await time(seconds)).toBe(204);
+  // As stored before there was a limit.
+  for (let i = 0; i < 2; i++) sqlite.exec(`INSERT INTO events VALUES (${Date.now()}, '${ANN}', 'time', 'defense', '{"seconds":9000000000000000000,"silicon":9000000000000000000}')`);
+  expect((await ask()).status).toBe(200);
+  expect((await read()).totals[0].score).toBe(1e9);
+});
+
+test('a day takes only so many events, and the next day starts afresh', async () => {
+  const visit = () => send({ player: ANN, name: 'visit', state: nothing });
+  expect(await visit()).toBe(204);
+  sqlite.exec('UPDATE limits SET n = 14999');
+  expect(await visit()).toBe(204);
+  expect(await visit()).toBe(429);
+  expect((await read()).totals[0].visits).toBe(2);
+  sqlite.exec('UPDATE limits SET day = day - 1');
+  expect(await visit()).toBe(204);
+});
+
+test('other deployments store nothing, even from their own page', async () => {
+  const old = 'https://0123abcd.wafer-games.pages.dev';
+  const request = new Request(`${old}/api/diagnostics`, { method: 'POST', headers: { Origin: old }, body: JSON.stringify({ player: ANN, name: 'visit' }) });
+  expect((await onRequestPost({ env: { DB }, request })).status).toBe(403);
+});
+
+test('the event of a player who has everything fits', async () => {
+  const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
+  const state = { badges: BADGES.map((b) => b.id), upgrades: all(WEB), score: 1234567, metres: 123.45678901234567, streak: 1234 };
+  // Quotes and line breaks take twice the room in JSON.
+  expect(await send({ player: ANN, name: 'error', mode: 'defense', data: { message: '"'.repeat(200), stack: '\n'.repeat(300) }, touch: true, state })).toBe(204);
+  const s = await read();
+  expect(s.badges).toHaveLength(state.badges.length);
+  expect(s.upgrades).toHaveLength(state.upgrades.length);
 });
