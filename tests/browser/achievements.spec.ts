@@ -357,7 +357,9 @@ test('Practice: kinds of errors, retries and misses', async ({ page }) => {
   expect(await earned(page)).toEqual([]);
   await practise(page, [4, 4, 4, 4, 4]);
   expect(await earned(page)).toEqual(['unknown']);
-  await practise(page, [0, 1, 2, 3, 4]);
+  await practise(page, [0, 1, 2, 3, 4]); // All but "error not exists".
+  expect(await earned(page)).toEqual(['unknown']);
+  await practise(page, [0, 1, 2, 3, 4, 5]);
   expect(await earned(page)).toEqual(['unknown', 'all-errors']);
   await practise(page, [null, null, null, 0]);
   expect(await earned(page)).toEqual(['unknown', 'all-errors', 'retry']);
