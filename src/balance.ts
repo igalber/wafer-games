@@ -37,12 +37,17 @@ export function kindFor(wave: number): ZombieKind {
 }
 const BOSS_EVERY = 10;
 export const isBossWave = (n: number) => n % BOSS_EVERY === 0;
+/** From this wave on they gain speed and numbers faster, or a robot with every upgrade would hardly be in danger. */
+const LATE = { from: 15, speed: 0.15, crowd: 0.06 };
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
-export const wavePlan = (n: number) => ({
-  count: Math.floor((3 + 2 * n + Math.floor(n * n * 0.45)) * (isBossWave(n) ? 0.4 : 1)),
-  interval: Math.max(0.15, 3 * 0.86 ** (n - 1)) * (isBossWave(n) ? 2.5 : 1),
-  speed: 4.5 + 0.17 * (n - 1),
-});
+export const wavePlan = (n: number) => {
+  const late = Math.max(0, n - LATE.from + 1), crowd = 1 + LATE.crowd * late;
+  return {
+    count: Math.floor((3 + 2 * n + Math.floor(n * n * 0.45)) * crowd * (isBossWave(n) ? 0.4 : 1)),
+    interval: (Math.max(0.15, 3 * 0.86 ** (n - 1)) / crowd) * (isBossWave(n) ? 2.5 : 1),
+    speed: 4.5 + 0.17 * (n - 1) + LATE.speed * late,
+  };
+};
 /** calls: how many zombies it calls in each time it loses a third of its health. */
 export const bossPlan = (n: number) => {
   const nth = n / BOSS_EVERY;

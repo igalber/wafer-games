@@ -64,8 +64,8 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 ## Status (2026-12-23)
 
 Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 29-30 with the full tree, and nearly always fall to the boss of wave 30 (they waste Kill All on crowds). Filling the tree took 10 to 12 runs before the ionizer and its two neighbours were added; not measured since.
-A first run lasts 1 to 3 minutes, the longest ones about 28.
+Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
+A first run lasts 1 to 3 minutes, the longest ones about 23.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
