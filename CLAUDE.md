@@ -31,7 +31,7 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: type-checks the tests, then runs all of them (Playwright; about 2 minutes, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
+- `npm test`: type-checks the tests, then runs all of them (Playwright; about a minute, longer on GitHub, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
 - `.github/workflows/test.yml` runs `npm test` on every pull request and on `main`. A pull request that changes behaviour adds or updates tests for it.
 - There is no linter.
 
@@ -59,7 +59,8 @@ It must work with both touch and mouse.
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that both modes open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
-- `tests/unit/`: balance, flight, tweens, in Node; only for modules that do not touch the page when imported
+- `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
+- `tests/unit/`: balance, flight, tweens, the report function, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game` and `window.olympics`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
@@ -86,6 +87,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
 - The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A link cannot carry a picture, so WhatsApp shows the `og:` preview; players save the result picture from the dialog (Save image) and attach it themselves.
 - Starting the game blocks the main thread, so the loading screen may only animate `opacity` and `transform` in CSS; a caption changed by script would freeze. For another caption, add an `li` and adjust the timing in `style.css` (6 captions of 1.1 s).
+- Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is private, so players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.

@@ -1,6 +1,8 @@
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
+import { progress } from './progress';
+import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
 
@@ -45,6 +47,14 @@ resume.addEventListener('click', closeMenu);
 
 shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fab, and I am the robot throwing wafers at them. Try it:');
 
+reportButton($('open-tfs'), () => [
+  `Mode: ${!playing ? 'not started' : mode === olympics ? 'Olympics' : `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`}`,
+  `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m`,
+  `Progress: ${progress.count} upgrades, ${progress.ram} GB`,
+  `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
+  `Browser: ${navigator.userAgent}`,
+].join('\n'));
+
 let muted = false;
 mute.addEventListener('click', () => {
   muted = !muted;
@@ -65,6 +75,7 @@ canvas.addEventListener('pointermove', (e) => { if (e.isPrimary && !paused()) mo
 canvas.addEventListener('pointerup', (e) => { if (e.isPrimary && !paused()) mode.up(e); });
 canvas.addEventListener('pointercancel', () => mode.cancel());
 addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return; // Escape closes the dialog only, even when the focus has left it.
   if (e.key === 'Escape' && !e.repeat) {
     if (!paused()) openMenu();
     else if (playing) closeMenu();

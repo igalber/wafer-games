@@ -16,6 +16,10 @@ Play it at https://wafer-games.pages.dev/
     npm run build    # type-check and bundle to dist/
     npm test         # unit and browser tests; once before: npx playwright install chromium
 
+**Open TFS** in the menu reports a bug or an idea: `functions/api/report.ts`, a Cloudflare Pages function, opens a GitHub issue labelled `player-report`.
+It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues.
+`npm run dev` does not run the function, so sending fails there.
+
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 
 - Zombie attack: the wafer goes where the swipe points. Weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
@@ -44,4 +48,5 @@ Play it at https://wafer-games.pages.dev/
 | `src/weapons.ts` | Laser, X-ray, litho scanner, chill, Kill All, explosions |
 | `src/guards.ts` | Light curtain, protective bar, safety mat and ionizer |
 | `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
+| `src/report.ts`, `functions/api/report.ts` | The Open TFS dialog; the server side that opens the issue |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

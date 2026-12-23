@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, open, pass, state, test } from './game';
+import { drawn, expect, open, pass, state, test } from './game';
 
 /* Runs on both projects: `desktop` plays with the mouse and `phone` with a finger. */
 
@@ -17,6 +17,8 @@ const foupAt = (page: Page) => page.evaluate(() => {
 });
 
 async function tap(page: Page, touch: boolean) {
+  // What has moved can be hit in its new place once it has been drawn there, as for a player.
+  await drawn(page);
   const { x, y } = await foupAt(page);
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);

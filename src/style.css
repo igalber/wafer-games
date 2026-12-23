@@ -102,14 +102,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 .share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .share span { flex-basis: 100%; font-size: 15px; color: #c9d5dd; }
 .share button, .share a { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 auto; min-height: 44px; padding: 0 8px; border-radius: 6px; border: 1px solid #ffffff38; background: #1b2732; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
-.panel #about { margin: 14px 0 0; text-align: right; font-size: 13px; color: #c9d5dd; }
+.panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
+.panel #about { margin: 0; text-align: right; font-size: 13px; color: #c9d5dd; }
 #menu-title { font-size: 34px; }
 #resume { margin-top: 16px; }
 .primary { width: 100%; min-height: 48px; border: 0; border-radius: 6px; background: #ffc247; color: #14100a; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
 .secondary { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid #ffc247; border-radius: 6px; background: #1b2732; color: inherit; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
-#share { margin: 0; border: 0; color: inherit; }
-#share::backdrop { background: #0b1118b0; }
+#share, #tfs { margin: 0; border: 0; color: inherit; }
+:is(#share, #tfs)::backdrop { background: #0b1118b0; }
 #share-picture { display: block; width: min(100%, 52vh); aspect-ratio: 1; margin: 14px auto; border-radius: 6px; }
+#tfs-form { display: grid; gap: 12px; }
+#tfs-form p { margin: 0; font-size: 16px; }
+#tfs-form > label { display: grid; gap: 4px; font-size: 15px; }
+#tfs-form small { font-size: 13px; color: #c9d5dd; }
+#tfs-form :is(input:not([type=radio]), textarea) { width: 100%; padding: 10px; border: 1px solid #ffffff38; border-radius: 6px; background: #1b2732; color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+#tfs-form :is(input, textarea):focus-visible { outline: 2px solid #ffc247; outline-offset: 2px; }
+#tfs-form input[type=radio] { width: 20px; height: 20px; margin: 0; accent-color: #ffc247; }
+.kinds { display: flex; gap: 24px; }
+.kinds label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+#tfs-status { min-height: 1.4em; }
+#tfs-send:disabled { opacity: 0.6; cursor: default; }
 .share svg { flex: none; width: 22px; height: 22px; }
 .share a { text-decoration: none; }
 .share b { font-weight: inherit; }
