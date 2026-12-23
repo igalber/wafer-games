@@ -18,7 +18,7 @@ Two modes, chosen from the menu:
    - load ports: more ports (up to 4), faster hoist, automatic loading
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
    - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
-   - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run PTO" button (kills everyone at once, with the slowest reload of all)
+   - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run" button (kills everyone at once, with the slowest reload of all)
    - ionizer: slows every zombie that passes it
    - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
