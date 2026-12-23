@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GUARDS, type GuardId } from './balance';
+import { GUARDS, type GuardId, IONIZER } from './balance';
+import { CEILING, HALF_WIDTH } from './fab';
 import { tween } from './tween';
 import type { Zombie, Zombies } from './zombies';
 
@@ -110,5 +111,39 @@ export class Guards {
       g.spend();
       this.strike(z, g.id);
     }
+  }
+}
+
+const IONS = 220, TOP = CEILING - 0.6;
+/** A bar of needles under the ceiling that rains ions across the corridor. It never runs out. */
+export class Ionizer {
+  readonly root = new THREE.Group();
+  private ions: THREE.Points;
+  constructor() {
+    this.root.position.z = IONIZER.line;
+    const violet = new THREE.MeshBasicMaterial({ color: 0xb48cff });
+    const haze = new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    add(this.root, new THREE.BoxGeometry(HALF_WIDTH * 2, 0.5, 0.7), yellow, 0, TOP + 0.3);
+    add(this.root, new THREE.BoxGeometry(HALF_WIDTH * 2 - 0.4, 0.1, 0.4), violet, 0, TOP);
+    add(this.root, new THREE.PlaneGeometry(HALF_WIDTH * 2, TOP), haze, 0, TOP / 2);
+    add(this.root, new THREE.BoxGeometry(HALF_WIDTH * 2, 0.02, 0.5), violet, 0, 0.03);
+    const at = Array.from({ length: IONS }, () => [(Math.random() * 2 - 1) * HALF_WIDTH, Math.random() * TOP, (Math.random() - 0.5) * 1.4]).flat();
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    this.ions = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9c2ff, size: 0.28, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.root.add(this.ions);
+  }
+  reset(owned: boolean) { this.root.visible = owned; }
+  /** Slows whoever has passed. Returns whether anyone just did. */
+  update(dt: number, zombies: Zombies) {
+    if (!this.root.visible) return false;
+    const p = this.ions.geometry.attributes.position;
+    for (let i = 0; i < IONS; i++) p.setY(i, (p.getY(i) - (3 + (i % 5)) * dt + TOP) % TOP);
+    p.needsUpdate = true;
+    let any = false;
+    for (const z of zombies.walking) {
+      if (z.ionized || z.position.z < IONIZER.line) continue;
+      z.ionized = any = true;
+    }
+    return any;
   }
 }

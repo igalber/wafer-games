@@ -38,5 +38,5 @@ Play it at https://igalber.github.io/wafer-games/
 | `src/alarm.ts`, `src/splat.ts` | Red warning beacons; goo |
 | `src/station.ts` | A load port with its hoist and FOUP supply |
 | `src/weapons.ts` | Laser, X-ray, litho scanner, chill, Kill All, explosions |
-| `src/guards.ts` | Light curtain, protective bar and safety mat |
+| `src/guards.ts` | Light curtain, protective bar, safety mat and ionizer |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

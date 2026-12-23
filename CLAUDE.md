@@ -19,6 +19,7 @@ Two modes, chosen from the menu:
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
    - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
    - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run PTO" button (kills everyone at once, with the slowest reload of all)
+   - ionizer: slows every zombie that passes it
    - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
@@ -49,7 +50,7 @@ It must work with both touch and mouse.
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
-- `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave
+- `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones, distance marks
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in both modes and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
@@ -63,8 +64,8 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 ## Status (2026-12-23)
 
 Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-29 with the full tree, which took 10 to 12 runs in the latest check. They have beaten the bosses of waves 10 and 20.
-A first run lasts 1 to 3 minutes, the longest ones about 26.
+Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 29-30 with the full tree, and nearly always fall to the boss of wave 30 (they waste Kill All on crowds). Filling the tree took 10 to 12 runs before the ionizer and its two neighbours were added; not measured since.
+A first run lasts 1 to 3 minutes, the longest ones about 28.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 

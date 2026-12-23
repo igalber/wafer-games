@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CHILL, KINDS, type ZombieKind } from './balance';
+import { CHILL, IONIZER, KINDS, type ZombieKind } from './balance';
 import { HALF_WIDTH } from './fab';
 import { ARM, HEIGHT, HIP, LEG, makeSuit, part, SHOULDER } from './suit';
 
@@ -129,6 +129,8 @@ const TINT: Record<ZombieKind, [number, number, number]> = {
 /** Hazards a boss goes through as it loses health. */
 const BOSS_STAGES: ZombieKind[] = ['boss', 'toxic', 'plasma'];
 const BOSS_SIZE = 1.85;
+/** Tint of the ionized ones. */
+const ION = new THREE.Color(0.75, 0.5, 1.6);
 
 /** Soft disc of light on the floor around the glowing ones. */
 function haloTexture() {
@@ -175,6 +177,8 @@ export class Zombie {
   readonly most: number;
   /** Seconds left of being slowed by cold. */
   chill = 0;
+  /** Has passed the ionizer, which slows it for good. */
+  ionized = false;
   readonly position = this.root.position;
   private lane: number;
   private pace: number;
@@ -257,6 +261,7 @@ export class Zombie {
       this.chill -= dt;
       dt *= this.kind === 'boss' ? CHILL.bossPace : CHILL.pace;
     }
+    if (this.ionized) dt *= this.kind === 'boss' ? IONIZER.bossPace : IONIZER.pace;
     // First out to the lane, then straight for the robot.
     const entering = Math.abs(p.x) > Math.abs(this.lane);
     let yaw = entering ? Math.atan2(-Math.sign(p.x), 0.6) : Math.atan2(-p.x, -p.z);
@@ -318,7 +323,11 @@ export class Zombie {
     for (const f of this.fores) pose(f, -0.3 - twitch * 0.5);
   }
   /** Tint for this frame. */
-  tint(out: THREE.Color) { return this.flash > 0 ? out.setRGB(2.5, 3, 3.5) : this.chill > 0 ? out.setRGB(0.35, 0.8, 1.5) : out.copy(this.color); }
+  tint(out: THREE.Color) {
+    if (this.flash > 0) return out.setRGB(2.5, 3, 3.5);
+    if (this.chill > 0) return out.setRGB(0.35, 0.8, 1.5);
+    return this.ionized ? out.copy(this.color).lerp(ION, 0.45) : out.copy(this.color);
+  }
   /** Size of the light around it; flickers for the electric ones. */
   get aura() {
     const beat = this.kind === 'shocked' ? 0.75 + 0.35 * Math.sin(this.clock * 13) : 1 + 0.12 * Math.sin(this.clock * 4);

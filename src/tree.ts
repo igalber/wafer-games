@@ -28,10 +28,11 @@ const ICONS: Record<TrackId, string> = {
   bar: 'M4 21V8M20 21V8M2 9h20v5H2zM8 9l-3 5M14 9l-3 5M20 9l-3 5',
   mat: 'M6 8h12l4 11H2zM12 2l-2 4h4l-2 4',
   killall: 'M5 11a7 7 0 1 1 14 0v4h-3v4H8v-4H5zM9 10v2M15 10v2M11 19v-3M13 19v-3',
+  ionizer: 'M2 4h20v4H2zM6 11v3M12 11v3M18 11v3M9 16v3M15 16v3M7.5 17.5h3M13.5 17.5h3',
   litho: 'M7 2h10v4H7zM9 6L5 19M15 6l4 13M3 19h18v3H3zM12 9v7',
 };
 /** Tracks that bring something new to do or to throw, rather than better numbers. */
-const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'cryo', 'laser', 'xray', 'litho', 'killall', 'curtain', 'bar', 'mat']);
+const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
 const ROMAN = ['', '', ' II', ' III', ' IV'];
 
 /* ---------- Layout: rings around the first node, each branch getting room for what grows out of it ---------- */

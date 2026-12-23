@@ -5,7 +5,7 @@ import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, HOIST_PACE, isBossWave
 import { HALF_WIDTH } from './fab';
 import { aimAt, FLAT, launch, stepFlight } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
-import { Guards } from './guards';
+import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
@@ -36,6 +36,7 @@ const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
 const guards = new Guards(guard);
+const ionizer = new Ionizer();
 /** Shows where a swipe will send the wafer. */
 const aimLine = new THREE.Mesh(
   new THREE.PlaneGeometry(0.35, 60).rotateX(-Math.PI / 2).translate(0, 0.05, -33),
@@ -45,7 +46,7 @@ aimLine.visible = false;
 const root = new THREE.Group();
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, splats.mesh, beacons.root, traffic.root, robot.root, weapons.root, guards.root, aimLine, effects);
+root.add(zombies.root, splats.mesh, beacons.root, traffic.root, robot.root, weapons.root, guards.root, ionizer.root, aimLine, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -147,6 +148,7 @@ function reset() {
   robot.pace = SERVO_PACE[progress.level('servo')];
   weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'), progress.level('cryo'), progress.level('killall'));
   guards.reset((id) => progress.level(id) > 0);
+  ionizer.reset(progress.level('ionizer') > 0);
   aim = null;
   robotBusy = false;
   queued = hovered = null;
@@ -651,6 +653,7 @@ function update(dt: number) {
   updateTweens(dt);
   if (phase === 'wave') runWave(dt);
   zombies.update(dt);
+  if (ionizer.update(dt, zombies)) sfx.ion();
   takeAim();
   splats.update(dt);
   beacons.update(dt, phase === 'over' || boss ? 2 : phase === 'wave' ? 1 : 0);

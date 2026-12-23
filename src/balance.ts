@@ -60,16 +60,16 @@ export type TrackId =
   | 'port' | 'hoist' | 'auto' | 'servo' | 'toss' | 'arm' | 'align' | 'yield'
   | 'explosive' | 'blast' | 'ricochet' | 'sic'
   | 'laser' | 'xray' | 'litho' | 'cryo' | 'killall'
-  | GuardId;
+  | 'ionizer' | GuardId;
 /** What can be upgraded. Every node of the web adds one level to a track; gives has one line per level. */
 export const TRACKS: Record<TrackId, { name: string; about: string; gives: string[] }> = {
   port: { name: 'Load port', about: 'Prepare one FOUP while you empty another.', gives: ['2 load ports', '3 load ports', '4 load ports'] },
-  hoist: { name: 'Fast hoist', about: 'FOUPs are swapped, docked and opened faster.', gives: ['30% faster', '60% faster', '100% faster'] },
+  hoist: { name: 'Fast hoist', about: 'FOUPs are swapped, docked and opened faster.', gives: ['30% faster', '60% faster', '100% faster', '140% faster'] },
   auto: { name: 'Auto load', about: 'Saves you the taps on a new FOUP.', gives: ['FOUPs dock themselves', 'FOUPs also open themselves'] },
   servo: { name: 'Arm speed', about: 'The robot picks and turns faster.', gives: ['20% faster', '40% faster', '65% faster', '100% faster', '140% faster'] },
   toss: { name: 'Toss speed', about: 'Wafers fly faster and farther for the same swipe.', gives: ['15% faster', '30% faster', '45% faster', '60% faster'] },
   arm: { name: 'Second arm', about: 'Holds a second wafer in reserve, from any FOUP you like. The top one is always tossed first.', gives: ['Room for a second wafer'] },
-  align: { name: 'Aligner', about: 'Corrects your aim toward the nearest zombie in line.', gives: ['Stronger aim correction', 'Strongest aim correction'] },
+  align: { name: 'Aligner', about: 'Corrects your aim toward the nearest zombie in line.', gives: ['Stronger aim correction', 'Even stronger aim correction', 'Strongest aim correction'] },
   yield: { name: 'RAM yield', about: 'Zombies and waves are worth more RAM.', gives: ['25% more RAM', '50% more RAM', 'Twice the RAM'] },
   explosive: { name: 'Explosive wafer', about: 'Explodes on impact and hits everyone around. Comes in its own FOUP, and supply is short.', gives: ['3 in a FOUP', '4 in a FOUP', '5 in a FOUP'] },
   blast: { name: 'Bigger blast', about: 'Explosive wafers reach farther.', gives: ['20% wider', '45% wider'] },
@@ -80,6 +80,7 @@ export const TRACKS: Record<TrackId, { name: string; about: string; gives: strin
   litho: { name: 'Litho scanner', about: 'Exposes every zombie in the fab one after another, nearest first.', gives: ['60 s reload', 'Scans twice as fast, 45 s reload'] },
   cryo: { name: 'Deep chill', about: 'Chills the whole corridor and slows every zombie already in it.', gives: ['Slows for 8 seconds, 45 s reload', 'Slows for 14 seconds, 35 s reload'] },
   killall: { name: 'Kill All', about: 'One button drops every zombie in the fab at once, bosses included. Nothing takes longer to re-arm.', gives: ['180 s reload'] },
+  ionizer: { name: 'Ionizer', about: 'Hangs across the corridor, 8 m from the robot. Every zombie that passes under it is slowed for the rest of its way.', gives: ['35% slower, bosses 15%'] },
   curtain: { name: 'Light curtain', about: 'The outermost safety line. Drops the first zombie to cross it, and re-arms with every wave.', gives: ['One zombie per wave'] },
   bar: { name: 'Protective bar', about: 'A barrier behind the light curtain. Strikes down the first zombie to reach it, and re-arms with every wave.', gives: ['One zombie per wave'] },
   mat: { name: 'Safety mat', about: 'The last line, right in front of the robot. Shocks the first zombie to step on it, and re-arms with every wave.', gives: ['One zombie per wave'] },
@@ -119,14 +120,14 @@ export const WEB = node('servo1', 8,
       node('xray2', 320),
       node('litho1', 448, node('laser3', 384), node('litho2', 768, node('killall1', 1536), node('servo5', 640), node('toss4', 640)), node('xray3', 512)),
       node('align2', 160)),
-    node('align1', 64)));
+    node('align1', 64, node('ionizer1', 160), node('align3', 256), node('hoist4', 448))));
 
 /* What the levels do. Index 0 is without the upgrade. */
-export const HOIST_PACE = [1, 1.3, 1.6, 2];
+export const HOIST_PACE = [1, 1.3, 1.6, 2, 2.4];
 export const SERVO_PACE = [1, 1.2, 1.4, 1.65, 2, 2.4];
 export const TOSS_BOOST = [1, 1.15, 1.3, 1.45, 1.6];
 /** Largest correction to a throw, in radians. */
-export const ASSIST = [0.07, 0.12, 0.18];
+export const ASSIST = [0.07, 0.12, 0.18, 0.24];
 /** dwell: seconds the laser needs for each of its targets. */
 export const LASER = { targets: 3, reload: [0, 20, 15, 11], dwell: 0.22, range: 90 };
 export const XRAY = { burst: 0.35, reload: [0, 40, 32, 24], halfAngle: [0, 0.24, 0.29, 0.34], range: 80 };
@@ -136,6 +137,8 @@ export const LITHO = { reload: [0, 60, 45], each: [0, 0.27, 0.135], most: [0, 6,
 export const KILL_ALL = { reload: [0, 180] };
 /** Safety devices: how far down the corridor their lines are. */
 export const GUARDS: Record<GuardId, { line: number }> = { curtain: { line: -12 }, bar: { line: -9 }, mat: { line: -6 } };
+/** pace: what is left of the speed of those who have passed the line. Adds to the chill. */
+export const IONIZER = { line: -40, pace: 0.65, bossPace: 0.85 };
 /** Weapons and guards drop any zombie at once, but only take this much health from a boss. A guard also throws it back. */
 export const BOSS_HIT = { laser: 9, xray: 9, litho: 12, guard: 5 };
 export const BOSS_THROW = 14;
