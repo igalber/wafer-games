@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { WEB, type WebNode } from '../../src/balance';
-import { expect, open, pass, play, test } from './game';
+import { expect, loaded, open, pass, play, test } from './game';
 
 const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
 const everything = { ram: 0, owned: all(WEB) };
@@ -76,6 +76,7 @@ test('a first bonk shows a toast, and is kept in the list', async ({ page }) => 
 
   const kills = await page.evaluate(() => (window as any).game.state.kills as number);
   await page.reload();
+  await loaded(page);
   await page.click('#open-badges');
   await expect(page.locator('[data-id=first]')).toHaveClass('done');
   await expect(page.locator('[data-id=bonks]')).toContainText(`${kills} of 1000`);
@@ -261,6 +262,7 @@ test('wave 5 with one upgrade, but not with two', async ({ page }) => {
   expect(await earned(page)).not.toContain('legacy');
   await page.evaluate(() => localStorage.setItem('wafer-games.progress', '{"ram":0,"owned":["servo1"]}'));
   await page.reload();
+  await loaded(page);
   await face(page, 5, 0);
   expect(await earned(page)).toContain('legacy');
 });
