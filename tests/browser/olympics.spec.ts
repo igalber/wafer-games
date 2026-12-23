@@ -1,6 +1,6 @@
 import { expect, open, play, test } from './game';
 
-test('a lot of 8 wafers ends with its result, and the next one starts', async ({ page }) => {
+test('a lot of 8 wafers ends with its result, and the next one starts', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-olympics');
   await expect(page.locator('#left')).toHaveText('8');

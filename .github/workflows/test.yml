@@ -25,7 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      # Pull requests get the critical tests, without graphics. The full suite is run before opening them (see proof.yml), and here once they are merged.
+      - run: ${{ github.event_name == 'pull_request' && 'npm run test:fast' || 'npm test' }}
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

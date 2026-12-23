@@ -1,7 +1,7 @@
 import { WEB, type WebNode } from '../../src/balance';
 import { expect, open, pass, play, state, test } from './game';
 
-test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept', async ({ page }) => {
+test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
   await expect(page.locator('#tree')).toBeVisible();

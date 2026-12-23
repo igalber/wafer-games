@@ -17,7 +17,7 @@ test('pausing stops the game, and resuming goes on with it', async ({ page }) =>
   await expect.poll(where).toBeGreaterThan(paused);
 });
 
-test('switching modes swaps the HUD and leaves nothing running', async ({ page }) => {
+test('switching modes swaps the HUD and leaves nothing running', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
   await page.click('#run');
