@@ -96,10 +96,10 @@ export class Robot {
   }
   get dual() { return this.arms[1].root.visible; }
   set dual(on: boolean) { this.arms[1].root.visible = this.post.visible = on; }
-  /** Index of an arm that is free to pick with, or -1. */
-  get free() { return this.arms.findIndex((a, i) => !a.wafer && (i === 0 || this.dual)); }
-  /** Index of an arm that holds a wafer, or -1. */
-  get loaded() { return this.arms.findIndex((a) => a.wafer); }
+  /** Index of the arm to pick with, or -1. The upper arm comes first, as it is the one that tosses. */
+  get free() { return this.arms.findLastIndex((a, i) => !a.wafer && (i === 0 || this.dual)); }
+  /** Index of the arm to toss with, or -1: the lower one is a reserve, used only while the upper one is empty. */
+  get loaded() { return this.arms.findLastIndex((a) => a.wafer); }
 
   reset() {
     for (const a of this.arms) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lerp, tween } from './tween';
-import { makeLot, type SpecialKind, Wafer, WAFER_R } from './wafer';
+import { Wafer, WAFER_R } from './wafer';
 
 /** Wafer centre when docked, relative to the robot axis. */
 export const DOCK_X = -3.9;
@@ -28,9 +28,8 @@ export class Foup {
   readonly slots: { wafer: Wafer | null; hit: THREE.Mesh; y: number }[] = [];
   readonly door = new THREE.Group();
 
-  /** specials are put in from the top slot down; pace speeds up every movement. */
-  constructor(index: number, specials: SpecialKind[], private pace: number) {
-    const color = FOUP_COLORS[index % FOUP_COLORS.length];
+  /** wafers go in from the bottom slot up; pace speeds up every movement. */
+  constructor(wafers: Wafer[], color: number, private pace: number) {
     const shell = new THREE.MeshPhysicalMaterial({
       color, transparent: true, opacity: 0.3, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false,
     });
@@ -61,7 +60,7 @@ export class Foup {
     this.hit.visible = false;
     this.root.add(this.hit);
 
-    makeLot().forEach((wafer, i) => {
+    wafers.forEach((wafer, i) => {
       const y = SLOT0 + i * PITCH;
       wafer.position.y = y;
       wafer.rotation.y = Math.random() * 0.3;
@@ -73,7 +72,6 @@ export class Foup {
       this.slots.push({ wafer, hit, y });
     });
     this.root.position.set(PARK_X, HANG_Y, 0);
-    specials.forEach((kind, i) => this.slots[this.slots.length - 1 - i]?.wafer?.become(kind));
   }
   get remaining() { return this.slots.filter((s) => s.wafer).length; }
 

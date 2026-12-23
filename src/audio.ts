@@ -67,6 +67,8 @@ export const sfx = {
     tone('sine', 110, 40, 0.3, 0.8);
     tone('sawtooth', 150 + Math.random() * 50, 60, 0.6, 0.12);
   },
+  /** Wave progress, from 0 to 1: climbs an octave. */
+  bonk: (k: number) => { const f = 520 * 2 ** k; tone('triangle', f, f, 0.16, 0.2); tone('sine', f * 1.5, f * 1.5, 0.22, 0.12, 0.06); },
   groan: () => {
     const f = 75 + Math.random() * 45;
     tone('sawtooth', f, f * 1.35, 0.5, 0.05);

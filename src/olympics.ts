@@ -72,7 +72,7 @@ function hintText() {
   if (state === 'held') return 'Swipe up to toss: faster for distance, longer for height. Mind the people';
   if (state !== 'port') return '';
   if (hovered) return hovered.label;
-  return { load: 'Tap the FOUP to load it', closed: 'Tap the FOUP to open it', open: 'Tap a wafer', busy: '' }[station.state];
+  return { load: 'Tap the FOUP to load it', closed: 'Tap the FOUP to open it', open: 'Tap a wafer', busy: '', empty: '' }[station.state];
 }
 function clear() {
   cancelTweens(); // Abandons every running sequence.

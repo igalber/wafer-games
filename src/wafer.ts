@@ -237,7 +237,8 @@ function partsOf(d: Design) {
   if (!p) parts.set(d, p = [patternedMaterial(paint(d, d.hue + shift)), silicon]);
   return p;
 }
-export type SpecialKind = 'explosive' | 'ricochet' | 'sic' | 'cryo';
+export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic', 'cryo'] as const;
+export type SpecialKind = (typeof SPECIAL_KINDS)[number];
 /** glow is strong enough to tell the kinds apart at the flat angle they are seen from. */
 const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number }> = {
   explosive: { label: 'Explosive wafer: throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
@@ -261,19 +262,21 @@ function partsOfSpecial(kind: SpecialKind) {
 }
 
 export class Wafer extends THREE.Mesh<THREE.BufferGeometry, THREE.Material[]> {
-  kind: SpecialKind | null = null;
-  constructor(public label: string, material: THREE.Material[]) {
+  constructor(readonly label: string, material: THREE.Material[], readonly kind: SpecialKind | null = null) {
     super(waferGeo, material);
     this.castShadow = true;
   }
-  become(kind: SpecialKind) {
-    this.kind = kind;
-    this.label = SPECIALS[kind].label;
-    this.material = partsOfSpecial(kind);
-  }
 }
 
-export const makeLot = () => [...DESIGNS].sort(() => Math.random() - 0.5).map((d) => new Wafer(d.name, partsOf(d)));
+/** One of every design. */
+export const mixedLot = () => [...DESIGNS].sort(() => Math.random() - 0.5).map((d) => new Wafer(d.name, partsOf(d)));
+/** A full FOUP of a single design. */
+export function plainLot() {
+  const d = DESIGNS[Math.floor(Math.random() * DESIGNS.length)];
+  return DESIGNS.map(() => new Wafer(d.name, partsOf(d)));
+}
+export const specialLot = (kind: SpecialKind, size: number) =>
+  Array.from({ length: size }, () => new Wafer(SPECIALS[kind].label, partsOfSpecial(kind), kind));
 
 /* ---------- Breakage ---------- */
 

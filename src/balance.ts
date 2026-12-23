@@ -1,4 +1,5 @@
 import { UNITS_PER_M } from './fab';
+import type { SpecialKind } from './wafer';
 
 /* All progression and difficulty tuning for Zombie attack. */
 
@@ -39,8 +40,8 @@ export const isBossWave = (n: number) => n % BOSS_EVERY === 0;
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
 export const wavePlan = (n: number) => ({
   count: Math.floor((3 + 2 * n + Math.floor(n * n * 0.45)) * (isBossWave(n) ? 0.4 : 1)),
-  interval: Math.max(0.15, 4.5 * 0.83 ** (n - 1)) * (isBossWave(n) ? 2.5 : 1),
-  speed: 2.5 + 0.28 * (n - 1),
+  interval: Math.max(0.15, 3 * 0.86 ** (n - 1)) * (isBossWave(n) ? 2.5 : 1),
+  speed: 4.5 + 0.17 * (n - 1),
 });
 /** calls: how many zombies it calls in each time it loses a third of its health. */
 export const bossPlan = (n: number) => {
@@ -65,14 +66,14 @@ export const TRACKS: Record<TrackId, { name: string; about: string; gives: strin
   auto: { name: 'Auto load', about: 'Saves you the taps on a new FOUP.', gives: ['FOUPs dock themselves', 'FOUPs also open themselves'] },
   servo: { name: 'Arm speed', about: 'The robot picks and turns faster.', gives: ['20% faster', '40% faster', '65% faster', '100% faster'] },
   toss: { name: 'Toss speed', about: 'Wafers fly faster and farther for the same swipe.', gives: ['15% faster', '30% faster', '45% faster'] },
-  arm: { name: 'Second arm', about: 'Picks two wafers per trip.', gives: ['Two wafers at a time'] },
+  arm: { name: 'Second arm', about: 'Holds a second wafer in reserve, from any FOUP you like. The top one is always tossed first.', gives: ['Room for a second wafer'] },
   align: { name: 'Aligner', about: 'Corrects your aim toward the nearest zombie in line.', gives: ['Stronger aim correction', 'Strongest aim correction'] },
   yield: { name: 'RAM yield', about: 'Zombies and waves are worth more RAM.', gives: ['25% more RAM', '50% more RAM', 'Twice the RAM'] },
-  explosive: { name: 'Explosive wafer', about: 'Explodes on impact and hits everyone around.', gives: ['1 in every lot', '2 in every lot', '3 in every lot'] },
+  explosive: { name: 'Explosive wafer', about: 'Explodes on impact and hits everyone around. Comes in its own FOUP, and supply is short.', gives: ['3 in a FOUP', '4 in a FOUP', '5 in a FOUP'] },
   blast: { name: 'Bigger blast', about: 'Explosive wafers reach farther.', gives: ['20% wider', '45% wider'] },
-  ricochet: { name: 'Ricochet wafer', about: 'Bounces on to two more zombies nearby.', gives: ['1 in every lot', '2 in every lot'] },
-  sic: { name: 'Silicon carbide', about: 'Too hard to break: cuts through everyone in its path.', gives: ['1 in every lot', '2 in every lot'] },
-  cryo: { name: 'Cryo wafer', about: 'Bursts into cold and slows everyone around.', gives: ['1 in every lot, slows for 8 seconds', 'Slows for 14 seconds'] },
+  ricochet: { name: 'Ricochet wafer', about: 'Bounces on to two more zombies nearby. Comes in its own FOUP, and supply is short.', gives: ['4 in a FOUP', '6 in a FOUP'] },
+  sic: { name: 'Silicon carbide', about: 'Too hard to break: cuts through everyone in its path. Comes in its own FOUP, and supply is short.', gives: ['3 in a FOUP', '5 in a FOUP'] },
+  cryo: { name: 'Cryo wafer', about: 'Bursts into cold and slows everyone around. Comes in its own FOUP, and supply is short.', gives: ['2 in a FOUP, slows for 8 seconds', '3 in a FOUP, slows for 14 seconds'] },
   laser: { name: 'Laser beam', about: 'Burns down one zombie after another. Drag to steer it.', gives: ['1.2 s burst, 20 s reload', '1.8 s burst, 17 s reload', '2.4 s burst, 14 s reload'] },
   xray: { name: 'X-ray beam', about: 'One flash through everyone in a wide cone.', gives: ['40 s reload', 'Wider, 32 s reload', 'Widest, 24 s reload'] },
   litho: { name: 'Litho scanner', about: 'Steps from zombie to zombie, nearest first, and exposes each in turn.', gives: ['7 exposures, 35 s reload', '12 exposures, 28 s reload'] },
@@ -123,6 +124,12 @@ export const ASSIST = [0.07, 0.12, 0.18];
 export const LASER = { burst: [0, 1.2, 1.8, 2.4], reload: [0, 20, 17, 14], dwell: 0.14, range: 90 };
 export const XRAY = { burst: 0.35, reload: [0, 40, 32, 24], halfAngle: [0, 0.24, 0.29, 0.34], range: 80 };
 export const LITHO = { shots: [0, 7, 12], reload: [0, 35, 28], step: 0.1, scan: 0.17, range: 90 };
+/** Wafers in a special FOUP. */
+export const SPECIAL_LOT: Record<SpecialKind, number[]> = { explosive: [0, 3, 4, 5], ricochet: [0, 4, 6], sic: [0, 3, 5], cryo: [0, 2, 3] };
+/** How many zombies must drop before the next FOUP of a kind is in stock. A run starts with one of each. */
+export const RESTOCK: Record<SpecialKind, number> = { explosive: 20, ricochet: 16, sic: 20, cryo: 24 };
+/** Most FOUPs of a kind that are kept in stock. */
+export const STOCK_MOST = 2;
 export const BLAST_R = [9, 10.8, 13];
 export const RAM_YIELD = [1, 1.25, 1.5, 2];
 export const CHILL = { radius: 11, time: [0, 8, 14], pace: 0.25 };
