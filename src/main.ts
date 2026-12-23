@@ -1,7 +1,7 @@
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
-import { $, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
+import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -94,6 +94,9 @@ let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(Math.max(0, now - last) / 1000, 0.05);
   last = now;
-  if (!paused() || !playing) mode.update(dt);
+  if (!paused() || !playing) {
+    mode.update(dt);
+    bays.update(dt);
+  }
   renderer.render(scene, camera);
 });

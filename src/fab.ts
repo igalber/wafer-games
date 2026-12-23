@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export const UNITS_PER_M = 5;
 export const HALF_WIDTH = 10;
 export const CEILING = 11;
-const LENGTH = 90 * UNITS_PER_M;
+export const FAB_LENGTH = 90 * UNITS_PER_M;
 const ZONES = [
   { name: 'EFEM', color: 0xdcefff }, { name: 'LITHO', color: 0xffc247 }, { name: 'ETCH', color: 0xc18cff },
   { name: 'DEPOSITION', color: 0x54e0c7 }, { name: 'IMPLANT', color: 0xff7f8e }, { name: 'CMP', color: 0x6fb7ff },
@@ -46,32 +46,26 @@ function floorText(text: string) {
   return m;
 }
 
-export function makeFab() {
+/** The corridor that is played in. The floor and the ceiling span the whole width of the fab; `bays.ts` fills the rest. */
+export function makeFab(width: number) {
   const g = new THREE.Group();
-  const mid = -LENGTH / 2 + 20;
+  const mid = -FAB_LENGTH / 2 + 20;
 
   const tex = floorTexture();
-  tex.repeat.set(12, (LENGTH + 40) / 3);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, LENGTH + 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.25 }));
+  tex.repeat.set(width / 3, (FAB_LENGTH + 40) / 3);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, FAB_LENGTH + 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.25 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = mid;
   floor.receiveShadow = true;
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(36, LENGTH + 40), new THREE.MeshStandardMaterial({ color: 0x35424d, roughness: 1 }));
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(width, FAB_LENGTH + 40), new THREE.MeshStandardMaterial({ color: 0x35424d, roughness: 1 }));
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, CEILING, mid);
   g.add(floor, ceil);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x43525f, roughness: 0.9 });
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(LENGTH + 40, CEILING), wallMat);
-    w.rotation.y = (-s * Math.PI) / 2;
-    w.position.set(s * 15, CEILING / 2, mid);
-    g.add(w);
-  }
 
   const box = new THREE.BoxGeometry(1, 1, 1);
   const o = new THREE.Object3D();
   const col = new THREE.Color();
-  const n = Math.floor((LENGTH - 15) / 9) * 2;
+  const n = Math.floor((FAB_LENGTH - 15) / 9) * 2;
   const tools = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), n);
   const glass = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x0d151c, roughness: 0.1, metalness: 0.6 }), n);
   const strips = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(), n);

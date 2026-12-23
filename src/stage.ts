@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Bays, FAB_WIDTH } from './bays';
 import { makeFab } from './fab';
 
 /** One of the games. Only one is active at a time; it owns everything under its root. */
@@ -46,7 +47,9 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 26, bottom: -22, f
 scene.add(sun, sun.target);
 
 export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
-scene.add(makeFab());
+/** The corridors to the left and right, seen in both modes. */
+export const bays = new Bays();
+scene.add(makeFab(FAB_WIDTH), bays.root);
 
 /** Zombie attack is played with the lights down, so that the warning beacons show. */
 export function setMood(danger: boolean) {

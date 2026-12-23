@@ -20,7 +20,7 @@ Two modes, chosen from the menu:
    - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
-6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack.
+6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack. Low-detail tool corridors on both sides make the fab look huge.
 
 It must work with both touch and mouse.
 
@@ -46,7 +46,8 @@ It must work with both touch and mouse.
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, explosions
-- `src/fab.ts`: corridor, zones, distance marks
+- `src/fab.ts`: the corridor that is played in, zones, distance marks
+- `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in both modes and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
