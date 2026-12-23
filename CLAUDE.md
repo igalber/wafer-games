@@ -60,7 +60,7 @@ It must work with both touch and mouse.
 - `src/defense.ts`: Zombie attack: waves, zombies going down, HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
-- `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
+- `src/aim.ts`: camera position (also for Olympics), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
 - `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the body and limbs
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
@@ -116,7 +116,8 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Play statistics need the D1 binding `DB` and the secret `STATS_KEY` in Cloudflare Pages (see `README.md`). They are sent only from the `og:url` address, so not in development. What a player has reached goes with every event and overwrites the row in `players`, so achievements and upgrades have no events of their own. A new event name must also be added to `NAMES` in the function.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
-- In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.

@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { Foup, Hoist, makeLoadPort, PARK_X, RAIL_Y } from './foup';
+import { Foup, Hoist, makeLoadPort, PARK_X, RAIL_Y, railMat } from './foup';
 import { wait } from './tween';
 import type { Lot } from './lots';
 
 /** Where the load ports stand around the robot, as robot theta angles, in the order they are bought. */
-const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
+export const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
 export const MAX_STATIONS = ANGLES.length;
-const railMat = new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 });
 const cueGeo = new THREE.ConeGeometry(0.32, 0.6, 4).rotateX(Math.PI);
 const cueMat = new THREE.MeshBasicMaterial({ color: 0xffc247 });
 

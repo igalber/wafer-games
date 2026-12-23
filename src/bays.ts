@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CEILING, FAB_LENGTH, HALF_WIDTH } from './fab';
+import { CEILING, FAB_LENGTH, HALF_WIDTH, LAMP } from './fab';
 import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
 
 /** Corridors on each side of the one that is played in, as far as the fog lets one see. */
@@ -30,7 +30,7 @@ export class Bays {
   private m = new THREE.Matrix4();
 
   constructor() {
-    const solid: Block[] = [], glowing: Block[] = [];
+    const solid: Block[] = [], glowing: Block[] = [], lamps: Block[] = [];
     const depth = BACK - FAR, middle = (BACK + FAR) / 2;
     for (const side of [-1, 1] as const) for (let bay = 1; bay <= PER_SIDE; bay++) {
       const centre = side * bay * PITCH;
@@ -38,7 +38,7 @@ export class Bays {
       const lamp = LAMPS[side][(bay - 1) % 3];
       const slot = near ? SLOT : SLOT * 2;
       for (const s of [-1, 1]) {
-        glowing.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 0.08, d: slot - 2.5, color: lamp })));
+        lamps.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 1, d: slot - 2.5, color: lamp })));
         for (const [i, t] of this.row(FRONT, slot, (z, n) => {
           const h = 4 + ((n * 7 + bay * 3 + (s + 1)) % 5) * 0.7;
           const shade = 0.34 + ((n * 3 + bay) % 4) * 0.05; // Darker than the main corridor, which should stand out.
@@ -63,7 +63,9 @@ export class Bays {
     }
     // Lambert and unlit: cheap, since they can fill much of a phone's screen.
     this.fill(solid, new THREE.MeshLambertMaterial());
-    this.fill(glowing, new THREE.MeshBasicMaterial());
+    const glow = new THREE.MeshBasicMaterial();
+    this.fill(glowing, glow);
+    this.fill(lamps, glow, LAMP);
 
     this.bodies = this.moving(new THREE.BoxGeometry(1.5, 0.7, 2).translate(0, RAIL_Y - 0.55, 0), 0xdfe5ea);
     this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), 0xffffff);
@@ -78,8 +80,8 @@ export class Bays {
     for (let n = 0, z = front + (SLOT - slot) / 2; z > FAR; n++, z -= slot) out.push(make(z, n));
     return out;
   }
-  private fill(blocks: Block[], mat: THREE.Material) {
-    const mesh = new THREE.InstancedMesh(this.box, mat, blocks.length);
+  private fill(blocks: Block[], mat: THREE.Material, geo: THREE.BufferGeometry = this.box) {
+    const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
     const color = new THREE.Color();
     blocks.forEach((b, i) => {
       mesh.setMatrixAt(i, this.m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z));

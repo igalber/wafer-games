@@ -179,10 +179,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 @keyframes swipe { 0% { bottom: 0; opacity: 0; } 20% { opacity: 1; } 75%, 100% { bottom: 100%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #lots.waiting button { animation: none !important; } #world, #world .fresh, #links .fresh { animation: none; transition: none !important; } #swipe i { animation: none; bottom: 60%; } }
 /* Between the laser and the X-ray. */
-@media (max-width: 700px) { #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); } #hint { bottom: 124px; } #hud:has(#litho:not([hidden]), #cryo:not([hidden])) #hint { bottom: 216px; } }
+@media (max-width: 700px) and (min-aspect-ratio: 4/5) { #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); } #hint { bottom: 124px; } #hud:has(#litho:not([hidden]), #cryo:not([hidden])) #hint { bottom: 216px; } }
 /* Over the numbers at the top, clear of the zombies and the buttons. */
 @media (max-width: 700px) { #toasts { top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; } .toast { width: 100%; } }
 @media (max-width: 480px) { #buy { width: 104px; } .stats { gap: 9px; padding: 6px 8px; } .corner { padding: 0 10px; } .stats span { font-size: 11px; } .stats b { font-size: 17px; } }
+/* Upright: the weapons share one row at the bottom, so that the robot can stand right above it. `aim.ts` counts on these heights. */
+@media (max-aspect-ratio: 4/5) {
+  #hud { --low: max(24px, env(safe-area-inset-bottom)); --w: min(84px, (100vw - 134px) / 4); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .weapon { bottom: var(--low); width: var(--w); height: var(--w); font-size: 15px; }
+  #cryo { left: calc(22px + var(--w)); bottom: var(--low); }
+  #litho { right: calc(22px + var(--w)); bottom: var(--low); }
+  #killall { right: calc(50% - 39px); bottom: var(--low); width: 78px; height: var(--w); font-size: 12px; line-height: 1.2; }
+  #killall svg { width: 60px; }
+  #hint { bottom: var(--low); }
+  #hud:has(#hud-defense:not([hidden]) .weapon:not([hidden])) #hint { bottom: calc(var(--low) + var(--w) + 8px); }
+}
 /* Room at the sides: the FOUP buttons go down the left edge, clear of the zombies. */
 @media (min-width: 701px) {
   #top { top: max(16px, env(safe-area-inset-top)); }

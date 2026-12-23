@@ -11,6 +11,9 @@ const ZONES = [
   { name: 'METROLOGY', color: 0xa8ec74 }, { name: 'TEST', color: 0xffa05c }, { name: 'SHIPPING', color: 0xffffff },
 ];
 
+/** Lamps are flat, so that they do not hide the corridor from a camera over the ceiling. */
+export const LAMP = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2);
+
 function floorTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -69,7 +72,7 @@ export function makeFab(width: number) {
   const tools = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), n);
   const glass = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x0d151c, roughness: 0.1, metalness: 0.6 }), n);
   const strips = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(), n);
-  const lights = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(), n);
+  const lights = new THREE.InstancedMesh(LAMP, new THREE.MeshBasicMaterial(), n);
   const zoneAt = (z: number) => ZONES[Math.min(ZONES.length - 1, Math.max(0, Math.floor(-z / UNITS_PER_M / 10)))];
   const put = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, w: number, h: number, d: number, c?: THREE.ColorRepresentation) => {
     o.position.set(x, y, z);
@@ -87,7 +90,7 @@ export function makeFab(width: number) {
     put(tools, i, s * 12.6, h / 2, z, 5, h, 8, new THREE.Color(shade, shade * 1.02, shade * 1.05));
     put(glass, i, s * 10.08, h * 0.6, z + 0.8, 0.1, h * 0.35, 4.5);
     put(strips, i, s * 10.06, h * 0.9, z, 0.1, 0.13, 7.6, zone);
-    put(lights, i, s * 5, CEILING - 0.05, z, 0.7, 0.08, 6.5, zone);
+    put(lights, i, s * 5, CEILING - 0.05, z, 0.7, 1, 6.5, zone);
   }
   g.add(tools, glass, strips, lights);
 

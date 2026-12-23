@@ -12,7 +12,7 @@ import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
-import { $, aimSun, camera, canvas, castFrom, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { cancelTweens, updateTweens, wait } from './tween';
@@ -174,6 +174,7 @@ function reset() {
   tree.close();
   document.body.classList.remove('lost');
   cell.reset(); // After the lots, which the ports order from.
+  resize(isPortrait()); // For the ports and buttons bought since.
   refresh();
 }
 function openTree() {
@@ -620,7 +621,9 @@ function key(k: string) {
 
 /* ---------- Loop ---------- */
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
-const resize = (portrait: boolean) => frame(eye, look, portrait);
+/** Pixels taken by the progress bar, the FOUP buttons and the row of weapons. */
+const resize = (portrait: boolean) => frame(eye, look, portrait, cell.stations.length || 1,
+  lots.choice ? 172 : 114, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
 
 function update(dt: number) {
   updateTweens(dt);
