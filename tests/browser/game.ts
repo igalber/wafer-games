@@ -1,6 +1,6 @@
 import { expect, type Page, test as base } from '@playwright/test';
 
-/* The dev build exposes `window.game` (Zombie attack) and `window.olympics`; see the end of defense.ts and olympics.ts. */
+/* The dev build exposes `window.game` (Zombie attack), `window.olympics` and `window.practice`; see the end of their files. */
 
 /** `test` with repeatable randomness, which fails when the page reports an error (a shader that does not compile included). */
 export const test = base.extend<{ watch: void }>({
@@ -54,7 +54,7 @@ export const play = (page: Page, mode: 'game' | 'olympics', until: string, secon
 }, { mode, until, seconds });
 
 /** Lets time pass without touching anything. */
-export const pass = (page: Page, mode: 'game' | 'olympics', seconds: number) => page.evaluate(async ({ mode, seconds }) => {
+export const pass = (page: Page, mode: 'game' | 'olympics' | 'practice', seconds: number) => page.evaluate(async ({ mode, seconds }) => {
   for (let t = 0; t < seconds; t += 1 / 30) {
     (window as any)[mode].update(1 / 30);
     for (let k = 0; k < 8; k++) await null;

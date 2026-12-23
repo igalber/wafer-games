@@ -1,7 +1,7 @@
 import { RESTOCK, SPECIAL_LOT, STOCK_MOST } from './balance';
 import { progress } from './progress';
 import { $ } from './stage';
-import { mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
+import { dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
 
 /** What a FOUP brings. */
 export type Lot = { wafers: Wafer[]; color: number };
@@ -16,6 +16,8 @@ const LOOKS: Record<LotKind, { name: string; color: number }> = {
 };
 /** For Olympics: one of every design. */
 export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });
+/** For Practice: calibration wafers only. */
+export const practiceLot = (): Lot => ({ wafers: dummyLot(), color: 0x4fc3f7 });
 
 /** FOUPs waiting in the stocker, and the buttons to order them with. Silicon never runs out; the others do. */
 const stock = {} as Record<SpecialKind, number>;

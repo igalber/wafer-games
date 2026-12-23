@@ -86,6 +86,13 @@ export const sfx = {
   litho: (dur: number) => { tone('square', 70, 70, dur, 0.06); tone('sine', 2100, 2600, dur, 0.05); },
   expose: () => { tone('square', 1500, 500, 0.09, 0.09); noise(4200, 0.08, 0.4); },
   freeze: () => { noise(3800, 0.9, 1); tone('sine', 1800, 300, 0.8, 0.12); },
+  /** A message box pops up. */
+  error: () => { tone('triangle', 523, 523, 0.3, 0.07); tone('triangle', 392, 392, 0.4, 0.07, 0.09); },
+  /** Carbon fiber does not break: it knocks and rattles. */
+  clatter: () => {
+    noise(1900, 0.1, 1);
+    [0, 0.13, 0.23, 0.3, 0.35, 0.39].forEach((t, i) => tone('triangle', 760 - i * 25, 420, 0.07, 0.3 / (i + 1), t));
+  },
   /** A safety device strikes. */
   zap: () => { tone('square', 1200, 90, 0.3, 0.2); noise(2600, 0.25, 1); },
   /** Everything powers down at once. */

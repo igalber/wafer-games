@@ -4,7 +4,7 @@ const DEG = Math.PI / 180;
 const GRAVITY = 14, LIFT = 0.0017, MAX_LIFT = 9, DRAG = 0.13;
 
 /** Launch pitch in degrees: the lowest, and what a full-length swipe adds. */
-type Pitch = readonly [number, number];
+export type Pitch = readonly [number, number];
 /** Olympics: swipe length sets the height. */
 export const LOFTED: Pitch = [2, 7];
 /** Zombie attack: peaks below head height, so only aim and range can make a throw miss. */

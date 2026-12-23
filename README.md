@@ -6,6 +6,9 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
   earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers, weapons and safety barriers.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
+- **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.
+
+Upgrades of the robot and its load ports count in every mode. Weapons, special wafers and safety barriers are for Zombie attack only.
 
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
 
@@ -22,7 +25,7 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 
-- Zombie attack: the wafer goes where the swipe points. Weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
+- Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray, 3 the litho scanner, 4 the chill, 5 Kill All, Escape pauses.
 
@@ -30,8 +33,11 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 | --- | --- |
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
+| `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |
 | `src/defense.ts` | Zombie attack |
 | `src/olympics.ts` | Olympics |
+| `src/practice.ts`, `src/dialogs.ts` | Practice and its error messages |
+| `src/aim.ts` | Camera, tapping and swipe aim shared by Zombie attack and Practice |
 | `src/crew.ts` | The people in Olympics |
 | `src/suit.ts` | Bunny suit model |
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sfx } from './audio';
 import { Foup, Hoist, makeLoadPort, PARK_X, RAIL_Y } from './foup';
 import { wait } from './tween';
-import { type Lot, showLot } from './lots';
+import type { Lot } from './lots';
 
 /** Where the load ports stand around the robot, as robot theta angles, in the order they are bought. */
 const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
@@ -35,7 +35,7 @@ export class Station {
   private cue = new THREE.Mesh(cueGeo, cueMat);
   private clock = 0;
 
-  constructor(index: number, private setup: StationSetup = { supply: showLot, pace: 1, auto: 0 }) {
+  constructor(index: number, private setup: StationSetup) {
     this.hoist = new Hoist(setup.pace);
     this.theta = ANGLES[index];
     const turn = this.theta - Math.PI / 2;

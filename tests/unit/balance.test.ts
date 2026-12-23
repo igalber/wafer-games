@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT,
+  ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 
@@ -38,7 +38,7 @@ test.describe('upgrade web', () => {
 
   test('every level has a value in the tables', () => {
     const tables: Partial<Record<TrackId, number[][]>> = {
-      hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST], yield: [RAM_YIELD], blast: [BLAST_R],
+      hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST, SWERVE], yield: [RAM_YIELD], blast: [BLAST_R],
       explosive: [SPECIAL_LOT.explosive], ricochet: [SPECIAL_LOT.ricochet], sic: [SPECIAL_LOT.sic],
       laser: [LASER.reload], xray: [XRAY.reload, XRAY.halfAngle], litho: [LITHO.reload, LITHO.each, LITHO.most],
       cryo: [CHILL.time, CHILL.reload], killall: [KILL_ALL.reload],

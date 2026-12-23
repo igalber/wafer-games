@@ -27,3 +27,20 @@ test('Open TFS keeps the text when sending fails, then sends it, and Escape clos
   await expect(page.locator('#tfs')).toBeHidden();
   await expect(page.locator('#menu')).toBeVisible();
 });
+
+test('a report from Practice says so', async ({ page }) => {
+  let details = '';
+  await page.route('**/api/report', (route) => {
+    details = route.request().postDataJSON().details;
+    return route.fulfill({ body: '{"number":8}' });
+  });
+  await open(page);
+  await page.click('#play-practice');
+  await page.click('#pause');
+  await page.click('#open-tfs');
+  await page.fill('#tfs [name=title]', 'Error about errors');
+  await page.fill('#tfs [name=description]', 'It drifts');
+  await page.click('#tfs-send');
+  await expect(page.locator('#tfs-status')).toContainText('TFS #8');
+  expect(details).toContain('Mode: Practice');
+});

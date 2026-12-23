@@ -1,0 +1,200 @@
+import * as THREE from 'three';
+import { frame, headingOf, makeAimLine } from './aim';
+import { sfx } from './audio';
+import { ASSIST } from './balance';
+import { Cell } from './cell';
+import { type Dialog, Dialogs } from './dialogs';
+import { HALF_WIDTH } from './fab';
+import { FLAT, stepFlight } from './flight';
+import { practiceLot } from './lots';
+import { Traffic } from './oht';
+import { progress } from './progress';
+import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { cancelTweens, updateTweens } from './tween';
+import { Debris, type Wafer, WAFER_R } from './wafer';
+
+/* Practice: dummy wafers at drifting error messages, thrown as in Zombie attack. It never ends. */
+
+const ui = { ...shared, closed: $('closed'), accuracy: $('accuracy'), streak: $('streak'), best: $('best-streak'), fixes: $('fixes') };
+const root = new THREE.Group();
+const dialogs = new Dialogs();
+const traffic = new Traffic(7.2, -7.2);
+const aimLine = makeAimLine();
+/** Only dummy wafers, and no weapons. */
+const cell = new Cell(root, { supply: practiceLot, onThrown: (wafer, v) => flights.push({ wafer, v }) });
+const { robot } = cell;
+root.add(dialogs.root, traffic.root, aimLine);
+
+/* ---------- State ---------- */
+type Flight = { wafer: Wafer; v: THREE.Vector3 };
+let flights: Flight[] = [];
+/** Thrown wafers. They do not break, so they lie around whole. */
+let spent: Debris[] = [];
+const MAX_SPENT = 12;
+/** Throws that have landed, and how many of them closed a message. */
+let thrown = 0, closed = 0, streak = 0;
+const BEST_KEY = 'wafer-games.best-streak';
+let best = 0;
+/** The messages speed up with every hit in a row, and calm down after a miss. */
+const pace = () => 1 + Math.min(streak, 10) * 0.08;
+
+function refresh() {
+  ui.closed.textContent = String(closed);
+  ui.accuracy.textContent = `${thrown ? Math.round((closed / thrown) * 100) : 0}%`;
+  ui.streak.textContent = String(streak);
+  ui.best.textContent = String(best);
+}
+function hintText() {
+  if (cell.hovered) return cell.hovered.label;
+  if (cell.busy || closed >= 3) return '';
+  if (robot.loaded >= 0) return 'Swipe toward an error: faster flies farther';
+  if (cell.has('open')) return 'Tap a wafer';
+  if (cell.has('closed')) return 'Tap the FOUP to open it';
+  return cell.has('load') ? 'Tap the FOUP to load it' : '';
+}
+
+function clear() {
+  cancelTweens(); // Abandons every running sequence.
+  for (const f of flights) f.wafer.removeFromParent();
+  for (const d of spent) d.dispose();
+  flights = [];
+  spent = [];
+  ui.fixes.replaceChildren();
+  dialogs.clear();
+  cell.clear();
+  cancel();
+}
+function start() {
+  clear();
+  setMood(false);
+  thrown = closed = streak = 0;
+  best = readNumber(BEST_KEY);
+  cell.reset();
+  refresh();
+}
+
+/* ---------- Throwing ---------- */
+/** Seconds until a wafer tossed now at this power gets to the message: the arm's swing, then the flight, with some drag. */
+const leadTime = (d: Dialog, power: number) => 0.2 / robot.pace - d.mesh.position.z / ((24 + 52 * power) * cell.boost * 0.95);
+/** Heading to where the message will be by then. */
+function headingTo(d: Dialog, power: number) {
+  const at = d.ahead(leadTime(d, power), pace());
+  return Math.atan2(at.x, -at.z);
+}
+/** The same nudge as in Zombie attack, onto a message that is nearly in line. */
+function assist(yaw: number, power: number) {
+  let off = ASSIST[progress.level('align')];
+  let result = yaw;
+  for (const d of dialogs.open) {
+    const by = headingTo(d, power) - yaw;
+    if (Math.abs(by) < Math.abs(off)) { off = by; result = yaw + by; }
+  }
+  return result;
+}
+function toss(power: number, loft: number, yaw: number) {
+  if (cell.ready) void cell.toss(power, loft, assist(yaw, power), FLAT);
+}
+/** The wafer bounces off something and stays whole. */
+function land({ wafer, v }: Flight, normal: THREE.Vector3, hit: boolean) {
+  // Slowed down, or it would bounce all the way back to the robot.
+  const pile = new Debris(wafer, v.multiplyScalar(0.35), normal, 1);
+  wafer.removeFromParent();
+  root.add(pile.group);
+  spent.push(pile);
+  if (spent.length > MAX_SPENT) spent.shift()!.dispose();
+  sfx.clatter();
+  thrown++;
+  if (hit) {
+    closed++;
+    streak++;
+    if (streak > best) saveNumber(BEST_KEY, best = streak);
+  } else streak = 0;
+  refresh();
+}
+const before = new THREE.Vector3();
+/** Returns whether the wafer is still in the air. */
+function fly(f: Flight, dt: number) {
+  const p = f.wafer.position;
+  before.copy(p);
+  stepFlight(p, f.v, dt);
+  f.wafer.rotateY(13 * dt);
+  const target = dialogs.open.find((d) => d.struck(before, p));
+  if (target) {
+    target.close(p, f.v);
+    land(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize(), true);
+    sfx.bonk(Math.min(streak, 10) / 10);
+    popUp(ui.fixes, target.mesh.position.clone().setY(5), streak > 1 ? `${streak} in a row` : '', 'CLOSED!');
+  } else if (p.y <= 0.03) {
+    p.y = 0.03;
+    land(f, new THREE.Vector3(0, 1, 0), false);
+  } else if (Math.abs(p.x) > HALF_WIDTH - WAFER_R) {
+    land(f, new THREE.Vector3(-Math.sign(p.x), 0, 0), false);
+  } else return true;
+  return false;
+}
+
+/* ---------- Input ---------- */
+let swipe: Sample[] | null = null;
+
+function down(e: PointerEvent) { swipe = [sampleOf(e)]; }
+function move(e: PointerEvent) {
+  if (swipe) {
+    swipe.push(sampleOf(e));
+    const dx = e.clientX - swipe[0].x, dy = e.clientY - swipe[0].y;
+    aimLine.visible = robot.loaded >= 0 && dy < -TAP_PX;
+    if (aimLine.visible) aimLine.rotation.y = -headingOf(dx, dy);
+    return;
+  }
+  if (e.pointerType !== 'mouse') return;
+  canvas.style.cursor = cell.hover(e) ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
+}
+function cancel() {
+  swipe = null;
+  aimLine.visible = false;
+}
+function up(e: PointerEvent) {
+  if (!swipe) return;
+  const { dx, dy, speed } = readSwipe(swipe, sampleOf(e));
+  cancel();
+  if (Math.hypot(dx, dy) < TAP_PX) {
+    cell.tapAt(e);
+  } else if (dy < -TAP_PX) {
+    toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy));
+  }
+}
+/** The next sensible step: toss at the closest message, or move a FOUP along. */
+function key(k: string) {
+  if (k !== ' ' && k !== 'Enter') return;
+  if (robot.loaded < 0) {
+    cell.step();
+    return;
+  }
+  const target = dialogs.open.sort((a, b) => b.mesh.position.z - a.mesh.position.z)[0];
+  if (target) toss(0.7, 0.5, headingTo(target, 0.7));
+}
+
+/* ---------- Loop ---------- */
+const eye = new THREE.Vector3(), look = new THREE.Vector3();
+function update(dt: number) {
+  updateTweens(dt);
+  dialogs.update(dt, pace());
+  for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
+  for (const d of spent) d.update(dt);
+  cell.update(dt);
+  traffic.update(dt);
+  camera.position.copy(eye);
+  camera.lookAt(look);
+  aimSun(0, -16);
+  const hint = hintText();
+  if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
+  ui.swipe.hidden = !!closed || !cell.ready || !!swipe;
+}
+
+export const practice: Mode = {
+  root, hud: $('hud-practice'), start, stop: clear, update, resize: (portrait) => frame(eye, look, portrait), down, move, up, cancel, key,
+};
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    practice: { update, key, camera, dialogs, robot, get stations() { return cell.stations; }, get state() { return { thrown, closed, streak, best, busy: cell.busy, loaded: robot.loaded }; } },
+  });
+}

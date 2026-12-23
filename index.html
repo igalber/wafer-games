@@ -25,7 +25,7 @@
     <div id="hud">
       <div id="hud-defense" hidden>
       <div id="flash" aria-hidden="true"></div>
-      <div id="pops" aria-hidden="true"></div>
+      <div id="pops" class="pops" aria-hidden="true"></div>
       <div class="stats">
         <div><span>Wave</span><b id="wave">1</b></div>
         <div><span>Score</span><b id="score">0</b></div>
@@ -75,6 +75,15 @@
           <button id="lot-share" class="secondary" type="button">Share your result</button>
         </section>
       </div>
+      <div id="hud-practice" hidden>
+        <div id="fixes" class="pops" aria-hidden="true"></div>
+        <div class="stats">
+          <div><span>Errors closed</span><b id="closed">0</b></div>
+          <div><span>Accuracy</span><b id="accuracy">0%</b></div>
+          <div><span>Streak</span><b id="streak">0</b></div>
+          <div><span>Best streak</span><b id="best-streak">0</b></div>
+        </div>
+      </div>
       <div id="swipe" hidden aria-hidden="true"><i></i></div>
       <p id="hint" role="status"></p>
       <button id="pause" class="corner" type="button" hidden>Menu</button>
@@ -84,6 +93,7 @@
         <div class="choices">
           <button id="play-defense" type="button"><b>Zombie attack</b><em id="menu-score"></em><span>Zombies in bunny suits are coming for the robot. Hold them off with wafers, earn RAM, and spend it on upgrades for the next run.</span></button>
           <button id="play-olympics" type="button"><b>Olympics</b><em id="menu-far"></em><span>Toss wafers as far down the fab as you can. No zombies, and mind the people.</span></button>
+          <button id="play-practice" type="button"><b>Practice</b><em id="menu-streak"></em><span>Throw carbon fiber dummy wafers at moving error messages. No zombies, and no way to lose.</span></button>
         </div>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>

@@ -1,6 +1,7 @@
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
+import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
@@ -18,6 +19,7 @@ function openMenu() {
   mode.cancel();
   $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
+  $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;
@@ -42,14 +44,20 @@ function play(next: Mode) {
 }
 $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));
+$('play-practice').addEventListener('click', () => play(practice));
 pause.addEventListener('click', openMenu);
 resume.addEventListener('click', closeMenu);
 
 shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fab, and I am the robot throwing wafers at them. Try it:');
 
+function modeText() {
+  if (mode === olympics) return 'Olympics';
+  if (mode === practice) return `Practice, ${$('closed').textContent} errors closed`;
+  return `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`;
+}
 reportButton($('open-tfs'), () => [
-  `Mode: ${!playing ? 'not started' : mode === olympics ? 'Olympics' : `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`}`,
-  `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m`,
+  `Mode: ${playing ? modeText() : 'not started'}`,
+  `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
   `Progress: ${progress.count} upgrades, ${progress.ram} GB`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
@@ -97,8 +105,8 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-olympics.root.visible = false;
-scene.add(defense.root, olympics.root);
+olympics.root.visible = practice.root.visible = false;
+scene.add(defense.root, olympics.root, practice.root);
 // Behind the first menu the robot waits for its first FOUP.
 resize();
 defense.start();
