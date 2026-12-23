@@ -44,7 +44,8 @@ export async function open(page: Page, saved?: { ram: number; owned: string[] })
 
 /** Waits until the loading screen is gone; `window.game` does not exist before that. Also needed after a reload. */
 export async function loaded(page: Page) {
-  await expect(page.locator('#loading')).toHaveCount(0);
+  // Compiling the shaders and drawing the first frames on the CPU took up to 13 s on the CI machines measured, and slower ones pass 20 s.
+  await expect(page.locator('#loading')).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('#menu')).toBeVisible();
 }
 
