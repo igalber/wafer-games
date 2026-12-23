@@ -3,15 +3,16 @@ import { defineConfig, devices } from '@playwright/test';
 const DEV = 'http://localhost:5174', BUILT = 'http://localhost:4174';
 const ci = !!process.env.CI;
 
+// The full suite, with the 3D drawn; `playwright.fast.config.ts` is the one for pull requests.
 // Unit tests run in Node. Browser tests play the dev server, which exposes the game to scripts; `built` checks what is deployed.
-export default defineConfig({
+export default defineConfig<{ graphics: boolean }>({
   testDir: 'tests',
   timeout: 120_000,
   expect: { timeout: 20_000 }, // Software rendering is slow.
   forbidOnly: ci,
   // The browsers draw WebGL on the CPU, so more of them at once only slow each other down.
   workers: 2,
-  reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : [['list'], ['./tests/summary.ts']],
   use: { baseURL: DEV, screenshot: 'only-on-failure' },
   projects: [
     { name: 'unit', testDir: 'tests/unit' },

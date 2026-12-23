@@ -34,8 +34,10 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: type-checks the tests, then runs all of them (Playwright; about a minute, longer on GitHub, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
-- `.github/workflows/test.yml` runs `npm test` on every pull request and on `main`. A pull request that changes behaviour adds or updates tests for it.
+- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU). **Run it before creating a pull request**, on the committed code, and paste the result it prints (also in `test-results/full-suite.md`) into the pull request, under "Full test suite". Run it again and update the result after pushing more changes. Never write that result by hand.
+- `npm run test:fast`: the same tests with nothing drawn (`graphics: false` in `playwright.fast.config.ts`). It cannot see that something looks wrong.
+- `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
+- `.github/workflows/test.yml` runs the fast suite on every pull request and the full one on `main`. A pull request that changes behaviour adds or updates tests for it.
 - There is no linter.
 
 ## Code map
@@ -67,6 +69,7 @@ It must work with both touch and mouse.
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
 - `tests/unit/`: balance, flight, tweens, the report function, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
+- `tests/summary.ts`: the reporter that writes the full suite's result for the pull request
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. The tree is only there; the other modes pick up what was bought when they start. The first wave starts when the first wafer is picked.

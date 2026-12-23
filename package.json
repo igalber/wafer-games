@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsc -p tests && playwright test",
+    "test:fast": "tsc -p tests && playwright test -c playwright.fast.config.ts",
     "test:unit": "playwright test --project=unit"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
