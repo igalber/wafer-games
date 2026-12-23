@@ -10,7 +10,7 @@ Three modes, chosen from the menu:
   Its records reward both skill and game progress: upgrades such as toss speed are meant to make throws go farther.
 - **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
   Upgrades of the robot and its load ports are game-wide: once bought, they count in all three modes. Weapons, special wafers, safety barriers, the ionizer and the RAM yield belong to Zombie attack only; Olympics and Practice must never have them.
-- **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "unknown error").
+- **Practice**: only dummy wafers (carbon fiber calibration wafers), thrown at moving targets: WinForms error messages ("Database Error", "Alignment Failed", "Host Error", "unhandled exception", "error not exists").
 
 1. The robot is fed FOUPs, each with a single type of wafer. The player chooses which type to bring next; special types are scarce. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
    With the second arm, each click still loads one wafer, from the clicked FOUP. The top arm's wafer is always tossed first; the lower one is a reserve.

@@ -71,7 +71,7 @@ export const BADGES = [
   { id: 'all-errors', group: 'Practice', title: 'All Alarms Acknowledged', how: 'Close every kind of error message in one session', icon: 'M5 17h14M7 17v-6a5 5 0 0 1 10 0v6M10 20h4M9 12l2 2 4-4' },
   { id: 'flawless', group: 'Practice', title: 'Six Sigma, Sample of 20', how: `Keep 100% accuracy for the first ${AT.flawless} throws of a session`, icon: ICONS.align },
   { id: 'retry', group: 'Practice', title: 'Abort, Retry, Yeet', how: `Close an error right after ${AT.retries} misses in a row`, icon: ICONS.auto },
-  { id: 'unknown', group: 'Practice', title: 'Root Cause: Unknown', how: `Close ${AT.unknown} unknown errors in one session`, icon: 'M12 3l10 18H2zM12 10v5M12 18v.01' },
+  { id: 'unknown', group: 'Practice', title: 'Root Cause: Unknown', how: `Close ${AT.unknown} "error not exists" messages in one session`, icon: 'M12 3l10 18H2zM12 10v5M12 18v.01' },
 
   { id: 'ehs', group: 'Hidden', title: 'EHS Would Like a Word', how: `Injure ${AT.injured} people in one lot`, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
   { id: 'scrapped', group: 'Hidden', title: 'Scrapped at Incoming', how: 'Lose in wave 1', icon: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7' },

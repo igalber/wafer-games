@@ -11,7 +11,7 @@ export const MESSAGES: { text: string; icon: Icon; buttons: string[] }[] = [
   { text: 'Alignment Failed', icon: 'warning', buttons: ['Retry', 'Cancel'] },
   { text: 'Host Error', icon: 'stop', buttons: ['OK'] },
   { text: 'unhandled exception', icon: 'stop', buttons: ['Details', 'Continue', 'Quit'] },
-  { text: 'unknown error', icon: 'warning', buttons: ['OK'] },
+  { text: 'error not exists', icon: 'stop', buttons: ['OK', 'Cancel'] },
 ];
 
 const PX_W = 768, PX_H = 400;

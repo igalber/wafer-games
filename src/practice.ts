@@ -115,7 +115,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     streak++;
     if (streak > best) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
-    if (MESSAGES.some(({ text }, i) => text === 'unknown error' && kinds[i] >= AT.unknown)) award('unknown');
+    if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
     if (misses >= AT.retries) award('retry');
     misses = 0;
