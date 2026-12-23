@@ -7,6 +7,7 @@ import { DOCK_X, PORT_Y } from './foup';
 import { Traffic } from './oht';
 import { HAND, HOME_R, Robot } from './robot';
 import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { shareResult } from './share';
 import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -16,6 +17,7 @@ import { Debris, Wafer, WAFER_R } from './wafer';
 const ui = {
   ...shared, best: $('far-best'), left: $('left'), total: $('total'),
   distance: $('distance'), result: $('result'), injured: $('injured'), injuredStat: $('injured-stat'),
+  lot: $('lot'), lotText: $('lot-text'),
 };
 const root = new THREE.Group();
 const robot = new Robot();
@@ -26,8 +28,8 @@ let crew: Crew;
 let station: Station;
 
 /* ---------- State ---------- */
-/** port: the next step is a tap on the FOUP or a wafer, depending on the station. */
-type State = 'busy' | 'port' | 'held' | 'flying' | 'landed';
+/** port: the next step is a tap on the FOUP or a wafer, depending on the station; done: the result of the lot is on screen. */
+type State = 'busy' | 'port' | 'held' | 'flying' | 'landed' | 'done';
 let state: State = 'busy';
 /** Shown while busy; the other states have hints of their own. */
 let note = '';
@@ -37,6 +39,8 @@ let slowmo = 0;
 let total = 0;
 let lotBest = 0;
 let lotInjured = 0;
+/** Whether the lot has set the best distance. */
+let lotRecord = false;
 /** Metres taken off the lot total for hitting someone; the throw itself scores nothing. */
 const INJURY_PENALTY = 20;
 const velocity = new THREE.Vector3();
@@ -88,7 +92,7 @@ function clear() {
   state = 'busy';
   note = '';
   slowmo = 0;
-  ui.distance.hidden = ui.result.hidden = true;
+  ui.distance.hidden = ui.result.hidden = ui.lot.hidden = true;
   document.body.classList.remove('grief');
 }
 
@@ -107,6 +111,7 @@ function start() {
 }
 function newLot() {
   total = lotBest = lotInjured = 0;
+  lotRecord = false;
   state = 'port';
   refresh();
 }
@@ -171,6 +176,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   const record = !victim && d > best;
   if (record) {
     best = d;
+    lotRecord = true;
     saveNumber(BEST_KEY, d);
   }
   ui.distance.textContent = metres(victim ? -INJURY_PENALTY : d);
@@ -194,13 +200,26 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     return;
   }
   view('load');
+  state = 'done';
+  ui.lotText.textContent = `${lotRecord ? 'New best throw' : 'Longest throw'}: ${metres(lotBest)}. Lot total: ${metres(total)}${lotInjured ? `, with ${lotInjured} injured` : ''}.`;
+  ui.lot.hidden = false;
+}
+async function nextLot() {
+  if (state !== 'done') return;
   state = 'busy';
-  note = `Lot finished. Best ${metres(lotBest)}, total ${metres(total)}${lotInjured ? `, injured ${lotInjured}` : ''}`;
-  await wait(2);
+  note = '';
+  ui.lot.hidden = true;
   await station.swap();
   crew.staff();
   newLot();
 }
+
+$('next-lot').addEventListener('click', () => void nextLot());
+$('lot-share').addEventListener('click', () => void shareResult({
+  mode: 'Wafer toss Olympics', label: 'Longest throw', value: metres(lotBest), record: lotRecord, color: '#7cc8fa',
+  stats: [['High score', metres(best)], ['Lot total', metres(total)], ['People injured', String(lotInjured)]],
+  eye: new THREE.Vector3(0, 4.4, -3), look: new THREE.Vector3(0, 1.8, -16),
+}, `I tossed a wafer ${metres(lotBest)} down the fab in Wafer Games. Can you beat that?`));
 
 /* ---------- Input ---------- */
 let swipe: Sample[] | null = null;
@@ -242,6 +261,7 @@ function cancel() { swipe = null; }
 function key(k: string) {
   if (k !== ' ' && k !== 'Enter') return;
   if (state === 'port') advance(() => station.foup.slots.findLastIndex((s) => s.wafer));
+  else if (state === 'done') void nextLot();
   else if (state === 'held') void toss(0.6 + Math.random() * 0.3, 0.3 + Math.random() * 0.4, 0);
 }
 

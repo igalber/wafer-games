@@ -54,7 +54,8 @@ It must work with both touch and mouse.
 - `src/fab.ts`: the corridor that is played in, zones, distance marks
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in both modes and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
-- `src/share.ts`: share buttons, in the menu and on the game-over panel; they share the `og:url` address
+- `src/share.ts`: share buttons in the menu, and the `#share` dialog that both modes open with `shareResult`; they share the `og:url` address
+- `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.
@@ -63,11 +64,11 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 ## Status (2026-12-23)
 
-Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
+Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result (with a stubbed system share sheet).
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
 A first run lasts 1 to 3 minutes, the longest ones about 23.
-Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
-Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
+Not yet checked: sound, the real system share sheet, real touch devices, frame rate on phones, balance with real people.
+The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`.
 
 ## Conventions and gotchas
 
@@ -77,6 +78,8 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - `pose.z` is the height of the blade surface. The FOUP opens toward +X, reached at `theta = π/2`.
 - Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
+- An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
+- A share link cannot carry a picture: WhatsApp, X, Facebook and LinkedIn links show the `og:` preview. Only the system share sheet sends the result picture; elsewhere players save or copy it.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.

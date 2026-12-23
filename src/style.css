@@ -14,7 +14,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 #pause { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; }
 .corner { pointer-events: auto; cursor: pointer;
   min-height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #ffffff38; background: #0b1118b0; color: inherit; font: inherit; font-size: 14px; }
-button:focus-visible { outline: 2px solid #ffc247; outline-offset: 2px; }
+:is(button, a):focus-visible { outline: 2px solid #ffc247; outline-offset: 2px; }
 #flash { position: absolute; inset: 0; opacity: 0; }
 #pops i { position: absolute; font-style: normal; font-weight: 600; font-size: 24px; color: #ffd76a; text-shadow: 0 1px 6px #0b1118;
   transform: translate(-50%, -100%); animation: pop 1s ease-out forwards; }
@@ -101,11 +101,16 @@ button:focus-visible { outline: 2px solid #ffc247; outline-offset: 2px; }
 #buy:disabled { background: #33424e; color: #c9d5dd; cursor: default; }
 .share { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .share span { flex-basis: 100%; font-size: 15px; color: #c9d5dd; }
-.share button { flex: 1 0 auto; min-height: 44px; padding: 0 8px; border-radius: 6px; border: 1px solid #ffffff38; background: #1b2732; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.share button, .share a { flex: 1 0 auto; min-height: 44px; padding: 0 8px; border-radius: 6px; border: 1px solid #ffffff38; background: #1b2732; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .panel #about { margin: 14px 0 0; text-align: right; font-size: 13px; color: #c9d5dd; }
 #menu-title { font-size: 34px; }
 #resume { margin-top: 16px; }
 .primary { width: 100%; min-height: 48px; border: 0; border-radius: 6px; background: #ffc247; color: #14100a; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+.secondary { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid #ffc247; border-radius: 6px; background: #1b2732; color: inherit; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+#share { margin: 0; border: 0; color: inherit; }
+#share::backdrop { background: #0b1118b0; }
+#share-picture { display: block; width: min(100%, 52vh); aspect-ratio: 1; margin: 14px auto; border-radius: 6px; }
+.share a { display: grid; place-items: center; text-decoration: none; }
 #distance { font-size: clamp(40px, 8vw, 60px); }
 .grief #result { top: calc(15% + clamp(48px, 9.5vw, 70px)); }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }

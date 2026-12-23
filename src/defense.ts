@@ -11,7 +11,7 @@ import { lots } from './lots';
 import { gb, progress } from './progress';
 import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
 import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
-import { shareButtons } from './share';
+import { shareResult } from './share';
 import { Splats } from './splat';
 import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
@@ -74,6 +74,8 @@ let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
 const BEST_KEY = 'wafer-games.best-score';
 let best = readNumber(BEST_KEY);
+/** Whether the run that just ended set the best score. */
+let record = false;
 
 function refresh() {
   ui.wave.textContent = String(wave);
@@ -218,7 +220,7 @@ function gameOver() {
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
-  const record = score > best;
+  record = score > best;
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
@@ -608,7 +610,11 @@ for (const which of WEAPONS) {
 }
 $('run').addEventListener('click', startRun);
 ui.again.addEventListener('click', openTree);
-shareButtons($('over-share'), () => `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`);
+$('over-share').addEventListener('click', () => void shareResult({
+  mode: 'Zombie attack', label: 'Final score', value: String(score), record, color: '#ffc247',
+  stats: [['High score', String(best)], ['Reached wave', String(wave)], ['Zombies bonked', String(kills)]],
+  eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9),
+}, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`));
 
 /** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
