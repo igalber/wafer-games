@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { frame, groundAt, headingOf, makeAimLine, MAX_YAW } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { Cell } from './cell';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, FLAT, stepFlight } from './flight';
@@ -272,7 +272,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     return false;
   }
   const { score: factor, ram: base } = KINDS[z.kind];
-  const big = z === boss;
+  const big = z === boss, head = cause === 'headshot';
   const ram = big ? base * bossPlan(wave).ram : base;
   splats.burst(z.position, z.glow, big ? 90 : 14, big ? 2 : 1);
   if (big) {
@@ -282,7 +282,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     explode(effects, z.position.clone().setY(4), 12);
     banner(`${ui.bossName.textContent} down`);
   }
-  const points = Math.round(reward(z.distance) * factor);
+  const points = Math.round(reward(z.distance) * factor * (head ? HEADSHOT : 1));
   zombies.drop(z, dir ?? new THREE.Vector2(z.position.x, z.position.z), cause);
   kills++;
   bonked++;
@@ -293,11 +293,12 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   ui.bonks.animate([{ transform: 'scale(1.22)', filter: 'brightness(1.8)' }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' });
   score += points;
   earn(ram);
-  sfx.down();
+  if (head) sfx.headshot();
+  else sfx.down();
   // One shout at a time, or they pile up.
   const words = SHOUTS[cause];
-  const shout = big || !ui.pops.querySelector('b') ? words[Math.floor(Math.random() * words.length)] : '';
-  popUp(ui.pops, v3.copy(z.position).setY(5.4), `+${points}`, shout);
+  const shout = big || head || !ui.pops.querySelector('b') ? words[Math.floor(Math.random() * words.length)] : '';
+  popUp(ui.pops, v3.copy(z.position).setY(5.4), `+${points}`, shout).classList.toggle('headshot', head);
   refresh();
   return true;
 }
@@ -308,7 +309,8 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
     if (wave === 30) award('auditor');
     if (!helped) award('wafers-only');
   }
-  if ((cause === 'wafer' || cause === 'blast') && z.distance <= AT.edgeMetres * UNITS_PER_M) award('edge');
+  if (cause === 'headshot') award('headshot');
+  if ((cause === 'wafer' || cause === 'headshot' || cause === 'blast') && z.distance <= AT.edgeMetres * UNITS_PER_M) award('edge');
   const all = (volley[cause] ??= []);
   all.push(z.kind);
   if (cause === 'laser' && all.filter((k) => k === 'plasma').length >= LASER.targets) award('plasma');
@@ -323,7 +325,7 @@ function begin(weapon: (typeof WEAPONS)[number]) {
   if (weapon !== 'cryo') volley[weapon] = [];
 }
 const SHOUTS: Record<Cause, string[]> = {
-  wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'], guard: ['HALT!', 'NO ENTRY!'], killall: ['KILLED!', 'RUN!'],
+  wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], headshot: ['HEADSHOT!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'], guard: ['HALT!', 'NO ENTRY!'], killall: ['KILLED!', 'RUN!'],
 };
 /** A safety device got one. It only throws a boss back. */
 function guard(z: Zombie, id: GuardId) {
@@ -509,7 +511,7 @@ function fly(f: Flight, dt: number) {
   if (victim) {
     const { kind } = f.wafer;
     f.struck.add(victim);
-    if (hit(victim, kind === 'sic' ? 3 : 1, 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
+    if (hit(victim, kind === 'sic' ? 3 : 1, victim.headAt(p.y) ? 'headshot' : 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
     if (kind === 'sic' && f.dropped >= AT.sic) award('sic');
     if (kind === 'ricochet' && f.struck.size > RICOCHET.bounces) award('altic');
     if (kind === 'sic' || (kind === 'ricochet' && bounce(f))) return true;

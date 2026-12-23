@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { WEB, type WebNode } from '../../src/balance';
-import { expect, open, pass, play, test } from './game';
+import { expect, loaded, open, pass, play, test } from './game';
 
 const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
 const everything = { ram: 0, owned: all(WEB) };
@@ -58,9 +58,9 @@ async function begin(page: Page, saved = everything) {
 
 test('a first bonk shows a toast, and is kept in the list', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('0 of 33');
+  await expect(page.locator('#badge-count')).toHaveText('0 of 34');
   await page.click('#open-badges');
-  await expect(page.locator('#badge-list li')).toHaveCount(33);
+  await expect(page.locator('#badge-list li')).toHaveCount(34);
   await expect(page.locator('#badge-list li.done')).toHaveCount(0);
   await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(7);
   await expect(page.locator('#badge-list')).not.toContainText('Using a Fab to Kill a Fly');
@@ -76,6 +76,7 @@ test('a first bonk shows a toast, and is kept in the list', async ({ page }) => 
 
   const kills = await page.evaluate(() => (window as any).game.state.kills as number);
   await page.reload();
+  await loaded(page);
   await page.click('#open-badges');
   await expect(page.locator('[data-id=first]')).toHaveClass('done');
   await expect(page.locator('[data-id=bonks]')).toContainText(`${kills} of 1000`);
@@ -88,14 +89,14 @@ test('what was reached before is granted without toasts', async ({ page }) => {
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
-  await expect(page.locator('#badge-count')).toHaveText('6 of 33');
+  await expect(page.locator('#badge-count')).toHaveText('6 of 34');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('1 of 33');
+  await expect(page.locator('#badge-count')).toHaveText('1 of 34');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {
@@ -261,6 +262,7 @@ test('wave 5 with one upgrade, but not with two', async ({ page }) => {
   expect(await earned(page)).not.toContain('legacy');
   await page.evaluate(() => localStorage.setItem('wafer-games.progress', '{"ram":0,"owned":["servo1"]}'));
   await page.reload();
+  await loaded(page);
   await face(page, 5, 0);
   expect(await earned(page)).toContain('legacy');
 });

@@ -67,6 +67,11 @@ export const sfx = {
     tone('sine', 110, 40, 0.3, 0.8);
     tone('sawtooth', 150 + Math.random() * 50, 60, 0.6, 0.12);
   },
+  /** A wafer to the head: a hollow knock, then a quick rising fanfare. */
+  headshot: () => {
+    tone('sine', 340, 90, 0.16, 0.9);
+    [784, 1175, 1568].forEach((f, i) => tone('square', f, f, i === 2 ? 0.4 : 0.1, 0.11, 0.1 + i * 0.08));
+  },
   /** Wave progress, from 0 to 1: climbs an octave. */
   bonk: (k: number) => { const f = 520 * 2 ** k; tone('triangle', f, f, 0.16, 0.2); tone('sine', f * 1.5, f * 1.5, 0.22, 0.12, 0.06); },
   groan: () => {

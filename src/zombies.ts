@@ -12,6 +12,8 @@ const CAP = 96;
 const MAX_BODIES = 30;
 const FALL_TIME = 0.55, LIE_TIME = 6, SINK_TIME = 1.5;
 const LIE_Y = 0.46;
+/** How far the chin hangs below the neck joint. */
+const CHIN = 0.15;
 
 const { lerp, clamp } = THREE.MathUtils;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -153,7 +155,7 @@ const joint = (parent: THREE.Object3D, x = 0, y = 0) => {
 };
 
 /** What dropped a zombie: decides how the body flies and looks. */
-export type Cause = 'wafer' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall';
+export type Cause = 'wafer' | 'headshot' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall';
 
 export class Zombie {
   private root = new THREE.Object3D();
@@ -166,6 +168,8 @@ export class Zombie {
   /** Joints in the order of Zombies.parts. */
   readonly joints = [[this.torso], [this.head], [this.head], this.arms, this.fores, this.legs, this.shins];
   get headMatrix() { return this.head.matrixWorld; }
+  /** Whether something at this height hits the head rather than the body. */
+  headAt(y: number) { return y >= this.head.matrixWorld.elements[13] - CHIN * this.root.scale.y; }
   get torsoMatrix() { return this.torso.matrixWorld; }
   /** Colour of its glow and goo. */
   readonly glow = new THREE.Color();
