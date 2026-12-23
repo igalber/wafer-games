@@ -61,7 +61,8 @@ It must work with both touch and mouse.
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
-- `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the torso, upper arms and thighs
+- `src/toon.ts`: the cartoon look shared by zombies and people: toon material with dyes, ink outline, instanced batches (`makeBatch`, `fill`)
+- `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs and eyes; heads, forearms and hands are their own
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
@@ -124,8 +125,9 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Dummy wafers do not break: they land as a `Debris` of one piece.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
-- Zombie geometry is painted in reserved colours (`SUIT`, `SKIN`, `GLOW` and their shades, see `DYED`), which `takeDyes` replaces with the suit, skin and glow of each zombie; every other colour stays as painted. The instance colour tints the whole body (flash, chill, ionized, charred).
+- The geometry of zombies and people is painted in reserved colours (`SUIT`, `SKIN`, `GLOW` and their shades, see `DYED` in `toon.ts`), which `takeDyes` replaces with the suit, skin and glow of each figure (for people, the glow is the eye colour); every other colour stays as painted. The instance colour tints the whole body (flash, chill, ionized, charred).
 - A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
+- People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.

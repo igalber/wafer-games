@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CHILL, IONIZER, KINDS, type ZombieKind } from './balance';
 import { HALF_WIDTH } from './fab';
-import { ARM, HEIGHT, HIP, LEG, makeSuit, part, SHOULDER } from './suit';
+import { ARM, ball, bead, BLACK, eye, HEIGHT, HIP, LEG, makeSuit, part, pill, SHOULDER } from './suit';
+import { fill, FOLD, lit, makeBatch, SKIN, SORE, SUIT, toon, WHITE } from './toon';
 
 const HIT_R = 1.15;
 /** A zombie this close to the robot's axis has reached it. */
@@ -24,37 +25,14 @@ export const bearing = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - 
 
 /* ---------- Model. Faces +Z with the feet at the origin; drawn by instancing. Cartoon style: big heads, hands and boots, flat shades, ink outline ---------- */
 
-const BLOOD = 0x9c1526, BLACK = 0x120d10, BONE = 0xfff0c8, SEAM = 0x93a59c, BOOT = 0x4d5f6a, SOLE = 0x262e36;
-/** Colours that stand for something that differs per zombie: its suit, skin and glow. */
-const SUIT = 0xf2f5f0, FOLD = 0xc3cbc6, SKIN = 0x9ccf6a, SORE = 0x5f8a45, GLOW = 0xff00ff;
-/** Which dye goes over each of them (suit, skin, glow), and how dark it gets. */
-const DYED = [[SUIT, 0, 0.93], [FOLD, 0, 0.68], [SKIN, 1, 1], [SORE, 1, 0.5], [GLOW, 2, 1]].map(([color, dye, shade]) => ({ color: new THREE.Color(color), dye, shade }));
-/** Marks the vertices to be dyed, by their colour. */
-function dyed(geo: THREE.BufferGeometry) {
-  const c = geo.attributes.color, dyes = new Float32Array(c.count * 3);
-  for (let i = 0; i < c.count; i++) {
-    const is = DYED.find(({ color }) => Math.abs(color.r - c.getX(i)) + Math.abs(color.g - c.getY(i)) + Math.abs(color.b - c.getZ(i)) < 1e-4);
-    if (!is) continue;
-    c.setXYZ(i, is.shade, is.shade, is.shade);
-    dyes[i * 3 + is.dye] = 1;
-  }
-  geo.setAttribute('dyes', new THREE.BufferAttribute(dyes, 3));
-  return geo;
-}
-
-/** Up to 96 of them are drawn, each several times over, so the small parts are kept coarse. */
-const ball = (r: number) => (r > 0.3 ? new THREE.SphereGeometry(r, 14, 9) : new THREE.SphereGeometry(r, 10, 7));
-const bead = (r: number) => new THREE.SphereGeometry(r, 6, 4);
-const pill = (r: number, h: number) => new THREE.CapsuleGeometry(r, h, 1, 6);
+const BLOOD = 0x9c1526, BONE = 0xfff0c8, SEAM = 0x93a59c, BOOT = 0x4d5f6a;
 /** Head geometry is modelled small; the joints stay where they are. */
 const HEAD = 1.55;
 const headPart = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts).scale(HEAD, HEAD, HEAD);
 
-const suit = makeSuit({ suit: SUIT, seam: SEAM, boot: BOOT, glove: SKIN, lens: BLACK, skin: SKIN }, [
-  // Hunched back, and the skirt of the hood over the shoulders.
+const suit = makeSuit({ seam: SEAM, boot: BOOT, sole: 0x262e36 }, [
+  // Hunched back.
   part(ball(0.44), SUIT, 0, 3.5, -0.2, 1.15, 0.9, 0.8),
-  part(new THREE.CylinderGeometry(0.4, 0.76, 0.42, 14, 1, true), SUIT, 0, 3.86, 0, 1, 1, 0.78),
-  part(new THREE.TorusGeometry(0.75, 0.045, 4, 16).rotateX(Math.PI / 2), FOLD, 0, 3.66, 0, 1, 1, 0.78),
   // Torn open over the ribs.
   part(ball(0.27), BLOOD, 0.27, 2.86, 0.27, 0.95, 1.15, 0.55),
   part(ball(0.22), BLACK, 0.27, 2.86, 0.33, 0.95, 1.15, 0.5),
@@ -62,7 +40,7 @@ const suit = makeSuit({ suit: SUIT, seam: SEAM, boot: BOOT, glove: SKIN, lens: B
   // A patch with stitches.
   part(new THREE.BoxGeometry(0.34, 0.3, 0.06).rotateZ(0.2).rotateY(-0.3), FOLD, -0.26, 3.12, 0.38),
   ...[-0.13, 0, 0.13].map((x) => part(new THREE.BoxGeometry(0.03, 0.11, 0.04), BLACK, -0.29 + x, 3.28 + x * 0.2, 0.41 + x * 0.3)),
-], []);
+]);
 
 /** Teeth in an arc around the mouth: angle, length. down is -1 for the upper row. */
 const teeth = (row: [number, number][], y: number, down: number, r: number) => row.map(([a, h]) =>
@@ -89,12 +67,6 @@ const jawGeo = headPart([
   ...teeth([[-0.75, 0.07], [-0.42, 0.1], [0.32, 0.07], [0.68, 0.11]], -0.03, 1, 0.27),
 ]);
 
-/** An eyeball with an iris that glows in the colour of the hazard. */
-function eye(x: number, y: number, z: number, r: number, lookX: number, lookY: number) {
-  const to = new THREE.Vector3(lookX, lookY, 1).normalize();
-  const on = (g: THREE.BufferGeometry, color: number, d: number) => part(g, color, x + to.x * r * d, y + to.y * r * d, z + to.z * r * d);
-  return [on(ball(r), 0xfffbe8, 0), on(ball(r * 0.55), GLOW, 0.55), on(ball(r * 0.375), BLACK, 0.76)];
-}
 /** Eyelid closed from above by the given angle, tilted (positive: angry on the left side of the picture), over a dark socket. */
 const lid = (x: number, y: number, z: number, r: number, shut: number, tilt: number) => [
   part(ball(r * 1.28), SORE, x, y, z - r * 0.45, 1, 1, 0.7),
@@ -123,51 +95,6 @@ const foreGeo = mergeGeometries([
   ...[-0.17, 0, 0.17].map((x) => part(pill(0.075, 0.13).rotateX(0.9), SKIN, x * 1.4, -ARM - 0.5, -0.06)),
   ...[-0.17, 0, 0.17].map((x) => part(new THREE.ConeGeometry(0.05, 0.15, 4).rotateX(Math.PI + 1.2), SORE, x * 1.45, -ARM - 0.56, -0.18)),
 ]);
-const thighGeo = mergeGeometries([suit.thigh, part(ball(0.2), FOLD, 0, -LEG + 0.06, 0.2, 1, 1.1, 0.6)]);
-const shinGeo = mergeGeometries([
-  part(new THREE.CapsuleGeometry(0.235, LEG * 0.5, 2, 10), SUIT, 0, -0.32),
-  part(new THREE.CylinderGeometry(0.29, 0.25, 0.42, 11), BOOT, 0, -LEG + 0.38, 0), part(new THREE.TorusGeometry(0.28, 0.045, 4, 11).rotateX(Math.PI / 2), SEAM, 0, -LEG + 0.58, 0),
-  part(ball(0.36), BOOT, 0, -LEG + 0.14, 0.18, 0.85, 0.7, 1.3), part(ball(0.37), SOLE, 0, -LEG - 0.02, 0.18, 0.88, 0.28, 1.32),
-]);
-
-const steps = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);
-steps.minFilter = steps.magFilter = THREE.NearestFilter;
-steps.needsUpdate = true;
-/** Lets a material take the dyes of each zombie. The shaded one also gets a hard rim of light in the colour of the hazard. */
-function takeDyes<T extends THREE.Material>(material: T, rim: boolean) {
-  material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 dyes, dyeSuit, dyeSkin, dyeGlow;\nvarying vec3 vRim;')
-      .replace('#include <color_vertex>', `#include <color_vertex>
-        vColor.rgb *= mix(vec3(1.), dyeSuit, dyes.x) * mix(vec3(1.), dyeSkin, dyes.y) * mix(vec3(1.), dyeGlow, dyes.z);
-        vRim = dyeGlow;`);
-    if (rim) s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRim;')
-      .replace('#include <opaque_fragment>', `float edge = 1. - saturate(dot(normal, normalize(vViewPosition)));
-        outgoingLight += vRim * smoothstep(.6, .66, edge) * saturate(.25 + normal.y) * .5;
-        #include <opaque_fragment>`);
-  };
-  material.customProgramCacheKey = () => `dyes-${rim}`;
-  return material;
-}
-const toon = takeDyes(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps }), true);
-const lit = takeDyes(new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-const ink = new THREE.MeshBasicMaterial({ color: 0x0b0a10, side: THREE.BackSide });
-/** The same shape a little fatter, drawn inside out: an outline. Corners move as one, or the outline would come apart there. */
-function outlineOf(geo: THREE.BufferGeometry) {
-  const g = geo.clone();
-  const p = g.attributes.position, n = g.attributes.normal;
-  const corners = new Map<string, THREE.Vector3>();
-  const at = Array.from({ length: p.count }, (_, i) => {
-    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e4)).join();
-    if (!corners.has(key)) corners.set(key, new THREE.Vector3());
-    return corners.get(key)!.add(new THREE.Vector3().fromBufferAttribute(n, i));
-  });
-  for (const c of corners.values()) c.normalize().multiplyScalar(0.034);
-  at.forEach((c, i) => p.setXYZ(i, p.getX(i) + c.x, p.getY(i) + c.y, p.getZ(i) + c.z));
-  return g;
-}
-
 const cone = (color: number, r: number, h: number, x: number, y: number, z: number, lean = 0, pitch = 0) =>
   part(new THREE.ConeGeometry(r, h, 7).translate(0, h / 2, 0).rotateX(pitch).rotateZ(lean), color, x, y, z);
 /** Flat faces, for ice. */
@@ -276,7 +203,7 @@ const TINT: Record<ZombieKind, { suit: Shade; skin: number }> = {
 const BOSS_STAGES: ZombieKind[] = ['boss', 'toxic', 'plasma'];
 const BOSS_SIZE = 1.85;
 /** Tint of the ionized ones. */
-const ION = new THREE.Color(0.75, 0.5, 1.6), WHITE = new THREE.Color(1, 1, 1);
+const ION = new THREE.Color(0.75, 0.5, 1.6);
 
 /** Soft disc of light on the floor around the glowing ones. */
 function haloTexture() {
@@ -513,15 +440,15 @@ export class Zombies {
   walking: Zombie[] = [];
   private bodies: Zombie[] = [];
   /** One batch per moving part. */
-  private parts = [suit.torso, headGeo, jawGeo, suit.upperArm, foreGeo, thighGeo, shinGeo].map((geo, i) => this.batch(geo, toon, CAP * (i > 2 ? 2 : 1), true));
+  private parts = [suit.torso, headGeo, jawGeo, suit.upperArm, foreGeo, suit.thigh, suit.shin].map((geo, i) => makeBatch(this.root, geo, toon, CAP * (i > 2 ? 2 : 1), true));
   /** What only some of them have. Eyes keep their colour whatever happens to the rest. */
   private worn = [
     ...FACES.flatMap(({ eyes, lids }, i) => {
       const has = (z: Zombie) => z.face === i;
-      return [{ has, on: 'head', plain: true, batch: this.batch(eyes, lit, CAP, false) }, { has, on: 'head', plain: false, batch: this.batch(lids, toon, CAP, true, false) }];
+      return [{ has, on: 'head', plain: true, batch: makeBatch(this.root, eyes, lit, CAP, false) }, { has, on: 'head', plain: false, batch: makeBatch(this.root, lids, toon, CAP, true, false) }];
     }),
-    ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i, on: 'head', plain: false, batch: this.batch(geo, toon, CAP, true, false) })),
-    ...GEAR.map(({ kind, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind, on, plain: true, batch: this.batch(geo, glows ? lit : toon, kind === 'boss' ? 4 : CAP, !glows) })),
+    ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i, on: 'head', plain: false, batch: makeBatch(this.root, geo, toon, CAP, true, false) })),
+    ...GEAR.map(({ kind, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind, on, plain: true, batch: makeBatch(this.root, geo, glows ? lit : toon, kind === 'boss' ? 4 : CAP, !glows) })),
   ];
   private halos: THREE.InstancedMesh;
 
@@ -533,26 +460,6 @@ export class Zombies {
     this.halos.count = 0;
     this.halos.setColorAt(0, new THREE.Color());
     this.root.add(this.halos);
-  }
-
-  /** An instanced mesh, with an ink outline that shares its instances. */
-  private batch(geo: THREE.BufferGeometry, material: THREE.Material, most: number, outlined: boolean, shadow = outlined) {
-    const outline = outlined ? new THREE.InstancedMesh(outlineOf(geo), ink, most) : null;
-    const dye = () => new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
-    const dyes = { dyeSuit: dye(), dyeSkin: dye(), dyeGlow: dye() };
-    const m = new THREE.InstancedMesh(dyed(geo), material, most);
-    for (const [name, a] of Object.entries(dyes)) geo.setAttribute(name, a);
-    // Allocated up front, so that the shader is compiled with instance colours from the start.
-    m.setColorAt(0, new THREE.Color());
-    if (outline) outline.instanceMatrix = m.instanceMatrix;
-    for (const o of [m, outline]) {
-      if (!o) continue;
-      o.frustumCulled = false; // The instances move, so the cached bounds would go stale.
-      o.count = 0;
-      this.root.add(o);
-    }
-    m.castShadow = shadow;
-    return { m, outline, dyes };
   }
 
   /** Returns false when the floor is full; try again later. */
@@ -605,22 +512,6 @@ export class Zombies {
     const all = [...this.walking, ...this.bodies];
     for (const z of all) z.updateMatrix();
     const c = new THREE.Color();
-    const fill = ({ m, outline, dyes }: ReturnType<Zombies['batch']>, put: (add: (z: Zombie, at: THREE.Matrix4, color: THREE.Color) => void) => void) => {
-      let n = 0;
-      put((z, at, color) => {
-        m.setMatrixAt(n, at);
-        m.setColorAt(n, color);
-        z.suit.toArray(dyes.dyeSuit.array, n * 3);
-        z.skin.toArray(dyes.dyeSkin.array, n * 3);
-        z.glow.toArray(dyes.dyeGlow.array, n * 3);
-        n++;
-      });
-      const had = m.count;
-      m.count = n;
-      if (outline) outline.count = n;
-      if (!n && !had) return;
-      for (const a of [m.instanceMatrix, m.instanceColor!, ...Object.values(dyes)]) a.needsUpdate = true;
-    };
     this.parts.forEach((batch, i) => fill(batch, (add) => {
       for (const z of all) for (const j of z.joints[i]) add(z, j.matrixWorld, z.tint(c));
     }));
