@@ -53,13 +53,26 @@ export const sfx = {
   clunk: () => { tone('sine', 130, 55, 0.18, 0.6); noise(900, 0.08, 0.4); },
   chime: () => { tone('sine', 880, 880, 0.25, 0.14); tone('sine', 1318, 1318, 0.4, 0.14, 0.11); },
   whoosh: () => noise(700, 0.7, 0.9),
-  /** A body hitting the floor, then a slow falling minor phrase. */
-  injury: () => {
-    tone('sine', 95, 38, 0.35, 0.9, 0.1);
-    tone('sine', 70, 32, 0.4, 0.8, 0.6);
+  /** A body hitting the floor, with a groan. */
+  down: () => {
+    tone('sine', 110, 40, 0.3, 0.8);
+    tone('sawtooth', 150 + Math.random() * 50, 60, 0.6, 0.12);
+  },
+  groan: () => {
+    const f = 75 + Math.random() * 45;
+    tone('sawtooth', f, f * 1.35, 0.5, 0.05);
+    tone('sawtooth', f * 1.35, f * 0.8, 0.9, 0.05, 0.45);
+  },
+  boom: () => { tone('sine', 120, 26, 0.9, 1.1); noise(240, 1, 2.2); noise(1500, 0.35, 0.8); },
+  laser: (dur: number) => { tone('sawtooth', 920, 640, dur, 0.09); tone('square', 1840, 1300, dur, 0.04); noise(3000, dur, 0.3); },
+  xray: () => { tone('sine', 60, 2400, 0.3, 0.25); tone('square', 2400, 90, 0.6, 0.1, 0.25); noise(6000, 0.5, 0.5); },
+  buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
+  alarm: () => { for (let i = 0; i < 3; i++) tone('square', 520, 390, 0.28, 0.07, i * 0.36); },
+  over: () => {
+    tone('sine', 95, 38, 0.6, 0.9);
     [440, 415, 349, 330, 220].forEach((f, i) => {
-      tone('triangle', f, f * 0.985, 1.5, 0.16, 1 + i * 0.65);
-      tone('sine', f / 2, f / 2, 1.7, 0.14, 1 + i * 0.65);
+      tone('triangle', f, f * 0.985, 1.5, 0.16, 0.5 + i * 0.5);
+      tone('sine', f / 2, f / 2, 1.7, 0.14, 0.5 + i * 0.5);
     });
   },
   shatter: () => {

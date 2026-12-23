@@ -4,12 +4,18 @@ A Three.js browser game (Vite + TypeScript, no framework). The player is the ZTT
 
 ## Game brief (from the owner)
 
-1. The robot is fed FOUPs (wafer carriers). The player clicks the FOUP to load it, then clicks to open it.
-2. The player clicks a wafer and it is loaded onto the robot gripper.
-3. The player swipes from the bottom upwards to toss the wafer and break it as far away as possible.
+Zombie defence (this replaced the earlier distance-throwing game; the setting and the toss stayed).
+
+1. The robot is fed FOUPs. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
+2. Zombies in bunny suits walk toward the robot. A single one reaching it is game over. They spawn progressively more.
+3. Each zombie hit is positive score, and earns money for upgrades:
+   - more load ports (up to 4)
+   - a second arm
+   - laser: a short burst that hits zombies, long reload
+   - X-ray: a very short burst, longer reload, wider hit zone
+   - golden wafer: the top wafer of each lot explodes on impact and hits the zombies around it
 4. The wafers must have beautiful patterns.
-5. People in bunny suits work in the fab. Hitting one is bad: it costs a penalty, and the body stays injured on the floor so that the player feels sad.
-6. OHT carriers run back and forth overhead for atmosphere.
+5. OHT carriers run back and forth overhead for atmosphere.
 
 It must work with both touch and mouse.
 
@@ -21,22 +27,26 @@ It must work with both touch and mouse.
 
 ## Code map
 
-- `src/main.ts`: scene setup, state machine, input, camera, HUD, render loop
-- `src/flight.ts`: toss physics; all throw tuning constants are here and at the swipe-to-power mapping in `main.ts`
+- `src/main.ts`: scene setup, waves, shop, robot actions (`pick`, `toss`), input, HUD, loop
+- `src/balance.ts`: wave plan, reward, upgrade prices, weapon numbers
+- `src/flight.ts`: toss physics; the swipe-to-power mapping is in `main.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
-- `src/robot.ts`: robot model; pose is `{ z, theta, r }`
-- `src/foup.ts`: FOUP, overhead hoist, load port
-- `src/fab.ts`: corridor, zones, distance marks, best marker
-- `src/crew.ts`: people in bunny suits (`Crew`), one per 32-unit band of corridor; walking, falling, lying injured
-- `src/oht.ts`: background overhead carriers (`Traffic`), instanced; the delivery hoist is separate, in `foup.ts`
+- `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
+- `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
+- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`; drawn with one `InstancedMesh` per body part
+- `src/weapons.ts`: laser, X-ray, explosion
+- `src/fab.ts`: corridor, zones, distance marks
+- `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
-States: `busy → load → closed → open → busy → held → flying → landed → open`, and a new lot starts once all 8 wafers are used.
+Game phases: `ready → wave → cleared → shop → wave …`, and `over`. The first wave starts when the first wafer is picked.
+Each station has its own state, `busy → load → closed → open`, independent of the robot, so FOUPs can be prepared while it works.
 
-## Status (2026-12-22)
+## Status (2026-12-23)
 
-First playable version. Checked in a desktop browser: load, open, pick, swipe, flight, shatter, score, back to picking, swapping to a new FOUP after 8 wafers, hitting a person, hitting a carrier, portrait layout at 390 px.
-Not yet checked: ceiling and tool hits, sound, real touch devices, frame rate on phones.
+Zombie version. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, shop, all upgrades, game over, restart.
+Scripted players reached waves 3 to 14 depending on speed and accuracy.
+Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
 ## Conventions and gotchas
@@ -45,11 +55,13 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 
 - 5 world units = 1 metre (a 300 mm wafer is 1.5 units wide). The robot stands at the origin and throws toward -Z.
 - `pose.z` is the height of the blade surface. The FOUP opens toward +X, reached at `theta = π/2`.
-- Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. Set state to `busy` during sequences so input is ignored.
-- Hitting a person scores 0 m for the throw and takes `INJURY_PENALTY` (20 m) off the lot total, which can go negative. Bodies stay until the page is reloaded (the newest 24); a new lot brings replacements.
-- People are 4.95 units tall, below true scale, so that they fit under the hanging FOUPs (`HANG_Y`) and between the tools.
+- Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
+- Stations are rotated groups that share one local frame, with the FOUP on the -X side.
+- The camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- Zombies are 4.95 units tall, and throws are kept low so they never pass over a head.
 - Everything is procedural: no image, model or audio assets.
-- All wafers share one geometry; each has its own texture and material. Shards reuse the wafer's material, so dispose of it only through `Debris.dispose()` or `Foup.dispose()`.
+- Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
-- Space or Enter performs the next step, which is handy for testing (throws are randomized).
-- The best score is in `localStorage` under `wafer-games.best`.
+- Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray.
+- In dev builds `window.game` exposes the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
+- The best score is in `localStorage` under `wafer-games.best-score`.

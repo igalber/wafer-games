@@ -97,10 +97,6 @@ export function makeFab() {
   }
   g.add(tools, glass, strips, lights);
 
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, LENGTH + 40), new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 }));
-  rail.position.set(-4.35, 8.2, mid);
-  g.add(rail);
-
   for (let m = 5; m <= 85; m += 5) {
     const z = -m * UNITS_PER_M;
     const zone = zoneAt(z - 1);
@@ -111,20 +107,5 @@ export function makeFab() {
     label.position.set(0, 0.014, z + 2.1);
     g.add(line, label);
   }
-  return g;
-}
-
-/** Marker standing at the player's best distance. */
-export function makeBestMarker() {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffc247 });
-  for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3, 0.12), mat);
-    post.position.set(s * 9, 1.5, 0);
-    g.add(post);
-  }
-  const line = new THREE.Mesh(new THREE.BoxGeometry(18, 0.03, 0.2), mat);
-  line.position.y = 0.02;
-  g.add(line);
   return g;
 }

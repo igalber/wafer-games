@@ -4,6 +4,7 @@ export const WAFER_R = 0.75;
 const THICK = 0.014;
 const SIZE = 1024;
 type Pt = [number, number];
+type Design = { name: string; die: DieFn; w: number; h: number; hue: number };
 type DieFn = (g: CanvasRenderingContext2D, w: number, h: number, hue: number) => void;
 
 const hsl = (h: number, s: number, l: number, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
@@ -103,7 +104,7 @@ const microled: DieFn = (g, w, h, hue) => {
   }
 };
 
-const DESIGNS: { name: string; die: DieFn; w: number; h: number; hue: number }[] = [
+const DESIGNS: Design[] = [
   { name: 'Logic SoC', die: logic, w: 84, h: 96, hue: 205 },
   { name: 'DRAM', die: dram, w: 64, h: 92, hue: 285 },
   { name: '3D NAND', die: nand, w: 100, h: 72, hue: 150 },
@@ -114,7 +115,7 @@ const DESIGNS: { name: string; die: DieFn; w: number; h: number; hue: number }[]
   { name: 'Micro LED', die: microled, w: 76, h: 76, hue: 240 },
 ];
 
-function paint(d: (typeof DESIGNS)[number], hue: number) {
+function paint(d: Design, hue: number) {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
   const g = c.getContext('2d')!;
@@ -155,7 +156,7 @@ function paint(d: (typeof DESIGNS)[number], hue: number) {
 function patternedMaterial(map: THREE.Texture) {
   const m = new THREE.MeshPhysicalMaterial({
     map, metalness: 0.75, roughness: 0.24, envMapIntensity: 0.9,
-    iridescence: 0.7, iridescenceIOR: 1.8, iridescenceThicknessRange: [250, 250],
+    iridescence: 0.7, iridescenceIOR: 1.8, iridescenceThicknessMinimum: 250, iridescenceThicknessMaximum: 250,
   });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
@@ -228,21 +229,40 @@ const rim = (n: number, notch: boolean): Pt[] => Array.from({ length: n }, (_, i
 });
 const waferGeo = prism(rim(128, true));
 
+/** Artwork is painted once per session and shared: lots arrive in the middle of a fight, so they must be cheap. */
+const parts = new Map<Design, THREE.Material[]>();
+const shift = rnd(-25, 25);
+function partsOf(d: Design) {
+  let p = parts.get(d);
+  if (!p) parts.set(d, p = [patternedMaterial(paint(d, d.hue + shift)), silicon]);
+  return p;
+}
+let gold: THREE.Material[] | null = null;
+export function goldParts() {
+  if (!gold) {
+    const face = patternedMaterial(paint({ name: '', die: mems, w: 72, h: 72, hue: 45 }, 45));
+    face.color.set(0xffd76a);
+    face.emissive.set(0xc07800); // Strong enough to read as gold at the flat angle it is seen from.
+    face.iridescence = 0;
+    gold = [face, new THREE.MeshStandardMaterial({ color: 0xffc247, metalness: 1, roughness: 0.25, emissive: 0x9a5c00 })];
+  }
+  return gold;
+}
+
 export class Wafer extends THREE.Mesh<THREE.BufferGeometry, THREE.Material[]> {
-  constructor(readonly label: string, private tex: THREE.Texture) {
-    super(waferGeo, [patternedMaterial(tex), silicon]);
+  golden = false;
+  constructor(public label: string, material: THREE.Material[]) {
+    super(waferGeo, material);
     this.castShadow = true;
   }
-  dispose() {
-    this.tex.dispose();
-    this.material[0].dispose();
+  gild(material: THREE.Material[]) {
+    this.golden = true;
+    this.label = 'Golden wafer: explodes on impact';
+    this.material = material;
   }
 }
 
-export function makeLot(): Wafer[] {
-  const shift = rnd(-25, 25);
-  return [...DESIGNS].sort(() => Math.random() - 0.5).map((d) => new Wafer(d.name, paint(d, d.hue + shift)));
-}
+export const makeLot = () => [...DESIGNS].sort(() => Math.random() - 0.5).map((d) => new Wafer(d.name, partsOf(d)));
 
 /* ---------- Breakage ---------- */
 
@@ -273,9 +293,9 @@ export class Debris {
   readonly group = new THREE.Group();
   private shards: Shard[] = [];
 
-  constructor(private wafer: Wafer, velocity: THREE.Vector3, normal: THREE.Vector3) {
+  constructor(wafer: Wafer, velocity: THREE.Vector3, normal: THREE.Vector3) {
     const polys = [rim(48, false)];
-    while (polys.length < 60) {
+    while (polys.length < 32) {
       // Always split the biggest piece. Silicon <100> cleaves mostly along two perpendicular directions.
       polys.sort((p, q) => area(q) - area(p));
       const p = polys.shift()!;
@@ -325,6 +345,5 @@ export class Debris {
   dispose() {
     this.group.removeFromParent();
     for (const s of this.shards) s.mesh.geometry.dispose();
-    this.wafer.dispose();
   }
 }

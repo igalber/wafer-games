@@ -10,17 +10,30 @@
   <body>
     <canvas id="scene" aria-label="Wafer Games 3D scene"></canvas>
     <div id="hud">
+      <div id="flash" aria-hidden="true"></div>
+      <div id="pops" aria-hidden="true"></div>
       <div class="stats">
-        <div><span>Best</span><b id="best">0.0 m</b></div>
-        <div><span>Wafers left</span><b id="left">8</b></div>
-        <div><span>Lot total</span><b id="total">0.0 m</b></div>
-        <div id="injured-stat" hidden><span>Injured</span><b id="injured">0</b></div>
+        <div><span>Wave</span><b id="wave">1</b></div>
+        <div><span>Score</span><b id="score">0</b></div>
+        <div><span>Money</span><b id="cash">$0</b></div>
+        <div><span>Best</span><b id="best">0</b></div>
       </div>
       <button id="mute" type="button" aria-pressed="false">Mute</button>
-      <div id="distance" hidden></div>
-      <div id="result" hidden></div>
+      <div id="banner" role="status"></div>
       <div id="swipe" hidden aria-hidden="true"><i></i></div>
       <p id="hint" role="status"></p>
+      <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
+      <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
+      <section id="shop" class="panel" hidden aria-labelledby="shop-title">
+        <header><h1 id="shop-title"></h1><b id="shop-cash"></b></header>
+        <div id="items"></div>
+        <button id="next" class="primary" type="button"></button>
+      </section>
+      <section id="over" class="panel" hidden aria-labelledby="over-title">
+        <h1 id="over-title">They got the robot</h1>
+        <p id="over-text"></p>
+        <button id="again" class="primary" type="button">Play again</button>
+      </section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

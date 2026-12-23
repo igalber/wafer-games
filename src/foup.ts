@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { lerp, tween } from './tween';
-import { makeLot, Wafer, WAFER_R } from './wafer';
+import { goldParts, makeLot, Wafer, WAFER_R } from './wafer';
 
 /** Wafer centre when docked, relative to the robot axis. */
 export const DOCK_X = -3.9;
 export const PORT_Y = 1.6;
-const PARK_X = DOCK_X - 0.45;
+export const PARK_X = DOCK_X - 0.45;
 export const RAIL_Y = 8.2;
 export const HANG_Y = 5.1;
 export const W = 1.8, H = 1.72, D = 1.9;
@@ -28,7 +28,8 @@ export class Foup {
   readonly slots: { wafer: Wafer | null; hit: THREE.Mesh; y: number }[] = [];
   readonly door = new THREE.Group();
 
-  constructor(index: number) {
+  /** golden: the top wafer is an explosive one. */
+  constructor(index: number, golden: boolean) {
     const color = FOUP_COLORS[index % FOUP_COLORS.length];
     const shell = new THREE.MeshPhysicalMaterial({
       color, transparent: true, opacity: 0.3, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false,
@@ -72,29 +73,30 @@ export class Foup {
       this.slots.push({ wafer, hit, y });
     });
     this.root.position.set(PARK_X, HANG_Y, 0);
+    if (golden) this.gild();
   }
+  gild() { this.slots[this.slots.length - 1].wafer?.gild(goldParts()); }
   get remaining() { return this.slots.filter((s) => s.wafer).length; }
 
   async open() {
     const x = this.door.position.x;
-    await tween(0.45, (k) => { this.door.position.x = x + 0.32 * k; });
-    await tween(0.7, (k) => { this.door.position.y = H / 2 - 1.62 * k; });
+    await tween(0.2, (k) => { this.door.position.x = x + 0.32 * k; });
+    await tween(0.4, (k) => { this.door.position.y = H / 2 - 1.62 * k; });
   }
   async close() {
     const { x, y } = this.door.position;
-    await tween(0.6, (k) => { this.door.position.y = lerp(y, H / 2, k); });
-    await tween(0.35, (k) => { this.door.position.x = lerp(x, D / 2, k); });
+    await tween(0.3, (k) => { this.door.position.y = lerp(y, H / 2, k); });
+    await tween(0.2, (k) => { this.door.position.x = lerp(x, D / 2, k); });
   }
   dock(inward: boolean) {
     const x = this.root.position.x, to = inward ? DOCK_X : PARK_X;
-    return tween(0.6, (k) => { this.root.position.x = lerp(x, to, k); });
+    return tween(0.35, (k) => { this.root.position.x = lerp(x, to, k); });
   }
   dispose() {
     this.root.removeFromParent();
     this.root.traverse((o) => {
       if (o instanceof THREE.Mesh && !(o instanceof Wafer)) o.geometry.dispose();
     });
-    for (const s of this.slots) s.wafer?.dispose();
   }
 }
 
@@ -126,22 +128,28 @@ export class Hoist {
       b.position.y = (top + g) / 2;
     }
   }
-  arrive(f: Foup) {
-    return tween(1.8, (k) => { this.root.position.z = f.root.position.z = lerp(-45, 0, k); }, (k) => 1 - (1 - k) ** 3);
+  /** Travels along the corridor, which runs in the given direction in the load port's own frame. */
+  private travel(f: Foup, along: THREE.Vector3, from: number, to: number, dur: number, ease: (k: number) => number) {
+    return tween(dur, (k) => {
+      const d = lerp(from, to, k);
+      for (const o of [this.root, f.root]) {
+        o.position.x = PARK_X + along.x * d;
+        o.position.z = along.z * d;
+      }
+    }, ease);
   }
-  leave(f: Foup) {
-    return tween(1.5, (k) => { this.root.position.z = f.root.position.z = lerp(0, 25, k); }, (k) => k * k);
-  }
+  arrive(f: Foup, along: THREE.Vector3) { return this.travel(f, along, 110, 0, 1.3, (k) => 1 - (1 - k) ** 3); }
+  leave(f: Foup, along: THREE.Vector3) { return this.travel(f, along, 0, 110, 0.9, (k) => k * k); }
   async lower(f: Foup) {
-    await tween(1.2, (k) => {
+    await tween(0.8, (k) => {
       f.root.position.y = lerp(HANG_Y, PORT_Y, k);
       this.setGrip(f.root.position.y);
     });
     void tween(0.9, (k) => this.setGrip(lerp(PORT_Y, HANG_Y, k)));
   }
   async raise(f: Foup) {
-    await tween(0.7, (k) => this.setGrip(lerp(HANG_Y, PORT_Y, k)));
-    await tween(1, (k) => {
+    await tween(0.4, (k) => this.setGrip(lerp(HANG_Y, PORT_Y, k)));
+    await tween(0.6, (k) => {
       f.root.position.y = lerp(PORT_Y, HANG_Y, k);
       this.setGrip(f.root.position.y);
     });

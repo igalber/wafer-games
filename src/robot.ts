@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { inOut, lerp, tween } from './tween';
+import type { Wafer } from './wafer';
 
 const LINK = 1.5;
 /** Distance from the wrist axis to the centre of a held wafer. */
 export const HAND = 1.5;
 export const HOME_R = 0.3;
+export const HOME_Z = 2.35;
 
 const white = new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: 0.35, metalness: 0.1 });
 const dark = new THREE.MeshStandardMaterial({ color: 0x2b333b, roughness: 0.45, metalness: 0.5 });
@@ -28,32 +30,25 @@ function bar(len: number, w0: number, w1: number, h: number, mat: THREE.Material
   return mesh(g, mat);
 }
 
-export type Pose = { z: number; theta: number; r: number };
+/** r0 and r1 are the radial extensions of the lower and the upper arm. */
+export type Pose = { z: number; theta: number; r0: number; r1: number };
+/** Height of the upper arm above the lower one. */
+export const ARM_GAP = 0.45;
 
-/** Z / theta / radial-extension wafer handler. `z` is the height of the blade surface. */
-export class Robot {
+/** One SCARA-style arm. The second one folds to the other side, so that both can be home at once. */
+class Arm {
   readonly root = new THREE.Group();
   /** Wafers are parented here; origin is the wafer centre on the blade. */
   readonly grip = new THREE.Group();
-  readonly pose: Pose = { z: 2.3, theta: 0, r: HOME_R };
-  private arm = new THREE.Group();
-  private upper = new THREE.Group();
+  wafer: Wafer | null = null;
   private fore = new THREE.Group();
   private hand = new THREE.Group();
 
-  constructor() {
-    this.root.add(mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 48), dark, 0.08));
-    this.root.add(mesh(new THREE.CylinderGeometry(0.62, 0.68, 1.1, 48), white, 0.7));
-    this.root.add(mesh(new THREE.CylinderGeometry(0.635, 0.635, 0.05, 48), amber, 1.1));
-    this.root.add(this.arm);
-    this.arm.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.6, 40), steel, -0.85));
-    this.arm.add(mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.1, 40), dark, -0.05));
-
-    this.arm.add(this.upper);
-    this.upper.add(bar(LINK, 0.32, 0.24, 0.1, white));
+  constructor(private side: 1 | -1) {
+    this.root.add(bar(LINK, 0.32, 0.24, 0.1, white));
     this.fore.position.set(0, 0.14, -LINK);
     this.fore.add(bar(LINK, 0.23, 0.17, 0.08, white), mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 24), amber, 0.11));
-    this.upper.add(this.fore);
+    this.root.add(this.fore);
     this.hand.position.set(0, 0.12, -LINK);
     this.fore.add(this.hand);
 
@@ -68,27 +63,62 @@ export class Robot {
     }
     this.grip.position.set(0, 0.075, -HAND);
     this.hand.add(this.grip);
-    this.apply();
   }
-
-  apply() {
-    const { z, theta, r } = this.pose;
-    this.arm.position.y = z - 0.335;
-    this.arm.rotation.y = theta;
+  extend(r: number) {
     // Equal links: the hand always points along the radial direction.
-    const a = Math.acos(THREE.MathUtils.clamp(r / (2 * LINK), -1, 1));
-    this.upper.rotation.y = a;
+    const a = this.side * Math.acos(THREE.MathUtils.clamp(r / (2 * LINK), -1, 1));
+    this.root.rotation.y = a;
     this.fore.rotation.y = -2 * a;
     this.hand.rotation.y = a;
   }
+}
 
+/** Z / theta / radial-extension wafer handler. `z` is the height of the lower blade's surface. */
+export class Robot {
+  readonly root = new THREE.Group();
+  readonly pose: Pose = { z: HOME_Z, theta: 0, r0: HOME_R, r1: HOME_R };
+  readonly arms = [new Arm(1), new Arm(-1)];
+  private turret = new THREE.Group();
+  private post = mesh(new THREE.CylinderGeometry(0.3, 0.3, ARM_GAP, 32), steel, ARM_GAP / 2);
+
+  constructor() {
+    this.root.add(mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 48), dark, 0.08));
+    this.root.add(mesh(new THREE.CylinderGeometry(0.62, 0.68, 1.1, 48), white, 0.7));
+    this.root.add(mesh(new THREE.CylinderGeometry(0.635, 0.635, 0.05, 48), amber, 1.1));
+    this.root.add(this.turret);
+    this.turret.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.6, 40), steel, -0.85));
+    this.turret.add(mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.1, 40), dark, -0.05));
+    this.arms[1].root.position.y = ARM_GAP;
+    this.turret.add(this.arms[0].root, this.post, this.arms[1].root);
+    this.reset();
+  }
+  get dual() { return this.arms[1].root.visible; }
+  set dual(on: boolean) { this.arms[1].root.visible = this.post.visible = on; }
+  /** Index of an arm that is free to pick with, or -1. */
+  get free() { return this.arms.findIndex((a, i) => !a.wafer && (i === 0 || this.dual)); }
+  /** Index of an arm that holds a wafer, or -1. */
+  get loaded() { return this.arms.findIndex((a) => a.wafer); }
+
+  reset() {
+    for (const a of this.arms) {
+      a.wafer?.removeFromParent();
+      a.wafer = null;
+    }
+    this.dual = false;
+    Object.assign(this.pose, { z: HOME_Z, theta: 0, r0: HOME_R, r1: HOME_R });
+    this.apply();
+  }
+  private apply() {
+    this.turret.position.y = this.pose.z - 0.335;
+    this.turret.rotation.y = this.pose.theta;
+    this.arms[0].extend(this.pose.r0);
+    this.arms[1].extend(this.pose.r1);
+  }
+  /** Only the given axes are driven, so moves on different axes can overlap. */
   move(to: Partial<Pose>, dur: number, ease = inOut) {
     const from = { ...this.pose };
-    const end = { ...from, ...to };
     return tween(dur, (k) => {
-      this.pose.z = lerp(from.z, end.z, k);
-      this.pose.theta = lerp(from.theta, end.theta, k);
-      this.pose.r = lerp(from.r, end.r, k);
+      for (const axis of Object.keys(to) as (keyof Pose)[]) this.pose[axis] = lerp(from[axis], to[axis]!, k);
       this.apply();
     }, ease);
   }

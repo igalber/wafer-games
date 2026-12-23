@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
 
-/** Background traffic. The delivery hoist has its own rail in between, so they never meet. */
-const LANES = [{ x: 4.35, speed: -15 }, { x: -7.2, speed: 12 }];
+/** Background traffic. The delivery hoists run on rails in between, so they never meet. */
+const LANES = [{ x: 7.2, speed: -15 }, { x: -7.2, speed: 12 }];
 const PER_LANE = 9;
 const NEAR = 30, FAR = -430, SPAN = NEAR - FAR;
 
@@ -79,9 +79,4 @@ export class Traffic {
     for (const { mesh } of this.parts) mesh.instanceMatrix.needsUpdate = true;
   }
 
-  /** Whether a wafer at p touches a vehicle or its FOUP. */
-  hit(p: THREE.Vector3) {
-    return this.cars.some((c) => p.y < RAIL_Y && p.y > (c.loaded ? HANG_Y : RAIL_Y - 0.95)
-      && Math.abs(p.x - c.x) < D / 2 + 0.6 && Math.abs(p.z - c.z) < 1.6);
-  }
 }

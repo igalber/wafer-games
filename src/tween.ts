@@ -11,6 +11,9 @@ export function tween(dur: number, fn: (k: number) => void, ease = inOut): Promi
 }
 export const wait = (dur: number) => tween(dur, () => {});
 
+/** Drops every running tween. Sequences awaiting one never resume, which is how a restart abandons them. */
+export const cancelTweens = () => active.clear();
+
 export function updateTweens(dt: number) {
   for (const tw of [...active]) {
     tw.t = Math.min(tw.t + dt, tw.dur);
