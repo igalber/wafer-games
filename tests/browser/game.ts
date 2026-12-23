@@ -9,10 +9,8 @@ export const test = base.extend<{ watch: void }>({
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(() => {
-      // Drawing on the CPU takes nearly all of the time, so leave a pause after each frame. The game is stepped by `update` anyway.
-      const frame = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (f) => window.setTimeout(() => frame(f), 400);
-      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+      // WebGL is drawn on the CPU here, and its cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
+      Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
       let s = 12345;
       Math.random = () => { // mulberry32
         s = (s + 0x6d2b79f5) | 0;
