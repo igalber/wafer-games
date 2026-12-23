@@ -48,6 +48,7 @@ It must work with both touch and mouse.
 - Tag a test `@critical` only if its failure means the game cannot be played: a mode does not start, wafers cannot be loaded or tossed, a run cannot end. The fast suite must stay fast; when in doubt, leave the tag out.
 - **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description.
 - The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, or not for the last commit.
+- `main` only takes pull requests whose `test` and `proof` checks are green. A ruleset on GitHub enforces it, with no bypass, and blocks direct pushes, force pushes and deletion. The checks are required by job name, so renaming either job blocks every merge until the ruleset is changed too.
 - Never write or edit that result by hand. If the full suite fails, fix the cause before creating the pull request.
 
 ## Code map
@@ -111,7 +112,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
 - The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A `wa.me` link cannot carry a picture, so from the menu WhatsApp shows the `og:` preview. For a result the WhatsApp button sends the picture itself: on touch devices through the system share sheet, where the player picks WhatsApp; on computers it is copied, to be pasted into the chat; where neither works, the player saves and attaches it.
 - Starting the game blocks the main thread, so the loading screen may only animate `opacity` and `transform` in CSS; a caption changed by script would freeze. For another caption, add an `li` and adjust the timing in `style.css` (6 captions of 1.1 s).
-- Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is private, so players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
+- Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is public, and so are the issues made from reports; players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
 - Play statistics need the D1 binding `DB` and the secret `STATS_KEY` in Cloudflare Pages (see `README.md`). They are sent only from the `og:url` address, so not in development. What a player has reached goes with every event and overwrites the row in `players`, so achievements and upgrades have no events of their own. A new event name must also be added to `NAMES` in the function.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.

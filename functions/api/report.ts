@@ -1,5 +1,6 @@
 /* POST /api/report, run by Cloudflare Pages: opens a GitHub issue from a player's report.
-   The repository is private and players have no GitHub account, so the token stays here, in the secret GITHUB_TOKEN. */
+   Players need no GitHub account: the issue is opened with our token, which stays here, in the secret GITHUB_TOKEN.
+   The repository is public, so anyone can read what a player sends. */
 
 const ISSUES = 'https://api.github.com/repos/igalber/wafer-games/issues';
 const LABEL = 'player-report';

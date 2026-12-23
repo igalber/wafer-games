@@ -129,14 +129,14 @@
     <dialog id="tfs" class="panel" aria-labelledby="tfs-title">
       <header><h1 id="tfs-title">Open TFS</h1><button id="tfs-close" class="corner" type="button">Close</button></header>
       <form id="tfs-form">
-        <p>Found a bug, or have an idea? It goes straight to the developer.</p>
+        <p>Found a bug, or have an idea? Your report is published on GitHub, where anyone can read it.</p>
         <div class="kinds" role="radiogroup" aria-label="Kind of report">
           <label><input type="radio" name="kind" value="bug" checked /> Bug</label>
           <label><input type="radio" name="kind" value="idea" /> Idea</label>
         </div>
         <label>Title<input name="title" maxlength="100" pattern=".*\S.*" title="A few words" required autocomplete="off" /></label>
         <label>What happened, or what should? (optional)<textarea name="description" maxlength="3000" rows="4"></textarea></label>
-        <small>Your browser, screen size and game progress are sent with it. Leave out personal details.</small>
+        <small>Your browser, screen size and game progress are published with it. Leave out names, contact and other personal details.</small>
         <button id="tfs-send" class="primary" type="submit">Send</button>
         <p id="tfs-status" role="status"></p>
       </form>
