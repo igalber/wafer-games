@@ -31,7 +31,9 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- There are no automated tests or linter.
+- `npm test`: type-checks the tests, then runs all of them (Playwright; about 2 minutes, as WebGL is drawn on the CPU). `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
+- `.github/workflows/test.yml` runs `npm test` on every pull request and on `main`. A pull request that changes behaviour adds or updates tests for it.
+- There is no linter.
 
 ## Code map
 
@@ -57,6 +59,8 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that both modes open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
+- `tests/unit/`: balance, flight, tweens, the report function, in Node; only for modules that do not touch the page when imported
+- `tests/browser/`: the real game, played through `window.game` and `window.olympics`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
 Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.

@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test';
+import {
+  ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT,
+  TOSS_BOOST, TRACKS, type TrackId, wavePlan, WEB, type WebNode, XRAY,
+} from '../../src/balance';
+
+const nodes: WebNode[] = [];
+/** Ids of everything that must be bought before a node. */
+const before = new Map<string, string[]>();
+(function collect(n: WebNode, path: string[]) {
+  nodes.push(n);
+  before.set(n.id, path);
+  for (const c of n.next) collect(c, [...path, n.id]);
+})(WEB, []);
+
+test.describe('upgrade web', () => {
+  test('every node has three nodes after it or none', () => {
+    for (const n of nodes) expect([0, 3], n.id).toContain(n.next.length);
+  });
+
+  test('has one node for every level of every track', () => {
+    const wanted = Object.entries(TRACKS).flatMap(([track, { gives }]) => gives.map((_, i) => `${track}${i + 1}`));
+    expect(nodes.map((n) => n.id).sort()).toEqual(wanted.sort());
+  });
+
+  test('can be started with the RAM of a short first run', () => {
+    expect(WEB.price).toBeLessThanOrEqual(8);
+    for (const n of nodes) expect(n.price, n.id).toBeGreaterThan(0);
+  });
+
+  test('a special wafer or weapon comes before its own improvements', () => {
+    const anywhere: TrackId[] = ['port', 'hoist', 'auto', 'servo', 'toss', 'align', 'yield', 'blast'];
+    for (const n of nodes) {
+      if (!anywhere.includes(n.track) && n.id !== `${n.track}1`) expect(before.get(n.id), n.id).toContain(`${n.track}1`);
+      if (n.track === 'blast') expect(before.get(n.id), n.id).toContain('explosive1');
+    }
+  });
+
+  test('every level has a value in the tables', () => {
+    const tables: Partial<Record<TrackId, number[][]>> = {
+      hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST], yield: [RAM_YIELD], blast: [BLAST_R],
+      explosive: [SPECIAL_LOT.explosive], ricochet: [SPECIAL_LOT.ricochet], sic: [SPECIAL_LOT.sic],
+      laser: [LASER.reload], xray: [XRAY.reload, XRAY.halfAngle], litho: [LITHO.reload, LITHO.each, LITHO.most],
+      cryo: [CHILL.time, CHILL.reload], killall: [KILL_ALL.reload],
+    };
+    for (const [track, lists] of Object.entries(tables)) {
+      for (const list of lists) expect(list.length, track).toBe(TRACKS[track as TrackId].gives.length + 1);
+    }
+  });
+
+  // Players have these saved. An id that disappears takes away an upgrade they paid for, so this list may only grow.
+  test('keeps the ids that players have saved', () => {
+    const saved = `servo1 port1 toss1 curtain1 bar1 mat1 hoist1 hoist2 auto1 port3 auto2 hoist3 port2 servo2 toss2 arm1 toss3 servo4 yield2 servo3
+      explosive1 blast1 ricochet1 ricochet2 sic1 sic2 cryo1 yield3 cryo2 blast2 explosive3 explosive2 yield1
+      laser1 laser2 xray1 xray2 litho1 laser3 litho2 killall1 servo5 toss4 xray3 align2 align1 ionizer1 align3 hoist4`.split(/\s+/);
+    expect(nodes.map((n) => n.id)).toEqual(expect.arrayContaining(saved));
+  });
+});
+
+test.describe('waves', () => {
+  test('get harder', () => {
+    let last = wavePlan(1);
+    expect(last.count).toBeGreaterThan(0);
+    for (let n = 2; n <= 60; n++) {
+      const plan = wavePlan(n);
+      expect(plan.speed, `speed of wave ${n}`).toBeGreaterThan(last.speed);
+      expect(plan.interval, `interval of wave ${n}`).toBeGreaterThan(0);
+      if (isBossWave(n)) continue; // A smaller crowd comes with a boss.
+      expect(plan.count, `size of wave ${n}`).toBeGreaterThan(last.count);
+      expect(plan.interval, `interval of wave ${n}`).toBeLessThanOrEqual(last.interval);
+      last = plan;
+    }
+  });
+
+  test('every 10th is a boss fight, and bosses get tougher', () => {
+    expect(Array.from({ length: 30 }, (_, i) => i + 1).filter(isBossWave)).toEqual([10, 20, 30]);
+    for (const n of [10, 20, 30, 40]) {
+      expect(bossPlan(n).name).toBeTruthy();
+      expect(bossPlan(n + 10).hp).toBeGreaterThan(bossPlan(n).hp);
+    }
+  });
+
+  test('start with plain walkers, and later bring every hazard', () => {
+    const kinds = (wave: number) => new Set(Array.from({ length: 3000 }, () => kindFor(wave)));
+    expect([...kinds(1)]).toEqual(['walker']);
+    expect([...kinds(20)].sort()).toEqual(['frozen', 'plasma', 'radiated', 'shocked', 'toxic', 'walker']);
+  });
+});

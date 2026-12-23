@@ -14,6 +14,7 @@ Play it at https://wafer-games.pages.dev/
     npm install
     npm run dev      # local development
     npm run build    # type-check and bundle to dist/
+    npm test         # unit and browser tests; once before: npx playwright install chromium
 
 **Open TFS** in the menu reports a bug or an idea: `functions/api/report.ts`, a Cloudflare Pages function, opens a GitHub issue labelled `player-report`.
 It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues.
