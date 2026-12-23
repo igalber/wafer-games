@@ -1,5 +1,5 @@
 import { test as plain } from '@playwright/test';
-import { expect, test } from './game';
+import { expect, loaded, test } from './game';
 
 const CAPTIONS = ['Aligning wafer', 'Carrier mapping in progress', 'Waiting for 200 ms delay', 'Loading error database', 'Connecting to host', 'Analyzing results'];
 
@@ -20,7 +20,7 @@ test('the loading screen covers the menu until the game is ready', async ({ page
   }, { intervals: [200] }).toBe(CAPTIONS.length);
   await expect(page.locator('#hud')).toHaveAttribute('inert');
   release();
-  await expect(page.locator('#loading')).toHaveCount(0);
+  await loaded(page);
   await page.click('#play-defense');
   await expect(page.locator('#tree')).toBeVisible();
 });
