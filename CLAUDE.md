@@ -7,16 +7,16 @@ A Three.js browser game (Vite + TypeScript, no framework). The player is the ZTT
 Two modes, chosen from the menu:
 
 - **Olympics**: only tossing wafers, for distance. Hitting a person in a bunny suit costs a penalty, and the body stays injured on the floor.
-- **Zombie attack**: the rules below. The owner wants roguelike mechanics here, with upgrades that carry into the next run after dying. Not built yet; the design is being discussed.
+- **Zombie attack**: the rules below. A run is a series of progressively harder waves; upgrades are bought in a tree before each run and are permanent. There is no shop during a run.
 
 1. The robot is fed FOUPs. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
 2. Zombies in bunny suits walk toward the robot. A single one reaching it is game over. They spawn progressively more.
-3. Each zombie hit is positive score, and earns money for upgrades:
-   - more load ports (up to 4)
-   - a second arm
-   - laser: a short burst that hits zombies, long reload
-   - X-ray: a very short burst, longer reload, wider hit zone
-   - golden wafer: the top wafer of each lot explodes on impact and hits the zombies around it
+3. Each zombie hit is positive score, and earns improvement points for the tree. The points have a semiconductor theme: RAM, in GB.
+   Branches of the tree:
+   - load ports: more ports (up to 4), faster hoist, automatic loading
+   - robot: arm speed, toss speed, second arm, aim correction
+   - special wafers: explosive, ricochet, silicon carbide (pierces), cryo (slows)
+   - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
 4. The wafers must have beautiful patterns.
 5. OHT carriers run back and forth overhead for atmosphere.
 
@@ -32,27 +32,29 @@ It must work with both touch and mouse.
 
 - `src/main.ts`: shell: menu, pause, choosing the mode, passing input and time to it, render loop
 - `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
-- `src/defense.ts`: Zombie attack: waves, shop, robot actions (`pick`, `toss`), HUD
+- `src/defense.ts`: Zombie attack: waves, robot actions (`pick`, `toss`), HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/suit.ts`: bunny suit geometry shared by `crew.ts` and `zombies.ts`
-- `src/balance.ts`: wave plan, reward, upgrade prices, weapon numbers
+- `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade tree (`TREE`) and what each level does
+- `src/progress.ts`: saved RAM and upgrade levels; `src/tree.ts`: the tree screen
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`; drawn with one `InstancedMesh` per body part
-- `src/weapons.ts`: laser, X-ray, explosion
+- `src/weapons.ts`: laser, X-ray, litho scanner, explosions
 - `src/fab.ts`: corridor, zones, distance marks
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
-Zombie attack phases: `ready → wave → cleared → shop → wave …`, and `over`. The first wave starts when the first wafer is picked.
+Zombie attack phases: `tree → ready → wave → cleared → wave …`, then `over → tree`. `reset()` applies the bought upgrades. The first wave starts when the first wafer is picked.
 Each station has its own state, `busy → load → closed → open`, independent of the robot, so FOUPs can be prepared while it works.
 
 ## Status (2026-12-23)
 
-Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, shop, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players reached waves 3 to 14 depending on speed and accuracy.
+Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
+Scripted players who buy the cheapest upgrade first go from wave 2-5 in the first run to wave 14-19 with the full tree, which takes them about 12 to 38 runs.
+A first run lasts 2 to 4 minutes, the longest ones 17.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
@@ -70,6 +72,6 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - Everything is procedural: no image, model or audio assets.
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
-- Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray.
+- Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray, 3 the litho scanner.
 - In dev builds `window.game` (Zombie attack) and `window.olympics` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
-- `localStorage`: `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).
+- `localStorage`: `wafer-games.progress` (RAM and upgrades; keep the ids in `UpgradeId` stable), `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).

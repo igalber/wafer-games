@@ -95,7 +95,7 @@ function clear() {
 /* ---------- Sequence ---------- */
 function start() {
   clear();
-  station = new Station(0, () => false);
+  station = new Station(0);
   crew = new Crew();
   root.add(station.root, station.rail, crew.root);
   best = readNumber(BEST_KEY);

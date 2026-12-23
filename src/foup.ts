@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lerp, tween } from './tween';
-import { goldParts, makeLot, Wafer, WAFER_R } from './wafer';
+import { makeLot, type SpecialKind, Wafer, WAFER_R } from './wafer';
 
 /** Wafer centre when docked, relative to the robot axis. */
 export const DOCK_X = -3.9;
@@ -28,8 +28,8 @@ export class Foup {
   readonly slots: { wafer: Wafer | null; hit: THREE.Mesh; y: number }[] = [];
   readonly door = new THREE.Group();
 
-  /** golden: the top wafer is an explosive one. */
-  constructor(index: number, golden: boolean) {
+  /** specials are put in from the top slot down; pace speeds up every movement. */
+  constructor(index: number, specials: SpecialKind[], private pace: number) {
     const color = FOUP_COLORS[index % FOUP_COLORS.length];
     const shell = new THREE.MeshPhysicalMaterial({
       color, transparent: true, opacity: 0.3, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false,
@@ -73,24 +73,23 @@ export class Foup {
       this.slots.push({ wafer, hit, y });
     });
     this.root.position.set(PARK_X, HANG_Y, 0);
-    if (golden) this.gild();
+    specials.forEach((kind, i) => this.slots[this.slots.length - 1 - i]?.wafer?.become(kind));
   }
-  gild() { this.slots[this.slots.length - 1].wafer?.gild(goldParts()); }
   get remaining() { return this.slots.filter((s) => s.wafer).length; }
 
   async open() {
     const x = this.door.position.x;
-    await tween(0.2, (k) => { this.door.position.x = x + 0.32 * k; });
-    await tween(0.4, (k) => { this.door.position.y = H / 2 - 1.62 * k; });
+    await tween(0.2 / this.pace, (k) => { this.door.position.x = x + 0.32 * k; });
+    await tween(0.4 / this.pace, (k) => { this.door.position.y = H / 2 - 1.62 * k; });
   }
   async close() {
     const { x, y } = this.door.position;
-    await tween(0.3, (k) => { this.door.position.y = lerp(y, H / 2, k); });
-    await tween(0.2, (k) => { this.door.position.x = lerp(x, D / 2, k); });
+    await tween(0.3 / this.pace, (k) => { this.door.position.y = lerp(y, H / 2, k); });
+    await tween(0.2 / this.pace, (k) => { this.door.position.x = lerp(x, D / 2, k); });
   }
   dock(inward: boolean) {
     const x = this.root.position.x, to = inward ? DOCK_X : PARK_X;
-    return tween(0.35, (k) => { this.root.position.x = lerp(x, to, k); });
+    return tween(0.35 / this.pace, (k) => { this.root.position.x = lerp(x, to, k); });
   }
   dispose() {
     this.root.removeFromParent();
@@ -106,7 +105,7 @@ export class Hoist {
   private belts: THREE.Mesh[] = [];
   private gripper = new THREE.Group();
 
-  constructor() {
+  constructor(private pace: number) {
     this.root.add(box(1.5, 0.7, 2, white, 0, RAIL_Y - 0.55, 0));
     this.root.add(box(1.52, 0.1, 2.02, new THREE.MeshBasicMaterial({ color: 0x5ad1ff }), 0, RAIL_Y - 0.75, 0));
     for (const z of [-0.35, 0.35]) {
@@ -130,7 +129,7 @@ export class Hoist {
   }
   /** Travels along the corridor, which runs in the given direction in the load port's own frame. */
   private travel(f: Foup, along: THREE.Vector3, from: number, to: number, dur: number, ease: (k: number) => number) {
-    return tween(dur, (k) => {
+    return tween(dur / this.pace, (k) => {
       const d = lerp(from, to, k);
       for (const o of [this.root, f.root]) {
         o.position.x = PARK_X + along.x * d;
@@ -141,15 +140,15 @@ export class Hoist {
   arrive(f: Foup, along: THREE.Vector3) { return this.travel(f, along, 110, 0, 1.3, (k) => 1 - (1 - k) ** 3); }
   leave(f: Foup, along: THREE.Vector3) { return this.travel(f, along, 0, 110, 0.9, (k) => k * k); }
   async lower(f: Foup) {
-    await tween(0.8, (k) => {
+    await tween(0.8 / this.pace, (k) => {
       f.root.position.y = lerp(HANG_Y, PORT_Y, k);
       this.setGrip(f.root.position.y);
     });
-    void tween(0.9, (k) => this.setGrip(lerp(PORT_Y, HANG_Y, k)));
+    void tween(0.9 / this.pace, (k) => this.setGrip(lerp(PORT_Y, HANG_Y, k)));
   }
   async raise(f: Foup) {
-    await tween(0.4, (k) => this.setGrip(lerp(HANG_Y, PORT_Y, k)));
-    await tween(0.6, (k) => {
+    await tween(0.4 / this.pace, (k) => this.setGrip(lerp(HANG_Y, PORT_Y, k)));
+    await tween(0.6 / this.pace, (k) => {
       f.root.position.y = lerp(PORT_Y, HANG_Y, k);
       this.setGrip(f.root.position.y);
     });

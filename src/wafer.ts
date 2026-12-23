@@ -237,28 +237,39 @@ function partsOf(d: Design) {
   if (!p) parts.set(d, p = [patternedMaterial(paint(d, d.hue + shift)), silicon]);
   return p;
 }
-let gold: THREE.Material[] | null = null;
-export function goldParts() {
-  if (!gold) {
-    const face = patternedMaterial(paint({ name: '', die: mems, w: 72, h: 72, hue: 45 }, 45));
-    face.color.set(0xffd76a);
-    face.emissive.set(0xc07800); // Strong enough to read as gold at the flat angle it is seen from.
+export type SpecialKind = 'explosive' | 'ricochet' | 'sic' | 'cryo';
+/** glow is strong enough to tell the kinds apart at the flat angle they are seen from. */
+const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number }> = {
+  explosive: { label: 'Explosive wafer: throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
+  ricochet: { label: 'Ricochet wafer: bounces to two more', die: photonics, hue: 315, color: 0xff9ae0, glow: 0xb0208a },
+  sic: { label: 'Silicon carbide wafer: cuts through a whole line', die: nand, hue: 130, color: 0xa8ffb0, glow: 0x138a3a },
+  cryo: { label: 'Cryo wafer: slows everyone around', die: microled, hue: 200, color: 0xb0ecff, glow: 0x1580c8 },
+};
+const specialParts = new Map<SpecialKind, THREE.Material[]>();
+function partsOfSpecial(kind: SpecialKind) {
+  let p = specialParts.get(kind);
+  if (!p) {
+    const { die, hue, color, glow } = SPECIALS[kind];
+    const face = patternedMaterial(paint({ name: '', die, w: 72, h: 72, hue }, hue));
+    face.color.set(color);
+    face.emissive.set(glow);
     face.iridescence = 0;
-    gold = [face, new THREE.MeshStandardMaterial({ color: 0xffc247, metalness: 1, roughness: 0.25, emissive: 0x9a5c00 })];
+    p = [face, new THREE.MeshStandardMaterial({ color, metalness: 0.6, roughness: 0.25, emissive: glow })];
+    specialParts.set(kind, p);
   }
-  return gold;
+  return p;
 }
 
 export class Wafer extends THREE.Mesh<THREE.BufferGeometry, THREE.Material[]> {
-  golden = false;
+  kind: SpecialKind | null = null;
   constructor(public label: string, material: THREE.Material[]) {
     super(waferGeo, material);
     this.castShadow = true;
   }
-  gild(material: THREE.Material[]) {
-    this.golden = true;
-    this.label = 'Golden wafer: explodes on impact';
-    this.material = material;
+  become(kind: SpecialKind) {
+    this.kind = kind;
+    this.label = SPECIALS[kind].label;
+    this.material = partsOfSpecial(kind);
   }
 }
 

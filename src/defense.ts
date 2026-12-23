@@ -1,30 +1,31 @@
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { BLAST_R, reward, UPGRADES, type UpgradeId, wavePlan } from './balance';
+import { ASSIST, BLAST_R, CHILL, HOIST_PACE, KINDS, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
 import { HALF_WIDTH } from './fab';
-import { FLAT, launch, stepFlight } from './flight';
+import { aimAt, FLAT, launch, stepFlight } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
 import { Traffic } from './oht';
+import { gb, progress } from './progress';
 import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
 import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, shared, TAP_PX } from './stage';
-import { MAX_STATIONS, Station } from './station';
+import { Station } from './station';
 import { cancelTweens, easeIn, updateTweens, wait } from './tween';
-import { Debris, Wafer, WAFER_R } from './wafer';
-import { explode, Weapons } from './weapons';
+import { tree } from './tree';
+import { Debris, type SpecialKind, Wafer, WAFER_R } from './wafer';
+import { COLD, explode, FIRE, Weapons } from './weapons';
 import { type Cause, REACH, turn, type Zombie, Zombies } from './zombies';
 
 const ui = {
-  wave: $('wave'), score: $('score'), cash: $('cash'), best: $('best'), ...shared,
+  wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,
   banner: $('banner'), pops: $('pops'), flash: $('flash'),
-  laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement,
-  shop: $('shop'), shopTitle: $('shop-title'), shopCash: $('shop-cash'), items: $('items'), next: $('next'),
-  over: $('over'), overText: $('over-text'), again: $('again'),
+  laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement,
+  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), again: $('again'),
 };
 
 const robot = new Robot();
 const zombies = new Zombies();
 const traffic = new Traffic(7.2, -7.2);
-const weapons = new Weapons(zombies, kill);
+const weapons = new Weapons(zombies, hit);
 /** Shows where a swipe will send the wafer. */
 const aimLine = new THREE.Mesh(
   new THREE.PlaneGeometry(0.35, 60).rotateX(-Math.PI / 2).translate(0, 0.05, -33),
@@ -37,19 +38,21 @@ const effects = new THREE.Group();
 root.add(zombies.root, traffic.root, robot.root, weapons.root, aimLine, effects);
 
 /* ---------- State ---------- */
-/** ready: before the first wafer is picked, no zombies yet; shop: between waves. */
-type Phase = 'ready' | 'wave' | 'cleared' | 'shop' | 'over';
-let phase: Phase = 'ready';
+/** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
+type Phase = 'tree' | 'ready' | 'wave' | 'cleared' | 'over';
+let phase: Phase = 'tree';
 let wave = 1;
 let toSpawn = 0, spawnIn = 0;
-let score = 0, cash = 0, kills = 0;
-let owned: Record<UpgradeId, number>;
+let score = 0, kills = 0;
+/** RAM earned in this run, in GB. It is banked as it comes in. */
+let earned = 0;
 let stations: Station[] = [];
 let robotBusy = false;
 let queued: { station: Station; slot: number } | null = null;
 let hovered: Wafer | null = null;
 let shake = 0;
-type Flight = { wafer: Wafer; v: THREE.Vector3 };
+/** struck: everyone this wafer has already hit. */
+type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie> };
 let flights: Flight[] = [];
 let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
@@ -59,7 +62,7 @@ let best = readNumber(BEST_KEY);
 function refresh() {
   ui.wave.textContent = String(wave);
   ui.score.textContent = String(score);
-  ui.cash.textContent = ui.shopCash.textContent = `$${cash}`;
+  ui.ram.textContent = gb(earned);
   ui.best.textContent = String(Math.max(best, score));
 }
 function banner(text: string) {
@@ -69,10 +72,11 @@ function banner(text: string) {
   ui.banner.classList.add('show');
 }
 function hintText() {
-  if (phase === 'shop' || phase === 'over' || phase === 'cleared') return '';
+  if (phase === 'tree' || phase === 'over') return '';
   if (hovered) return hovered.label;
   if (!robotBusy && robot.loaded >= 0) {
-    if (robot.arms[robot.loaded].wafer!.golden) return 'Golden wafer! Swipe at a crowd';
+    const held = robot.arms[robot.loaded].wafer!;
+    if (held.kind) return held.label;
     return wave === 1 ? 'Swipe toward a zombie: faster flies farther' : '';
   }
   if (wave > 1 || robotBusy) return '';
@@ -83,12 +87,21 @@ function hintText() {
   return '';
 }
 
+function earn(ram: number) {
+  earned += ram;
+  progress.earn(ram);
+  refresh();
+}
+
 /* ---------- Game flow ---------- */
+/** Special wafers that every lot of this run holds, from the top down. */
+const loadout = () => (['explosive', 'ricochet', 'sic', 'cryo'] as SpecialKind[]).flatMap((k) => Array<SpecialKind>(progress.level(k)).fill(k));
 function addStation() {
-  const s = new Station(stations.length, () => owned.gold > 0);
+  const s = new Station(stations.length, { specials: loadout(), pace: HOIST_PACE[progress.level('hoist')], auto: progress.level('auto') });
   stations.push(s);
   root.add(s.root, s.rail);
 }
+/** Clears the floor and sets up the robot with the upgrades bought so far. */
 function reset() {
   cancelTweens(); // Abandons every running sequence.
   for (const s of stations) s.dispose();
@@ -102,31 +115,44 @@ function reset() {
   ui.banner.classList.remove('show');
   zombies.clear();
   robot.reset();
-  weapons.reset();
-  owned = { port: 0, arm: 0, laser: 0, xray: 0, gold: 0 };
+  robot.dual = progress.level('arm') > 0;
+  robot.pace = SERVO_PACE[progress.level('servo')];
+  weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'));
   robotBusy = false;
   queued = hovered = null;
-  score = cash = kills = toSpawn = 0;
+  score = earned = kills = toSpawn = 0;
   wave = 1;
-  phase = 'ready';
-  ui.over.hidden = ui.shop.hidden = true;
+  phase = 'tree';
+  ui.over.hidden = true;
+  tree.close();
   document.body.classList.remove('lost');
-  addStation();
+  for (let i = 0; i <= progress.level('port'); i++) addStation();
   refresh();
+}
+function openTree() {
+  reset();
+  tree.open();
+}
+function startRun() {
+  reset();
+  phase = 'ready';
 }
 function startWave() {
   phase = 'wave';
   toSpawn = wavePlan(wave).count;
   spawnIn = 0.5;
-  ui.shop.hidden = true;
   banner(`Wave ${wave}`);
   sfx.alarm();
   refresh();
 }
+function kindFor({ runners, brutes }: ReturnType<typeof wavePlan>) {
+  const r = Math.random();
+  return r < brutes ? 'brute' : r < brutes + runners ? 'runner' : 'walker';
+}
 function runWave(dt: number) {
   const plan = wavePlan(wave);
   spawnIn -= dt;
-  if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed)) {
+  if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(plan))) {
     toSpawn--;
     spawnIn = plan.interval * (0.6 + Math.random() * 0.8);
     if (Math.random() < 0.4) sfx.groan();
@@ -137,20 +163,17 @@ function runWave(dt: number) {
 }
 async function clearWave() {
   phase = 'cleared';
-  banner(`Wave ${wave} cleared`);
+  const bonus = waveBonus(wave);
+  earn(bonus);
+  banner(`Wave ${wave} cleared, +${gb(bonus)}`);
   sfx.chime();
-  await wait(1.6);
-  phase = 'shop';
-  ui.shopTitle.textContent = `Wave ${wave} cleared`;
+  await wait(3);
   wave++;
-  ui.next.textContent = `Start wave ${wave}`;
-  drawShop();
-  ui.shop.hidden = false;
-  refresh();
+  startWave();
 }
 function gameOver() {
   phase = 'over';
-  weapons.laser.burst = 0;
+  weapons.cease();
   swipe = null;
   aimLine.visible = false;
   shake = 0.6;
@@ -162,53 +185,26 @@ function gameOver() {
     saveNumber(BEST_KEY, best);
   }
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
+  ui.overRam.textContent = `+${gb(earned)} of RAM`;
   refresh();
   void wait(1.8).then(() => { ui.over.hidden = false; });
 }
 
-/* ---------- Upgrades ---------- */
-function drawShop() {
-  ui.items.replaceChildren(...UPGRADES.map((u) => {
-    const level = owned[u.id], price = u.prices[level];
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.disabled = price === undefined || price > cash;
-    const add = (tag: string, text: string) => {
-      const e = document.createElement(tag);
-      e.textContent = text;
-      b.append(e);
-    };
-    add('b', u.id === 'port' ? `${u.name} (${level + 1} of ${MAX_STATIONS})` : u.name);
-    add('em', price === undefined ? 'Owned' : `$${price}`);
-    add('span', u.about);
-    b.classList.toggle('owned', price === undefined);
-    b.addEventListener('click', () => buy(u.id));
-    return b;
-  }));
-}
-function buy(id: UpgradeId) {
-  const price = UPGRADES.find((u) => u.id === id)!.prices[owned[id]];
-  if (phase !== 'shop' || price === undefined || price > cash) return;
-  cash -= price;
-  owned[id]++;
-  sfx.buy();
-  if (id === 'port') addStation();
-  else if (id === 'arm') robot.dual = true;
-  else if (id === 'laser') weapons.laser.root.visible = true;
-  else if (id === 'xray') weapons.xray.root.visible = true;
-  else for (const s of stations) s.foup.gild();
-  refresh();
-  drawShop();
-}
-
 /* ---------- Zombies going down ---------- */
 const v3 = new THREE.Vector3();
-function kill(z: Zombie, cause: Cause, dir?: THREE.Vector2) {
-  const points = reward(z.distance);
+function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
+  if (cause === 'litho') sfx.expose();
+  z.hp -= damage;
+  if (z.hp > 0) {
+    z.stagger();
+    return;
+  }
+  const { score: factor, ram } = KINDS[z.kind];
+  const points = Math.round(reward(z.distance) * factor);
   zombies.drop(z, dir ?? new THREE.Vector2(z.position.x, z.position.z), cause);
   kills++;
   score += points;
-  cash += points;
+  earn(ram);
   sfx.down();
   v3.copy(z.position).setY(5.4).project(camera);
   const pop = document.createElement('i');
@@ -223,10 +219,13 @@ function flash(color: string) {
   ui.flash.style.background = color;
   ui.flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
 }
-function fire(which: 'laser' | 'xray') {
+const WEAPONS = ['laser', 'xray', 'litho'] as const;
+function fire(which: (typeof WEAPONS)[number]) {
   if (phase !== 'wave') return;
   if (which === 'laser') {
     if (weapons.fireLaser()) sfx.laser(weapons.laser.burst);
+  } else if (which === 'litho') {
+    if (weapons.fireLitho()) sfx.litho(weapons.litho.burst);
   } else if (weapons.fireXray()) {
     sfx.xray();
     flash('#9fefff');
@@ -275,7 +274,7 @@ function runQueue() {
 }
 /** Nudges the throw onto a zombie that is nearly in line. */
 function assist(yaw: number) {
-  let off = 0.08;
+  let off = ASSIST[progress.level('align')];
   let result = yaw;
   for (const z of zombies.walking) {
     if (!z.exposed) continue;
@@ -298,8 +297,8 @@ async function toss(power: number, loft: number, aim: number) {
   arm.wafer = null;
   root.attach(wafer);
   const v = new THREE.Vector3();
-  launch(v, power, loft, yaw, FLAT);
-  flights.push({ wafer, v });
+  launch(v, power, loft, yaw, FLAT, TOSS_BOOST[progress.level('toss')]);
+  flights.push({ wafer, v, struck: new Set() });
   void robot.move({ [reach]: HOME_R }, 0.3);
   robotBusy = false;
   runQueue();
@@ -311,25 +310,45 @@ function shatter({ wafer, v }: Flight, normal: THREE.Vector3) {
   debris.push(pile);
   if (debris.length > MAX_DEBRIS) debris.shift()!.dispose();
   sfx.shatter();
-  if (!wafer.golden) return;
-  const at = wafer.position;
-  sfx.boom();
-  shake = 0.5;
-  explode(effects, at.clone(), BLAST_R);
   if (phase === 'over') return;
-  for (const z of [...zombies.walking]) {
-    const dir = new THREE.Vector2(z.position.x - at.x, z.position.z - at.z);
-    if (dir.length() < BLAST_R) kill(z, 'blast', dir);
+  const at = wafer.position;
+  if (wafer.kind === 'explosive') {
+    sfx.boom();
+    shake = 0.5;
+    explode(effects, at.clone(), BLAST_R, FIRE);
+    for (const { z, dir } of around(at, BLAST_R)) hit(z, 3, 'blast', dir);
+  } else if (wafer.kind === 'cryo') {
+    sfx.freeze();
+    explode(effects, at.clone(), CHILL.radius, COLD);
+    for (const { z } of around(at, CHILL.radius)) z.chill = CHILL.time;
   }
+}
+function around(at: THREE.Vector3, radius: number) {
+  return zombies.walking
+    .map((z) => ({ z, dir: new THREE.Vector2(z.position.x - at.x, z.position.z - at.z) }))
+    .filter(({ dir }) => dir.length() < radius);
+}
+/** Sends a ricochet wafer on to the closest zombie it has not hit yet. Returns false when there is none. */
+function bounce(f: Flight) {
+  const p = f.wafer.position;
+  if (f.struck.size > RICOCHET.bounces) return false;
+  const next = around(p, RICOCHET.range).filter(({ z }) => z.exposed && !f.struck.has(z)).sort((a, b) => a.dir.length() - b.dir.length())[0];
+  if (!next) return false;
+  aimAt(f.v, p, next.z.position, RICOCHET.speed);
+  sfx.bounce();
+  return true;
 }
 /** Returns whether the wafer is still in the air. */
 function fly(f: Flight, dt: number) {
   const p = f.wafer.position;
   stepFlight(p, f.v, dt);
   f.wafer.rotateY(13 * dt);
-  const victim = phase === 'over' ? undefined : zombies.touching(p);
+  const victim = phase === 'over' ? undefined : zombies.touching(p, f.struck);
   if (victim) {
-    kill(victim, 'wafer', new THREE.Vector2(f.v.x, f.v.z));
+    const { kind } = f.wafer;
+    f.struck.add(victim);
+    hit(victim, kind === 'sic' ? 3 : 1, 'wafer', new THREE.Vector2(f.v.x, f.v.z));
+    if (kind === 'sic' || (kind === 'ricochet' && bounce(f))) return true;
     shatter(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize());
   } else if (p.y <= 0.03) {
     p.y = 0.03;
@@ -387,7 +406,7 @@ function move(e: PointerEvent) {
     if (aimLine.visible) aimLine.rotation.y = -headingOf(dx, dy);
     return;
   }
-  if (e.pointerType !== 'mouse' || phase === 'over') return;
+  if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
   const s = stationAt(e);
   hovered = s?.state === 'open' ? s.foup.slots[slotAt(e, s)]?.wafer ?? null : null;
   canvas.style.cursor = s && s.state !== 'busy' ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
@@ -401,7 +420,7 @@ function up(e: PointerEvent) {
   const path = swipe;
   swipe = null;
   aimLine.visible = false;
-  if (phase === 'over') return;
+  if (phase === 'over' || phase === 'tree') return;
   const { dx, dy, speed } = readSwipe(path, sampleOf(e));
   if (Math.hypot(dx, dy) < TAP_PX) {
     const s = stationAt(e);
@@ -411,16 +430,14 @@ function up(e: PointerEvent) {
   if (dy > -TAP_PX) return;
   void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy));
 }
-for (const which of ['laser', 'xray'] as const) {
+for (const which of WEAPONS) {
   ui[which].addEventListener('click', () => {
     fire(which);
     ui[which].blur();
   });
 }
-ui.next.addEventListener('click', () => {
-  if (phase === 'shop') startWave();
-});
-ui.again.addEventListener('click', reset);
+$('run').addEventListener('click', startRun);
+ui.again.addEventListener('click', openTree);
 
 /** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
@@ -436,9 +453,10 @@ function autoStep() {
   }
 }
 function key(k: string) {
-  if (phase === 'over' || phase === 'shop') return;
+  if (phase === 'over' || phase === 'tree') return;
   if (k === '1') fire('laser');
   else if (k === '2') fire('xray');
+  else if (k === '3') fire('litho');
   else if (k === ' ' || k === 'Enter') autoStep();
 }
 
@@ -475,24 +493,23 @@ function drawHud() {
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
   ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && !robotBusy && robot.loaded >= 0 && !swipe);
-  for (const which of ['laser', 'xray'] as const) {
+  for (const which of WEAPONS) {
     const t = weapons[which], b = ui[which];
-    b.hidden = !t.owned || phase === 'over' || phase === 'shop';
+    b.hidden = !t.level || phase === 'over' || phase === 'tree';
     b.disabled = !t.ready;
     b.style.setProperty('--charge', String(1 - t.cool / t.reload));
   }
 }
 
-export const defense: Mode = { root, hud: $('hud-defense'), start: reset, stop: reset, update, resize, down, move, up, cancel, key };
+export const defense: Mode = { root, hud: $('hud-defense'), start: openTree, stop: reset, update, resize, down, move, up, cancel, key };
 
 // Lets a script play faster than real time, to check the balance and take screenshots.
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye, look, autoStep, toss, fire, buy, startWave, reset, robot, weapons, zombies, owned: () => owned,
+      update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, robot, weapons, zombies, progress, tree,
       get stations() { return stations; },
-      get state() { return { phase, wave, score, cash, kills, toSpawn, walking: zombies.walking.length }; },
-      set cash(n: number) { cash = n; refresh(); },
+      get state() { return { phase, wave, score, earned, kills, toSpawn, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
     },
   });

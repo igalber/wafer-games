@@ -77,6 +77,8 @@ class Arm {
 export class Robot {
   readonly root = new THREE.Group();
   readonly pose: Pose = { z: HOME_Z, theta: 0, r0: HOME_R, r1: HOME_R };
+  /** Speed factor for every move. */
+  pace = 1;
   readonly arms = [new Arm(1), new Arm(-1)];
   private turret = new THREE.Group();
   private post = mesh(new THREE.CylinderGeometry(0.3, 0.3, ARM_GAP, 32), steel, ARM_GAP / 2);
@@ -117,7 +119,7 @@ export class Robot {
   /** Only the given axes are driven, so moves on different axes can overlap. */
   move(to: Partial<Pose>, dur: number, ease = inOut) {
     const from = { ...this.pose };
-    return tween(dur, (k) => {
+    return tween(dur / this.pace, (k) => {
       for (const axis of Object.keys(to) as (keyof Pose)[]) this.pose[axis] = lerp(from[axis], to[axis]!, k);
       this.apply();
     }, ease);

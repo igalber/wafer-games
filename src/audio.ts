@@ -75,6 +75,10 @@ export const sfx = {
   boom: () => { tone('sine', 120, 26, 0.9, 1.1); noise(240, 1, 2.2); noise(1500, 0.35, 0.8); },
   laser: (dur: number) => { tone('sawtooth', 920, 640, dur, 0.09); tone('square', 1840, 1300, dur, 0.04); noise(3000, dur, 0.3); },
   xray: () => { tone('sine', 60, 2400, 0.3, 0.25); tone('square', 2400, 90, 0.6, 0.1, 0.25); noise(6000, 0.5, 0.5); },
+  litho: (dur: number) => { tone('square', 70, 70, dur, 0.06); tone('sine', 2100, 2600, dur, 0.05); },
+  expose: () => { tone('square', 1500, 500, 0.09, 0.09); noise(4200, 0.08, 0.4); },
+  freeze: () => { noise(3800, 0.9, 1); tone('sine', 1800, 300, 0.8, 0.12); },
+  bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
   alarm: () => { for (let i = 0; i < 3; i++) tone('square', 520, 390, 0.28, 0.07, i * 0.36); },
   over: () => {

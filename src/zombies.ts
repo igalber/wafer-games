@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CHILL, KINDS, type ZombieKind } from './balance';
 import { HALF_WIDTH } from './fab';
 import { ARM, HEIGHT, HIP, LEG, makeSuit, part, SHOULDER, suitMat } from './suit';
 
@@ -40,7 +41,7 @@ const joint = (parent: THREE.Object3D, x = 0, y = 0) => {
 };
 
 /** What dropped a zombie: decides how the body flies and looks. */
-export type Cause = 'wafer' | 'blast' | 'laser' | 'xray';
+export type Cause = 'wafer' | 'blast' | 'laser' | 'xray' | 'litho';
 
 export class Zombie {
   private root = new THREE.Object3D();
@@ -52,10 +53,13 @@ export class Zombie {
   private shins = this.legs.map((l) => joint(l, 0, -LEG));
   /** Joints in the order of Zombies.parts. */
   readonly joints = [[this.torso], [this.head], [this.head], this.arms, this.fores, this.legs, this.shins];
-  readonly color = new THREE.Color().setHSL(rnd(0.12, 0.3), rnd(0.05, 0.25), rnd(0.72, 0.92));
+  readonly color = new THREE.Color();
+  hp: number;
+  /** Seconds left of being slowed by cold. */
+  chill = 0;
   readonly position = this.root.position;
   private lane: number;
-  private pace = rnd(0.85, 1.2);
+  private pace: number;
   private gait = rnd(0, 6);
   private limp = rnd(0.2, 0.8);
   private reach = [rnd(-1.65, -1.2), rnd(-1.65, -1.2)];
@@ -67,9 +71,18 @@ export class Zombie {
   private push = new THREE.Vector2();
   private hop = 0;
 
-  constructor(private speed: number) {
+  constructor(private speed: number, readonly kind: ZombieKind) {
+    this.hp = KINDS[kind].hp;
+    this.pace = KINDS[kind].pace * rnd(0.85, 1.15);
+    if (kind === 'runner') {
+      this.limp = 0;
+      this.color.setHSL(rnd(0.11, 0.14), 0.95, 0.62);
+    } else if (kind === 'brute') this.color.setHSL(rnd(0.98, 1), 0.6, 0.42);
+    else this.color.setHSL(rnd(0.12, 0.3), rnd(0.05, 0.25), rnd(0.72, 0.92));
     this.root.rotation.order = 'YXZ';
     this.root.scale.setScalar(rnd(0.93, 1.05));
+    // Wide rather than tall, to fit under the hanging FOUPs.
+    if (kind === 'brute') this.root.scale.set(1.5, 1.08, 1.45);
     const side = Math.random() < 0.5 ? -1 : 1;
     this.lane = side * rnd(1, 8);
     // They come out through the tool line at the side, so nobody pops into view.
@@ -79,7 +92,14 @@ export class Zombie {
   /** Out from between the tools, where a wafer or a beam can reach. */
   get exposed() { return Math.abs(this.position.x) < HALF_WIDTH - 0.4; }
   get distance() { return Math.hypot(this.position.x, this.position.z); }
+  get girth() { return this.kind === 'brute' ? 1.4 : 1; }
   get gone() { return this.down > LIE_TIME + SINK_TIME; }
+
+  /** Survives a blow: pushed back and lit up for a moment. */
+  stagger() {
+    this.flash = 0.18;
+    this.position.z -= 1.6;
+  }
 
   /** dir is the horizontal direction of the blow. */
   fell(dir: THREE.Vector2, cause: Cause) {
@@ -87,11 +107,16 @@ export class Zombie {
     this.push.copy(dir).normalize();
     this.hop = cause === 'blast' ? rnd(2.5, 4.5) : 0;
     if (cause === 'laser' || cause === 'blast') this.color.multiplyScalar(0.25);
-    if (cause === 'xray') this.flash = 0.5;
+    if (cause === 'xray' || cause === 'litho') this.flash = 0.5;
   }
 
   walk(dt: number) {
     const p = this.position;
+    this.flash = Math.max(0, this.flash - dt);
+    if (this.chill > 0) {
+      this.chill -= dt;
+      dt *= CHILL.pace;
+    }
     // First out to the lane, then straight for the robot.
     const entering = Math.abs(p.x) > Math.abs(this.lane);
     const yaw = entering ? Math.atan2(-Math.sign(p.x), 0.6) : Math.atan2(-p.x, -p.z);
@@ -149,8 +174,8 @@ export class Zombie {
     pose(this.arms[1], -0.1, 0, 1.6);
     for (const f of this.fores) pose(f, -0.3 - twitch * 0.5);
   }
-  /** Tint for this frame: an X-ray victim lights up for a moment. */
-  tint(out: THREE.Color) { return this.flash > 0 ? out.setRGB(0.5, 3, 4) : out.copy(this.color); }
+  /** Tint for this frame. */
+  tint(out: THREE.Color) { return this.flash > 0 ? out.setRGB(0.5, 3, 4) : this.chill > 0 ? out.setRGB(0.35, 0.8, 1.5) : out.copy(this.color); }
   updateMatrix() { this.root.updateMatrixWorld(true); }
 }
 
@@ -173,17 +198,18 @@ export class Zombies {
   });
 
   /** Returns false when the floor is full; try again later. */
-  spawn(speed: number) {
+  spawn(speed: number, kind: ZombieKind) {
     if (this.walking.length >= CAP - MAX_BODIES) return false;
-    this.walking.push(new Zombie(speed));
+    this.walking.push(new Zombie(speed, kind));
     return true;
   }
   clear() { this.walking = []; this.bodies = []; }
 
-  /** The zombie a wafer at p is touching. */
-  touching(p: THREE.Vector3) {
+  /** The zombie a wafer at p is touching, apart from those in skip. */
+  touching(p: THREE.Vector3, skip: Set<Zombie>) {
     if (p.y > HEIGHT) return undefined;
-    return this.walking.find((z) => z.exposed && Math.hypot(z.position.x - p.x, z.position.z - p.z) < HIT_R);
+    return this.walking.find((z) => z.exposed && !skip.has(z)
+      && Math.hypot(z.position.x - p.x, z.position.z - p.z) < HIT_R * z.girth);
   }
   drop(z: Zombie, dir: THREE.Vector2, cause: Cause) {
     this.walking = this.walking.filter((o) => o !== z);
