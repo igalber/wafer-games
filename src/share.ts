@@ -13,8 +13,11 @@ const WHATSAPP = icon('<path fill="#25d366" d="M17.472 14.382c-.297-.149-1.758-.
 const LINK = line('M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19');
 const CHECK = line('M4 12.5l5.5 5.5L20 6.5');
 
-/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. */
-export function shareButtons(row: HTMLElement, text: () => string) {
+/** Opens WhatsApp with a text and the address. A link like this cannot carry a picture. */
+const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${SITE_URL}`)}`, '_blank', 'noopener');
+
+/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it. */
+export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (text: string) => void = openWhatsApp) {
   const add = (way: string, click: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -26,7 +29,7 @@ export function shareButtons(row: HTMLElement, text: () => string) {
     // Small screens show only the icon; the name stays there for screen readers.
     return (picture: string, name: string) => { b.innerHTML = `${picture}<b>${name}</b>`; };
   };
-  add('whatsapp', () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text()} ${SITE_URL}`)}`, '_blank', 'noopener'))(WHATSAPP, 'WhatsApp');
+  add('whatsapp', () => whatsApp(text()))(WHATSAPP, 'WhatsApp');
   const show = add('link', async () => {
     try {
       await navigator.clipboard.writeText(SITE_URL);
@@ -43,20 +46,64 @@ export function shareButtons(row: HTMLElement, text: () => string) {
 const dialog = $('share') as HTMLDialogElement;
 const picture = $('share-picture') as HTMLImageElement;
 const save = $('share-save') as HTMLAnchorElement;
+const hint = $('share-hint');
 let message = '';
+let file: File;
 
-/** Shows the picture of a result with the share buttons and a link that saves it. */
+/**
+ * How the picture gets into WhatsApp. Only the system share sheet can hand over a file, and on phones WhatsApp is in it.
+ * Computers often have no WhatsApp there, so the picture is copied, to be pasted into the chat.
+ */
+type Way = 'sheet' | 'paste' | 'attach';
+const HINTS: Record<Way, string> = {
+  sheet: 'To send the picture, tap the WhatsApp button, then choose WhatsApp in the share menu.',
+  paste: 'The WhatsApp button also copies the picture. Paste it into the chat.',
+  attach: 'To send the picture on WhatsApp, save it and attach it to the chat.',
+};
+let way: Way = 'attach';
+function setWay(w: Way) {
+  way = w;
+  hint.textContent = HINTS[w];
+}
+function bestWay(): Way {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return 'sheet';
+  return 'ClipboardItem' in window && navigator.clipboard ? 'paste' : 'attach';
+}
+
+async function sendPicture(text: string) {
+  if (way === 'sheet') {
+    try {
+      // The address goes in the text, because many apps drop a separate one when there is a file.
+      await navigator.share({ files: [file], text: `${text} ${SITE_URL}` });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setWay('attach'); // An AbortError is the player closing the sheet.
+    }
+    return;
+  }
+  if (way === 'paste') {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]); // Before the new tab takes the focus, which copying needs.
+    } catch {
+      setWay('attach');
+    }
+  }
+  openWhatsApp(text);
+}
+
+/** Shows the picture of a result with the share buttons and a link that saves it. The picture is ready before a button is pressed, because browsers only allow sharing right after a press. */
 export async function shareResult(result: Result, text: string) {
   const blob = await drawCard(result, SITE_URL.replace(/^https?:\/\/|\/$/g, ''));
   if (!blob || dialog.open) return;
   message = text;
+  file = new File([blob], 'wafer-games.png', { type: blob.type });
+  setWay(bestWay());
   URL.revokeObjectURL(picture.src);
   picture.src = save.href = URL.createObjectURL(blob);
   picture.alt = `${result.mode}. ${result.label}: ${result.value}`;
   dialog.showModal();
 }
 save.addEventListener('click', () => track('share', { way: 'picture' }));
-shareButtons($('share-link'), () => message);
+shareButtons($('share-link'), () => message, (text) => void sendPicture(text));
 $('share-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.

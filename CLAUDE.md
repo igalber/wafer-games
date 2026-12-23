@@ -97,7 +97,7 @@ Every achievement has been earned in a test, but in staged scenes: how hard they
 A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
 In Practice, scripted throws hit, miss and count correctly; how hard it is for people is not known.
-Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
+Not yet checked: sound, real touch devices, the real share sheet (tests replace it) and whether WhatsApp keeps the text next to the picture, frame rate on phones, balance with real people.
 The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connected to the repository, deploys it on a push to `main`.
 
 ## Conventions and gotchas
@@ -109,7 +109,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Animate with `await robot.move(...)` or `tween(...)`, which run on the render loop, not `setTimeout`. `reset()` calls `cancelTweens()`, which abandons every waiting sequence, so sequences must only wait on tweens.
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
-- The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A link cannot carry a picture, so WhatsApp shows the `og:` preview; players save the result picture from the dialog (Save image) and attach it themselves.
+- The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A `wa.me` link cannot carry a picture, so from the menu WhatsApp shows the `og:` preview. For a result the WhatsApp button sends the picture itself: on touch devices through the system share sheet, where the player picks WhatsApp; on computers it is copied, to be pasted into the chat; where neither works, the player saves and attaches it.
 - Starting the game blocks the main thread, so the loading screen may only animate `opacity` and `transform` in CSS; a caption changed by script would freeze. For another caption, add an `li` and adjust the timing in `style.css` (6 captions of 1.1 s).
 - Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is private, so players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
 - Play statistics need the D1 binding `DB` and the secret `STATS_KEY` in Cloudflare Pages (see `README.md`). They are sent only from the `og:url` address, so not in development. What a player has reached goes with every event and overwrites the row in `players`, so achievements and upgrades have no events of their own. A new event name must also be added to `NAMES` in the function.
