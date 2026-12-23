@@ -31,6 +31,7 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 
 | File | What it holds |
 | --- | --- |
+| `src/boot.ts` | Loading screen, then starts the game |
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
 | `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |

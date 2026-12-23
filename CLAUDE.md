@@ -51,6 +51,7 @@ It must work with both touch and mouse.
 
 ## Code map
 
+- `src/boot.ts`: entry point: the loading screen (markup and captions in `index.html`), then loads `main.ts` and waits for its `ready`
 - `src/main.ts`: shell: menu, pause, choosing the mode, passing input and time to it, render loop
 - `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
 - `src/cell.ts`: `Cell`, used by every mode: the robot with its load ports, `pick` and `toss`; its `reset()` applies the game-wide upgrades
@@ -105,6 +106,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Stations are rotated groups that share one local frame, with the FOUP on the -X side.
 - An Olympics lot of 8 wafers ends in the `done` state with the `#lot` panel; the next lot starts from its button, or Space.
 - The owner wants only two ways to share: WhatsApp and Copy link (icons without text on small screens). A link cannot carry a picture, so WhatsApp shows the `og:` preview; players save the result picture from the dialog (Save image) and attach it themselves.
+- Starting the game blocks the main thread, so the loading screen may only animate `opacity` and `transform` in CSS; a caption changed by script would freeze. For another caption, add an `li` and adjust the timing in `style.css` (6 captions of 1.1 s).
 - Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is private, so players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label. `npm run dev` does not run it.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.

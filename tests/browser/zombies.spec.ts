@@ -1,5 +1,5 @@
 import { WEB, type WebNode } from '../../src/balance';
-import { expect, open, pass, play, state, test } from './game';
+import { expect, loaded, open, pass, play, state, test } from './game';
 
 test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept', { tag: '@critical' }, async ({ page }) => {
   await open(page);
@@ -22,6 +22,7 @@ test('a run ends when a zombie arrives, and its RAM buys an upgrade that is kept
   expect(banked).toBe(end.earned);
   await page.click('#buy');
   await page.reload();
+  await loaded(page);
   const kept = await page.evaluate(() => {
     const { progress } = (window as any).game;
     return { ram: progress.ram, count: progress.count, servo: progress.level('servo') };

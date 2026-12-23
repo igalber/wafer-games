@@ -39,6 +39,12 @@ export async function open(page: Page, saved?: { ram: number; owned: string[] })
   // Only if there is none yet, so that a reload keeps what the game saved.
   if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress'] ??= s; }, JSON.stringify(saved));
   await page.goto('/');
+  await loaded(page);
+}
+
+/** Waits until the loading screen is gone; `window.game` does not exist before that. Also needed after a reload. */
+export async function loaded(page: Page) {
+  await expect(page.locator('#loading')).toHaveCount(0);
   await expect(page.locator('#menu')).toBeVisible();
 }
 
