@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { renderer, scene } from './stage';
+import { renderer, scene, tools } from './stage';
 import { plainLot } from './wafer';
 
 /* The picture of a result that players share: a photo of the fab as they left it, with the score over it. */
@@ -37,6 +37,7 @@ function photo(g: CanvasRenderingContext2D, eye: THREE.Vector3, look: THREE.Vect
   const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
+  tools.focus(lens); // The next frame of the game sets it back.
   renderer.render(scene, lens);
   g.drawImage(renderer.domElement, 0, 0); // At once: the drawing buffer is not kept.
   renderer.setPixelRatio(ratio);

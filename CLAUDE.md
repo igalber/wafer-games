@@ -74,8 +74,9 @@ It must work with both touch and mouse.
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
-- `src/fab.ts`: the corridor that is played in, zones, distance marks
-- `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in every mode and updated by `main.ts`
+- `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
+- `src/tools.ts`: the nine kinds of tools (`MODELS`), toon-shaded and ink-outlined like the zombies; `Tools` draws those of all corridors, instanced, detailed near the camera and coarse beyond
+- `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, instanced; the outer ones are plain blocks; shown in every mode and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
@@ -122,7 +123,8 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
-- The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
+- A tool's front must stay behind x = 10 (`HALF_WIDTH`), where wafers bounce off. `tools.focus(camera)` must run before a render from another camera, as it leaves out the tools that the camera cannot see. `tests/browser/fab.spec.ts` holds the limits on draw calls and triangles.
+- The wafer and tool shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.

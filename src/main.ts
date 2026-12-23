@@ -7,7 +7,7 @@ import { practice } from './practice';
 import { nodes, progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
-import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
+import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -133,8 +133,10 @@ function frame(now: number) {
   if (!paused() || !playing) {
     mode.update(dt);
     bays.update(dt);
+    tools.tick(dt);
   }
   if (!paused()) clock(gap);
+  tools.focus(camera);
   renderer.render(scene, camera);
 }
 
