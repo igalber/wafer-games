@@ -34,8 +34,8 @@ function play(next: Mode) {
   playing = true;
   canvas.style.cursor = 'default';
   resize();
+  closeMenu(); // Before the start, so that the mode can measure its HUD.
   mode.start();
-  closeMenu();
 }
 $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));

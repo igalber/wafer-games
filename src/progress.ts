@@ -1,44 +1,55 @@
-import { TREE, type UpgradeId } from './balance';
+import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
 const KEY = 'wafer-games.progress';
-export const nodes = TREE.flatMap((b) => b.nodes);
-const levels = {} as Record<UpgradeId, number>;
+export const nodes: WebNode[] = [];
+const parents = new Map<WebNode, WebNode>();
+(function collect(n: WebNode) {
+  nodes.push(n);
+  for (const c of n.next) {
+    parents.set(c, n);
+    collect(c);
+  }
+})(WEB);
+
+const owned = new Set<WebNode>();
 let ram = 0;
 
 function load() {
-  let saved: { ram?: unknown; levels?: Record<string, unknown> } = {};
+  let saved: { ram?: unknown; owned?: unknown; levels?: Record<string, unknown> } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
   const whole = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.floor(v) : 0);
   ram = whole(saved.ram);
-  for (const n of nodes) levels[n.id] = Math.min(n.levels.length, whole(saved.levels?.[n.id]));
+  // Parents come first in nodes, so nothing is owned without what leads to it.
+  if (Array.isArray(saved.owned)) {
+    for (const n of nodes) if (saved.owned.includes(n.id) && (n === WEB || owned.has(parents.get(n)!))) owned.add(n);
+  } else if (saved.levels) {
+    // Saved by the earlier tree, which had levels: give the RAM back to spend again.
+    for (const track of Object.keys(TRACKS)) {
+      for (const n of nodes.filter((o) => o.track === track).slice(0, whole(saved.levels[track]))) ram += n.price;
+    }
+    save();
+  }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ ram, levels })); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ram, owned: [...owned].map((n) => n.id) })); } catch { /* storage may be blocked */ }
 }
 load();
 
 export const progress = {
   get ram() { return ram; },
-  level: (id: UpgradeId) => levels[id],
+  get count() { return owned.size; },
+  owns: (n: WebNode) => owned.has(n),
+  /** Unlocked nodes and the ones right after them; the rest stays hidden. */
+  visible: (n: WebNode) => n === WEB || owned.has(parents.get(n)!),
+  level: (track: TrackId) => [...owned].filter((n) => n.track === track).length,
   /** Banked at once, so leaving in the middle of a run loses nothing. */
   earn(gb: number) { ram += gb; save(); },
-  /** Name of the upgrade that has to come first, or null. */
-  blockedBy(id: UpgradeId) {
-    const branch = TREE.find((b) => b.nodes.some((n) => n.id === id))!.nodes;
-    const before = branch[branch.findIndex((n) => n.id === id) - 1];
-    return before && !levels[before.id] ? before.name : null;
-  },
-  /** Price of the next level, or undefined when it is maxed out. */
-  price: (id: UpgradeId) => nodes.find((n) => n.id === id)!.levels[levels[id]]?.price,
-  canBuy(id: UpgradeId) {
-    const price = this.price(id);
-    return price !== undefined && price <= ram && !this.blockedBy(id);
-  },
-  buy(id: UpgradeId) {
-    if (!this.canBuy(id)) return false;
-    ram -= this.price(id)!;
-    levels[id]++;
+  canBuy(n: WebNode) { return !owned.has(n) && this.visible(n) && n.price <= ram; },
+  buy(n: WebNode) {
+    if (!this.canBuy(n)) return false;
+    ram -= n.price;
+    owned.add(n);
     save();
     return true;
   },

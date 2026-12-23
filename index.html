@@ -23,11 +23,13 @@
       <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
       <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
       <button id="litho" class="weapon" type="button" hidden><i></i><b>Litho</b></button>
-      <section id="tree" class="panel" hidden aria-labelledby="tree-title">
-        <header><h1 id="tree-title">Upgrades</h1><div><span>RAM</span> <b id="tree-ram" class="ram"></b></div></header>
-        <div id="branches"></div>
-        <div id="offer"><div id="detail" aria-live="polite"></div><button id="buy" type="button"></button></div>
-        <button id="run" class="primary" type="button">Start run</button>
+      <section id="tree" hidden aria-label="Upgrades">
+        <header><b id="tree-ram" class="ram"></b><span id="tree-count"></span></header>
+        <div id="web"><div id="world"><svg id="links" aria-hidden="true"></svg></div></div>
+        <footer>
+          <div id="offer"><div id="detail" aria-live="polite"></div><button id="buy" type="button"></button></div>
+          <button id="run" class="primary" type="button">Start run</button>
+        </footer>
       </section>
       <section id="over" class="panel" hidden aria-labelledby="over-title">
         <h1 id="over-title">They got the robot</h1>

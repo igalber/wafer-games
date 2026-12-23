@@ -12,10 +12,11 @@ Two modes, chosen from the menu:
 1. The robot is fed FOUPs. The player clicks a FOUP to load it, clicks to open it, clicks a wafer to put it on the gripper, and swipes up to toss it.
 2. Zombies in bunny suits walk toward the robot. A single one reaching it is game over. They spawn progressively more.
 3. Each zombie hit is positive score, and earns improvement points for the tree. The points have a semiconductor theme: RAM, in GB.
-   Branches of the tree:
+   The tree is a web that starts as a single node. Unlocking a node reveals the next three; unreachable nodes stay hidden, so that the player is curious about what comes next.
+   Each node is a new feature or an improvement of one. What it holds:
    - load ports: more ports (up to 4), faster hoist, automatic loading
-   - robot: arm speed, toss speed, second arm, aim correction
-   - special wafers: explosive, ricochet, silicon carbide (pierces), cryo (slows)
+   - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
+   - special wafers: explosive (and a bigger blast), ricochet, silicon carbide (pierces), cryo (slows)
    - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
 4. The wafers must have beautiful patterns.
 5. OHT carriers run back and forth overhead for atmosphere.
@@ -35,8 +36,8 @@ It must work with both touch and mouse.
 - `src/defense.ts`: Zombie attack: waves, robot actions (`pick`, `toss`), HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/suit.ts`: bunny suit geometry shared by `crew.ts` and `zombies.ts`
-- `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade tree (`TREE`) and what each level does
-- `src/progress.ts`: saved RAM and upgrade levels; `src/tree.ts`: the tree screen
+- `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does
+- `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
@@ -53,8 +54,8 @@ Each station has its own state, `busy → load → closed → open`, independent
 ## Status (2026-12-23)
 
 Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from wave 2-5 in the first run to wave 14-19 with the full tree, which takes them about 12 to 38 runs.
-A first run lasts 2 to 4 minutes, the longest ones 17.
+Scripted players who buy the cheapest upgrade first go from wave 2-5 in the first run to wave 15-23 with the full tree, which takes them about 9 to 32 runs.
+A first run lasts 2 to 4 minutes, the longest ones about 20.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
@@ -72,6 +73,7 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - Everything is procedural: no image, model or audio assets.
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
+- Every node of `WEB` has three nodes after it or none. Its place on screen is computed, so nodes can be moved around in the code freely.
 - Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray, 3 the litho scanner.
 - In dev builds `window.game` (Zombie attack) and `window.olympics` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
-- `localStorage`: `wafer-games.progress` (RAM and upgrades; keep the ids in `UpgradeId` stable), `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).
+- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).

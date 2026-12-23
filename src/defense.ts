@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, CHILL, HOIST_PACE, KINDS, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
+import { ASSIST, BLAST_R, CHILL, HOIST_PACE, KINDS, RAM_YIELD, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
 import { HALF_WIDTH } from './fab';
 import { aimAt, FLAT, launch, stepFlight } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
@@ -87,15 +87,22 @@ function hintText() {
   return '';
 }
 
-function earn(ram: number) {
+/** Part of a GB left over from the yield bonus. */
+let spare = 0;
+/** Returns how much came in with the bonus. */
+function earn(base: number) {
+  const exact = base * RAM_YIELD[progress.level('yield')] + spare;
+  const ram = Math.floor(exact);
+  spare = exact - ram;
   earned += ram;
   progress.earn(ram);
   refresh();
+  return ram;
 }
 
 /* ---------- Game flow ---------- */
 /** Special wafers that every lot of this run holds, from the top down. */
-const loadout = () => (['explosive', 'ricochet', 'sic', 'cryo'] as SpecialKind[]).flatMap((k) => Array<SpecialKind>(progress.level(k)).fill(k));
+const loadout = () => (['explosive', 'ricochet', 'sic', 'cryo'] as SpecialKind[]).flatMap((k) => Array<SpecialKind>(k === 'cryo' ? Math.min(1, progress.level(k)) : progress.level(k)).fill(k));
 function addStation() {
   const s = new Station(stations.length, { specials: loadout(), pace: HOIST_PACE[progress.level('hoist')], auto: progress.level('auto') });
   stations.push(s);
@@ -163,8 +170,7 @@ function runWave(dt: number) {
 }
 async function clearWave() {
   phase = 'cleared';
-  const bonus = waveBonus(wave);
-  earn(bonus);
+  const bonus = earn(waveBonus(wave));
   banner(`Wave ${wave} cleared, +${gb(bonus)}`);
   sfx.chime();
   await wait(3);
@@ -315,12 +321,13 @@ function shatter({ wafer, v }: Flight, normal: THREE.Vector3) {
   if (wafer.kind === 'explosive') {
     sfx.boom();
     shake = 0.5;
-    explode(effects, at.clone(), BLAST_R, FIRE);
-    for (const { z, dir } of around(at, BLAST_R)) hit(z, 3, 'blast', dir);
+    const radius = BLAST_R[progress.level('blast')];
+    explode(effects, at.clone(), radius, FIRE);
+    for (const { z, dir } of around(at, radius)) hit(z, 3, 'blast', dir);
   } else if (wafer.kind === 'cryo') {
     sfx.freeze();
     explode(effects, at.clone(), CHILL.radius, COLD);
-    for (const { z } of around(at, CHILL.radius)) z.chill = CHILL.time;
+    for (const { z } of around(at, CHILL.radius)) z.chill = CHILL.time[progress.level('cryo')] ?? 0;
   }
 }
 function around(at: THREE.Vector3, radius: number) {
