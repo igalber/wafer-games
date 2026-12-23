@@ -96,9 +96,10 @@ const QUERIES = {
   practice: `SELECT SUM(${value('thrown')}) AS thrown, SUM(${value('closed')}) AS closed FROM events WHERE name = 'time' AND mode = 'practice' AND at >= ?1`,
   badges: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(badges) WHERE last >= ?1 GROUP BY value LIMIT 500`,
   upgrades: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(upgrades) WHERE last >= ?1 GROUP BY value LIMIT 500`,
-  devices: `SELECT touch, COUNT(*) AS players, SUM(fps < 30) AS slow, AVG(fps) AS fps FROM (
-      SELECT touch, (SELECT SUM(${value('fps')} * ${value('seconds')}) / SUM(${value('seconds')}) FROM events WHERE player = id AND name = 'time' AND at >= ?1) AS fps
-      FROM players WHERE last >= ?1) GROUP BY touch ORDER BY touch`,
+  // Grouped before the join: D1 charges for every row read, so the events must not be read again for each player.
+  devices: `SELECT touch, COUNT(*) AS players, SUM(fps < 30) AS slow, AVG(fps) AS fps FROM players LEFT JOIN (
+      SELECT player, SUM(${value('fps')} * ${value('seconds')}) / SUM(${value('seconds')}) AS fps FROM events WHERE name = 'time' AND at >= ?1 GROUP BY player
+    ) ON player = id WHERE last >= ?1 GROUP BY touch ORDER BY touch`,
   countries: `SELECT country, COUNT(*) AS players FROM players WHERE last >= ?1 GROUP BY country ORDER BY players DESC LIMIT 100`,
   shares: `SELECT ${value('way')} AS way, COUNT(*) AS times FROM events WHERE name = 'share' AND at >= ?1 GROUP BY way ORDER BY times DESC LIMIT 20`,
   errors: `SELECT ${value('message')} AS message, COUNT(*) AS times, COUNT(DISTINCT player) AS players, MAX(at) AS last
