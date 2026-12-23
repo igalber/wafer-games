@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CHILL, IONIZER, KINDS, type ZombieKind } from './balance';
 import { HALF_WIDTH } from './fab';
 import { ARM, ball, bead, BLACK, eye, HEIGHT, HIP, LEG, makeSuit, part, pill, SHOULDER } from './suit';
-import { fill, FOLD, lit, makeBatch, SKIN, SORE, SUIT, toon, WHITE } from './toon';
+import { fill, FOLD, lit, makeBatch, SKIN, SORE, SUIT, toon, WHITE } from './figure';
 
 const HIT_R = 1.15;
 /** A zombie this close to the robot's axis has reached it. */

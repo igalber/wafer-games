@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARM, ball, eye, HEIGHT, HIP, LEG, makeSuit, part, pill, SHOULDER } from './suit';
-import { fill, FOLD, lit, makeBatch, SKIN, SUIT, toon, WHITE } from './toon';
+import { fill, FOLD, lit, makeBatch, SKIN, SUIT, toon, WHITE } from './figure';
 
 const HIT_R = 1.1;
 const SPEED = 4;

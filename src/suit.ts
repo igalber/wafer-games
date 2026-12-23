@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOLD, GLOW, SUIT } from './toon';
+import { FOLD, GLOW, SUIT } from './figure';
 
 /** Bunny suit figure, shared by the fab crew and the zombies. Low enough to walk under the hanging FOUPs. */
 export const HEIGHT = 4.95;
