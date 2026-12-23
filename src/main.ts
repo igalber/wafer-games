@@ -1,3 +1,4 @@
+import './mark0';
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
@@ -10,6 +11,7 @@ import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
+performance.mark('modules-evaluated');
 const pause = $('pause'), menu = $('menu'), resume = $('resume'), mute = $('mute');
 let mode: Mode = defense;
 /** Whether a game has been started since the page was opened. */
@@ -127,14 +129,16 @@ function frame(now: number) {
 
 /** Compiles the shaders of both modes and draws the first frames, the slowest ones, while the loading screen still covers them. */
 async function prepare() {
+  performance.mark('main-done');
   // The limit is for a graphics driver that never reports back; the first frame then compiles whatever is missing.
   await Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, 8000))]);
+  performance.mark('compiled');
   last = performance.now();
   // The graphics card may only finish the work of the first frame during the next ones.
   await new Promise<void>((done) => {
     let frames = 0;
     renderer.setAnimationLoop((now) => {
-      frame(now);
+      performance.mark('frame-start'); frame(now); performance.mark('frame-end');
       if (++frames === 4) done();
     });
   });

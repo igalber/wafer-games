@@ -1,0 +1,31 @@
+name: Measure loading (temporary)
+on:
+  push:
+    branches: [claude/stoic-maxwell-73oddq]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6]
+    env:
+      PICK: by hand|damaged storage|a node without|granted without
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: nproc; free -m; lscpu | grep -E 'Model name|MHz|L3'
+      - name: cold-2-workers
+        run: ls node_modules/.vite || true; echo "RUN cold2"; npx playwright test --project=desktop -g "$PICK"
+      - name: warm-2-workers
+        run: ls node_modules/.vite || true; echo "RUN warm2"; npx playwright test --project=desktop -g "$PICK"
+      - name: warm-1-worker
+        run: echo "RUN warm1"; npx playwright test --project=desktop --workers=1 -g "$PICK"

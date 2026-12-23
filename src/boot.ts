@@ -13,9 +13,9 @@ const drawn = new Promise<void>((done) => {
 });
 
 try {
-  await drawn;
+  performance.mark('boot'); await drawn; performance.mark('drawn');
   await (await import('./main')).ready;
-  hud.inert = false;
+  performance.mark('ready'); hud.inert = false;
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
 } catch (e) {
