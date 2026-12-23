@@ -27,6 +27,7 @@ Three modes, chosen from the menu:
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
 6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack. Low-detail tool corridors on both sides make the fab look huge.
+7. Achievements for skill and progress, with smirking semiconductor titles. The plain condition always stands under the title, except for the hidden ones.
 
 It must work with both touch and mouse.
 
@@ -62,6 +63,7 @@ It must work with both touch and mouse.
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
+- `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog; `src/icons.ts`: line drawings shared with the web
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
@@ -76,7 +78,7 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
-- `tests/unit/`: balance, flight, tweens, the report function, the check of the proof, in Node; only for modules that do not touch the page when imported
+- `tests/unit/`: balance, flight, tweens, the list of achievements, the report function, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
@@ -89,6 +91,7 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result.
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
+Every achievement has been earned in a test, but in staged scenes: how hard they are for real people is not known.
 A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
 In Practice, scripted throws hit, miss and count correctly; how hard it is for people is not known.
@@ -119,4 +122,5 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.
 - Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack), `window.olympics` and `window.practice` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
-- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres) and `wafer-games.best-streak` (Practice).
+- Achievements are awarded where things happen, mostly in `hit`, `praise` and `shatter` in `defense.ts`. Those that follow from saved progress are checked in `checkProgress`, and quietly granted on load.
+- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres), `wafer-games.best-streak` (Practice) and `wafer-games.achievements` (earned ids, to be kept stable, and zombies bonked in all runs).

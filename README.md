@@ -10,6 +10,8 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 
 Upgrades of the robot and its load ports count in every mode. Weapons, special wafers and safety barriers are for Zombie attack only.
 
+There are 33 **achievements**, seven of them hidden. The menu lists them.
+
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
 
 Play it at https://wafer-games.pages.dev/
@@ -42,6 +44,7 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 | `src/suit.ts` | Bunny suit model |
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |
 | `src/progress.ts`, `src/tree.ts` | Saved progress and the upgrade screen |
+| `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |
 | `src/robot.ts` | Robot model and arm kinematics |

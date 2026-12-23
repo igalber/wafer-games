@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AT, award } from './achievements';
 import { frame } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
@@ -200,7 +201,11 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     lotInjured++;
     sfx.injury();
     document.body.classList.add('grief');
-  } else lotBest = Math.max(lotBest, d);
+    if (lotInjured >= AT.injured) award('ehs');
+  } else {
+    lotBest = Math.max(lotBest, d);
+    if (d > AT.metres) award('die-shot');
+  }
   const record = !victim && d > best;
   if (record) {
     best = d;
@@ -228,6 +233,8 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   }
   view('load');
   state = 'done';
+  if (!lotInjured) award('zero-defects');
+  if (total < 0) award('negative-yield');
   ui.lotText.textContent = `${lotRecord ? 'New best throw' : 'Longest throw'}: ${metres(lotBest)}. Lot total: ${metres(total)}${lotInjured ? `, with ${lotInjured} injured` : ''}.`;
   ui.lot.hidden = false;
 }
@@ -321,6 +328,6 @@ export const olympics: Mode = {
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, key, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
+    olympics: { update, key, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }

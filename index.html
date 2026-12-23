@@ -95,10 +95,16 @@
           <button id="play-olympics" type="button"><b>Olympics</b><em id="menu-far"></em><span>Toss wafers as far down the fab as you can. No zombies, and mind the people.</span></button>
           <button id="play-practice" type="button"><b>Practice</b><em id="menu-streak"></em><span>Throw carbon fiber dummy wafers at moving error messages. No zombies, and no way to lose.</span></button>
         </div>
+        <button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
       </section>
+      <div id="toasts" role="status"></div>
     </div>
+    <dialog id="badges" class="panel" aria-labelledby="badges-title">
+      <header><h1 id="badges-title">Achievements</h1><button id="badges-close" class="corner" type="button">Close</button></header>
+      <div id="badge-list"></div>
+    </dialog>
     <dialog id="share" class="panel" aria-labelledby="share-title">
       <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>
       <img id="share-picture" alt="" />

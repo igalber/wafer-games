@@ -1,3 +1,4 @@
+import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
@@ -20,6 +21,7 @@ function openMenu() {
   $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
   $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
+  achievements.count();
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;
