@@ -1,83 +1,89 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
+import { clear, D, farInk, FOUP_COLORS, foupDoor, foupFrame, foupWalls, gripper, H, HANG_Y, makeRail, RAIL_Y, vehicle, W } from './foup';
+import { camera } from './stage';
+import { BLACK, Kit, toon } from './toon';
 
 const PER_LANE = 9;
+/** Vehicles farther from the camera than this are drawn coarse; the outline has faded out by then (see `farInk`). */
+const DETAIL = 110;
 const NEAR = 30, FAR = -430, SPAN = NEAR - FAR;
-
-function block(w: number, h: number, d: number, color: number, x: number, y: number, z: number) {
-  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  const c = new THREE.Color(color);
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
-  return g;
-}
 
 /** OHT vehicles running along the ceiling rails, one lane in each direction. */
 export class Traffic {
   readonly root = new THREE.Group();
-  private cars: { x: number; z: number; speed: number; loaded: boolean }[] = [];
-  private parts: { mesh: THREE.InstancedMesh; cargo: boolean }[] = [];
+  private cars: { x: number; z: number; speed: number; loaded: boolean; color: THREE.Color }[] = [];
+  private parts: { mesh: THREE.InstancedMesh; outline?: THREE.InstancedMesh; cargo: boolean; near: boolean }[] = [];
   private m = new THREE.Matrix4();
 
   /** x positions of the lane running away from the player and of the one coming back. They must keep off the hoist rails. */
   constructor(away: number, back: number) {
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 });
     for (const { x, speed } of [{ x: away, speed: -15 }, { x: back, speed: 12 }]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, SPAN), railMat);
-      rail.position.set(x, RAIL_Y, (NEAR + FAR) / 2);
+      const rail = makeRail(FAR, NEAR);
+      rail.position.set(x, RAIL_Y, 0);
       this.root.add(rail);
       const gap = SPAN / PER_LANE;
       for (let i = 0; i < PER_LANE; i++) {
-        this.cars.push({ x, z: NEAR - (i + 0.2 + Math.random() * 0.6) * gap, speed, loaded: Math.random() < 0.7 });
+        this.cars.push({ x, z: NEAR - (i + 0.2 + Math.random() * 0.6) * gap, speed, loaded: Math.random() < 0.7, color: new THREE.Color(FOUP_COLORS[this.cars.length % FOUP_COLORS.length]) });
       }
     }
-    const white = 0xdfe5ea, dark = 0x2b333b, top = HANG_Y + H + 0.3;
-    const body = mergeGeometries([
-      block(1.5, 0.7, 2, white, 0, RAIL_Y - 0.55, 0),
-      block(1.3, 0.12, 0.12, dark, 0, RAIL_Y - 0.55, 1.05), block(1.3, 0.12, 0.12, dark, 0, RAIL_Y - 0.55, -1.05),
-      block(1, 0.14, 1, dark, 0, top, 0),
-      block(0.05, RAIL_Y - 0.9 - top, 0.05, dark, 0, (RAIL_Y - 0.9 + top) / 2, 0.35),
-      block(0.05, RAIL_Y - 0.9 - top, 0.05, dark, 0, (RAIL_Y - 0.9 + top) / 2, -0.35),
-    ]);
-    const strip = new THREE.BoxGeometry(1.52, 0.1, 2.02).translate(0, RAIL_Y - 0.75, 0);
-    const y = HANG_Y;
-    const trim = mergeGeometries([
-      block(D, 0.08, W, 0x555555, 0, y + 0.04, 0),
-      block(0.85, 0.06, 0.85, 0xffffff, 0, y + H + 0.18, 0), block(0.5, 0.14, 0.5, 0xffffff, 0, y + H + 0.09, 0),
-      block(0.09, H - 0.1, W - 0.1, 0xffffff, D / 2, y + H / 2, 0),
-      block(0.9, 0.1, 0.12, 0xffffff, 0, y + H * 0.55, W / 2 + 0.07), block(0.9, 0.1, 0.12, 0xffffff, 0, y + H * 0.55, -W / 2 - 0.07),
-    ]);
-    const shell = new THREE.BoxGeometry(D, H, W).translate(0, y + H / 2, 0);
-    const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
-    this.add(body, solid);
-    this.add(strip, new THREE.MeshBasicMaterial({ color: 0x5ad1ff }));
-    this.add(trim, solid, true);
-    this.add(shell, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, roughness: 0.15, depthWrite: false }), true);
+    const top = HANG_Y + H + 0.3;
+    const body = gripper(vehicle(), top);
+    for (const z of [-0.35, 0.35]) body.box([-0.03, 0.03], [top, RAIL_Y - 0.95], [z - 0.05, z + 0.05], BLACK, { ink: false });
+    const model = body.build();
+    this.add(model);
+    this.batch(model.far, toon, false, false);
+    const cargo = foupDoor(foupFrame(), D / 2, H / 2);
+    // The wafers inside, seen from the side.
+    for (let i = 0; i < 6; i++) cargo.box([-0.72, 0.72], [0.28 + i * 0.22, 0.31 + i * 0.22], [-0.72, 0.72], 0xb9a7e8, { ink: false });
+    const lift = (g: THREE.BufferGeometry) => g.translate(0, HANG_Y, 0);
+    const { near, ink } = cargo.build();
+    this.add({ near: lift(near), ink: lift(ink) }, true);
+    this.batch(lift(foupWalls.clone()), clear(0xffffff, 0.35), true);
+    this.batch(lift(new Kit(true).box([-D / 2, D / 2], [0, H], [-W / 2, W / 2], 0xd0d0d0, { accent: true, on: 'far' }).build().far), toon, true, false);
     this.update(0);
   }
 
-  private add(geo: THREE.BufferGeometry, mat: THREE.Material, cargo = false) {
+  /** A detailed model with its outline, which shares the instances. */
+  private add({ near, ink }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }, cargo = false) {
+    const part = this.batch(near, toon, cargo);
+    part.mesh.castShadow = true;
+    part.outline = new THREE.InstancedMesh(ink, farInk, this.cars.length);
+    part.outline.instanceMatrix = part.mesh.instanceMatrix;
+    part.outline.frustumCulled = false;
+    this.root.add(part.outline);
+  }
+  private batch(geo: THREE.BufferGeometry, mat: THREE.Material, cargo: boolean, near = true) {
     const mesh = new THREE.InstancedMesh(geo, mat, this.cars.length);
     mesh.frustumCulled = false; // The instances move, so the cached bounds would go stale.
-    mesh.castShadow = !mat.transparent;
-    if (cargo) this.cars.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(FOUP_COLORS[i % FOUP_COLORS.length])));
-    this.parts.push({ mesh, cargo });
+    if (cargo && mat === toon) geo.setAttribute('accent', new THREE.InstancedBufferAttribute(new Float32Array(this.cars.length * 3), 3));
+    else if (cargo) mesh.setColorAt(0, this.cars[0].color);
+    const part: Traffic['parts'][number] = { mesh, cargo, near };
+    this.parts.push(part);
     this.root.add(mesh);
+    return part;
   }
 
   update(dt: number) {
-    this.cars.forEach((c, i) => {
+    for (const c of this.cars) {
       c.z += c.speed * dt;
       if (c.z < FAR) c.z += SPAN;
       else if (c.z > NEAR) c.z -= SPAN;
-      for (const { mesh, cargo } of this.parts) {
-        const s = cargo && !c.loaded ? 0 : 1;
-        mesh.setMatrixAt(i, this.m.makeScale(s, s, s).setPosition(c.x, 0, c.z));
+    }
+    for (const { mesh, outline, cargo, near } of this.parts) {
+      const accent = mesh.geometry.attributes.accent as THREE.InstancedBufferAttribute | undefined;
+      let n = 0;
+      for (const c of this.cars) {
+        if ((cargo && !c.loaded) || Math.abs(c.z - camera.position.z) < DETAIL !== near) continue;
+        mesh.setMatrixAt(n, this.m.makeTranslation(c.x, 0, c.z));
+        if (accent) c.color.toArray(accent.array, n * 3);
+        else if (cargo) mesh.setColorAt(n, c.color);
+        n++;
       }
-    });
-    for (const { mesh } of this.parts) mesh.instanceMatrix.needsUpdate = true;
+      mesh.count = n;
+      if (outline) outline.count = n;
+      for (const a of [mesh.instanceMatrix, mesh.instanceColor, accent]) if (a) a.needsUpdate = true;
+    }
   }
-
 
   /** Whether a wafer at p touches a vehicle or its FOUP. */
   hit(p: THREE.Vector3) {

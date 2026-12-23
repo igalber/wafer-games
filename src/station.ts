@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { sfx } from './audio';
-import { Foup, Hoist, makeLoadPort, PARK_X, RAIL_Y } from './foup';
+import { Foup, Hoist, makeLoadPort, makeRail, PARK_X, RAIL_Y } from './foup';
 import { wait } from './tween';
 import type { Lot } from './lots';
 
 /** Where the load ports stand around the robot, as robot theta angles, in the order they are bought. */
 const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
 export const MAX_STATIONS = ANGLES.length;
-const railMat = new THREE.MeshStandardMaterial({ color: 0xb8c3cc, metalness: 0.7, roughness: 0.35 });
 const cueGeo = new THREE.ConeGeometry(0.32, 0.6, 4).rotateX(Math.PI);
 const cueMat = new THREE.MeshBasicMaterial({ color: 0xffc247 });
 
@@ -36,14 +35,14 @@ export class Station {
   private clock = 0;
 
   constructor(index: number, private setup: StationSetup) {
-    this.hoist = new Hoist(setup.pace);
     this.theta = ANGLES[index];
     const turn = this.theta - Math.PI / 2;
+    this.hoist = new Hoist(setup.pace, -turn);
     this.root.rotation.y = turn;
     this.root.add(makeLoadPort(), this.hoist.root, this.cue);
     this.along = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), -turn);
     const park = new THREE.Vector3(PARK_X, RAIL_Y, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
-    this.rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 420), railMat);
+    this.rail = makeRail(-210, 210);
     this.rail.position.set(park.x, park.y, park.z - 209);
     this.refill();
   }
@@ -83,7 +82,7 @@ export class Station {
     await old.dock(false);
     await this.hoist.raise(old);
     await this.hoist.leave(old, this.along);
-    old.dispose();
+    old.root.removeFromParent();
     await wait(0.1);
     this.refill();
   }
@@ -100,7 +99,6 @@ export class Station {
     this.cue.position.set(x, hanging ? y - 0.5 - bob : y + 2.6 + bob, 0);
   }
   dispose() {
-    this.foup?.dispose();
     this.root.removeFromParent();
     this.rail.removeFromParent();
   }

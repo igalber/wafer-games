@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CEILING, FAB_LENGTH, HALF_WIDTH, SLOT, toolAt } from './fab';
-import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
+import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, vehicle, W } from './foup';
+import { toon } from './toon';
 import { TOOL_DEPTH, type Tools } from './tools';
 
 /** Corridors on each side of the one that is played in, as far as the fog lets one see. */
@@ -65,8 +66,8 @@ export class Bays {
     this.fill(solid, new THREE.MeshLambertMaterial());
     this.fill(glowing, new THREE.MeshBasicMaterial());
 
-    this.bodies = this.moving(new THREE.BoxGeometry(1.5, 0.7, 2).translate(0, RAIL_Y - 0.55, 0), 0xdfe5ea);
-    this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), 0xffffff);
+    this.bodies = this.moving(vehicle().build().far, toon);
+    this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), new THREE.MeshLambertMaterial());
     this.cars.forEach((_, i) => this.cargo.setColorAt(i, new THREE.Color(FOUP_COLORS[i % FOUP_COLORS.length])));
     this.update(0);
   }
@@ -87,8 +88,8 @@ export class Bays {
     });
     this.root.add(mesh);
   }
-  private moving(geo: THREE.BufferGeometry, color: number) {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), this.cars.length);
+  private moving(geo: THREE.BufferGeometry, mat: THREE.Material) {
+    const mesh = new THREE.InstancedMesh(geo, mat, this.cars.length);
     mesh.frustumCulled = false; // The instances move, so the cached bounds would go stale.
     this.root.add(mesh);
     return mesh;

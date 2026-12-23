@@ -76,12 +76,13 @@ It must work with both touch and mouse.
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
-- `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
+- `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: models of the FOUP, the overhead vehicle (used by the hoist, `Traffic` and `Bays`), its rail and the load port
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
+- `src/toon.ts`: the cartoon style of all machines: `Kit` builds a model as one merged mesh plus its ink outline, `toon` and `inkOf` are the materials, `figure` makes a mesh of a model
 - `src/tools.ts`: the nine kinds of tools (`MODELS`), toon-shaded and ink-outlined like the zombies; `Tools` draws those of all corridors, instanced, detailed near the camera and coarse beyond
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, instanced; the outer ones are plain blocks; shown in every mode and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
@@ -135,6 +136,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
+- Geometry of the robot, FOUPs, ports and vehicles is shared as well: never dispose of it, and add parts to a `Kit` rather than as meshes, since each mesh costs up to three draw calls.
 - A tool's front must stay behind x = 10 (`HALF_WIDTH`), where wafers bounce off. `tools.focus(camera)` must run before a render from another camera, as it leaves out the tools that the camera cannot see. `tests/browser/fab.spec.ts` holds the limits on draw calls and triangles.
 - The wafer and tool shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.

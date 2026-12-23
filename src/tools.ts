@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOUP_COLORS } from './foup';
+import { AMBER, BLACK, BLUE, COPPER, DARK, GLASS, GREEN, GREY, inkOf, Kit, LIGHT, RED, type Span, STEEL, time, toon, WHITE, YELLOW } from './toon';
 
 /* The machines along the corridors, in the same cartoon style as the zombies: chunky shapes, light in three steps, ink outline.
  * Each kind is modelled twice, detailed for near the camera and coarse for the rest, and drawn by instancing.
@@ -12,111 +12,8 @@ const BACK = -TOOL_DEPTH / 2, FRONT = TOOL_DEPTH / 2, SIDE = TOOL_WIDTH / 2 - 0.
 /** Most cabinets stop here, so that ports and screens stand out from them. */
 const FACE = 1.95;
 
-const WHITE = 0xe9eef0, LIGHT = 0xc6d0d6, GREY = 0x8b98a3, STEEL = 0x66747f, DARK = 0x2b343d, BLACK = 0x10161c, GLASS = 0x18303f;
-const YELLOW = 0xffc93a, COPPER = 0xd98245, BLUE = 0x3f8fd8, RED = 0xff4a4a, AMBER = 0xffb52e, GREEN = 0x5dff9b;
-
-type Span = [from: number, to: number];
-type Look = {
-  /** Takes the colour of its zone; the colour given is then only a shade. */
-  accent?: boolean;
-  /** 1 ignores the light in the fab. Above 1 it also blinks, and the fraction is when. */
-  glow?: number;
-  /** Which models it is in. The coarse one gets only what shows from afar. */
-  on?: 'near' | 'far' | 'both';
-  ink?: boolean;
-  /** Width of the cut edges, which catch the light. */
-  bevel?: number;
-};
-
-/** The sides are given by where they start and end. No bottom: nothing is seen from below. */
-function block([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span) {
-  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  if (y0 < 0.5) g.setIndex(Array.from(g.index!.array).filter((_, i) => Math.floor(i / 6) !== 3));
-  return g;
-}
-
-/** Collects the parts of one kind of tool. */
-class Kit {
-  private near: THREE.BufferGeometry[] = [];
-  private far: THREE.BufferGeometry[] = [];
-  private inked: THREE.BufferGeometry[] = [];
-
-  add(geo: THREE.BufferGeometry, color: number, { accent = false, glow = 0, on = 'near', ink = false }: Look = {}) {
-    const c = new THREE.Color(color), n = geo.attributes.position.count;
-    const fill = (values: number[]) => new THREE.Float32BufferAttribute(Array.from({ length: n }, () => values).flat(), values.length);
-    geo.setAttribute('color', fill([c.r, c.g, c.b]));
-    geo.setAttribute('mark', fill([accent ? 1 : 0, glow]));
-    geo.deleteAttribute('uv');
-    if (on !== 'far') this.near.push(geo);
-    if (on !== 'near') this.far.push(geo);
-    if (ink && on !== 'far') this.inked.push(geo);
-    return this;
-  }
-  box(x: Span, y: Span, z: Span, color: number, look: Look = {}) {
-    const { bevel = 0, on = 'near', ink = true } = look;
-    if (!bevel) return this.add(block(x, y, z), color, { ...look, ink });
-    // The cut edges are only for near by; the outline and the coarse model make do with a plain block.
-    if (on === 'both') this.add(block(x, y, z), color, { ...look, on: 'far' });
-    const cut = (s: Span): Span => [s[0] + bevel, s[1] - bevel];
-    const [ix, iy, iz] = [cut(x), cut(y), cut(z)];
-    const at: number[] = [], edges: number[] = [];
-    const quad = (to: number[], a: number[], b: number[], c: number[], d: number[]) => to.push(...a, ...b, ...c, ...a, ...c, ...d);
-    quad(at, [x[1], iy[0], iz[1]], [x[1], iy[0], iz[0]], [x[1], iy[1], iz[0]], [x[1], iy[1], iz[1]]);
-    quad(at, [x[0], iy[0], iz[0]], [x[0], iy[0], iz[1]], [x[0], iy[1], iz[1]], [x[0], iy[1], iz[0]]);
-    quad(at, [ix[0], y[1], iz[1]], [ix[1], y[1], iz[1]], [ix[1], y[1], iz[0]], [ix[0], y[1], iz[0]]);
-    quad(at, [ix[0], iy[0], z[1]], [ix[1], iy[0], z[1]], [ix[1], iy[1], z[1]], [ix[0], iy[1], z[1]]);
-    quad(at, [ix[1], iy[0], z[0]], [ix[0], iy[0], z[0]], [ix[0], iy[1], z[0]], [ix[1], iy[1], z[0]]);
-    // Around the top, and down the four corners.
-    quad(edges, [x[1], iy[1], iz[1]], [x[1], iy[1], iz[0]], [ix[1], y[1], iz[0]], [ix[1], y[1], iz[1]]);
-    quad(edges, [x[0], iy[1], iz[0]], [x[0], iy[1], iz[1]], [ix[0], y[1], iz[1]], [ix[0], y[1], iz[0]]);
-    quad(edges, [ix[0], iy[1], z[1]], [ix[1], iy[1], z[1]], [ix[1], y[1], iz[1]], [ix[0], y[1], iz[1]]);
-    quad(edges, [ix[1], iy[1], z[0]], [ix[0], iy[1], z[0]], [ix[0], y[1], iz[0]], [ix[1], y[1], iz[0]]);
-    for (const [a, b] of [
-      [[ix[1], z[1]], [x[1], iz[1]]], [[x[1], iz[0]], [ix[1], z[0]]], [[ix[0], z[0]], [x[0], iz[0]]], [[x[0], iz[1]], [ix[0], z[1]]],
-    ]) {
-      quad(edges, [a[0], iy[0], a[1]], [b[0], iy[0], b[1]], [b[0], iy[1], b[1]], [a[0], iy[1], a[1]]);
-      const top = [Math.abs(a[0] - ix[0]) < bevel * 1.5 ? ix[0] : ix[1], y[1], Math.abs(a[1] - iz[0]) < bevel * 1.5 ? iz[0] : iz[1]];
-      edges.push(a[0], iy[1], a[1], b[0], iy[1], b[1], ...top);
-    }
-    const raw = (p: number[]) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-      g.setIndex(Array.from({ length: p.length / 3 }, (_, i) => i));
-      g.computeVertexNormals();
-      return g;
-    };
-    if (ink) this.inked.push(this.plain(block(x, y, z)));
-    this.add(raw(at), color, { ...look, on: 'near', ink: false });
-    return this.add(raw(edges), new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6).getHex(), { ...look, on: 'near', ink: false });
-  }
-  private plain(g: THREE.BufferGeometry) { return g.deleteAttribute('uv'); }
-  /** Flat, on the front. */
-  front(x: number, [y0, y1]: Span, [z0, z1]: Span, color: number, look: Look = {}) {
-    return this.add(new THREE.PlaneGeometry(z1 - z0, y1 - y0).rotateY(Math.PI / 2).translate(x, (y0 + y1) / 2, (z0 + z1) / 2), color, look);
-  }
-  /** Flat, on both ends. */
-  ends(z: number, [x0, x1]: Span, [y0, y1]: Span, color: number, look: Look = {}) {
-    for (const s of [-1, 1]) this.add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateY(s > 0 ? 0 : Math.PI).translate((x0 + x1) / 2, (y0 + y1) / 2, s * z), color, look);
-    return this;
-  }
-  /** Upright cylinder. No bottom. */
-  drum(r: number, [y0, y1]: Span, x: number, z: number, color: number, look: Look = {}, around = 10) {
-    const side = new THREE.CylinderGeometry(r, r, y1 - y0, around, 1, true).translate(0, (y0 + y1) / 2, 0);
-    const lid = new THREE.CircleGeometry(r, around).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, y1, 0);
-    return this.add(mergeGeometries([side, lid]).translate(x, 0, z), color, { ink: true, ...look });
-  }
-  /** Cylinder lying along the corridor. */
-  pipe(r: number, x: number, y: number, [z0, z1]: Span, color: number, look: Look = {}, around = 8) {
-    return this.add(new THREE.CylinderGeometry(r, r, z1 - z0, around).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2), color, { ink: true, ...look });
-  }
-  /** Disc or ring standing on the front. */
-  round(r: number, [x0, x1]: Span, y: number, z: number, color: number, look: Look = {}, around = 18) {
-    return this.add(new THREE.CylinderGeometry(r, r, x1 - x0, around).rotateZ(-Math.PI / 2).translate((x0 + x1) / 2, y, z), color, look);
-  }
-  dome(r: number, x: number, y: number, z: number, color: number, flat = 1, look: Look = {}) {
-    return this.add(new THREE.SphereGeometry(r, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, flat, 1).translate(x, y, z), color, { ink: true, ...look });
-  }
-
+/** A tool stands on the floor, so it needs no undersides. */
+class ToolKit extends Kit {
   /* ---------- Things that many tools have ---------- */
 
   /** Cabinet on a dark plinth, with seams between its panels and a grille on each end. */
@@ -191,40 +88,6 @@ class Kit {
     }
     return this;
   }
-  /** Black and yellow stripes. */
-  hazard(x: number, [y0, y1]: Span, [z0, z1]: Span, n: number) {
-    this.front(x, [y0, y1], [z0, z1], YELLOW, { on: 'both' });
-    const w = (z1 - z0) / n / 2;
-    for (let i = 0; i < n; i++) {
-      const g = new THREE.PlaneGeometry(w, y1 - y0);
-      const p = g.attributes.position;
-      for (let k = 0; k < 4; k++) p.setX(k, p.getX(k) + (p.getY(k) > 0 ? w / 2 : -w / 2));
-      this.add(g.rotateY(Math.PI / 2).translate(x + 0.01, (y0 + y1) / 2, z0 + w * (1 + i * 2)), BLACK);
-    }
-    return this;
-  }
-
-  build() {
-    return { near: mergeGeometries(this.near), far: mergeGeometries(this.far), ink: outlineOf(mergeGeometries(this.inked.map((g) => {
-      const bare = new THREE.BufferGeometry();
-      bare.setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal).setIndex(g.index);
-      return bare;
-    }))) };
-  }
-}
-
-/** Turns the normals of a shape into the way each corner moves out for the outline. Corners move as one, or it would come apart there. */
-function outlineOf(g: THREE.BufferGeometry) {
-  const p = g.attributes.position, n = g.attributes.normal;
-  const corners = new Map<string, THREE.Vector3>();
-  const at = Array.from({ length: p.count }, (_, i) => {
-    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e3)).join();
-    if (!corners.has(key)) corners.set(key, new THREE.Vector3());
-    return corners.get(key)!.add(new THREE.Vector3().fromBufferAttribute(n, i));
-  });
-  for (const c of corners.values()) c.normalize();
-  at.forEach((c, i) => n.setXYZ(i, c.x, c.y, c.z));
-  return g;
 }
 
 const ALL: Span = [-SIDE, SIDE];
@@ -232,7 +95,7 @@ const ALL: Span = [-SIDE, SIDE];
 const MODELS = {
   /** Three ports, a window with the robot behind it, and fans on the roof: what the player's own cell looks like from outside. */
   sorter() {
-    const k = new Kit().cabinet([BACK, FACE], 5.9, ALL, WHITE).sides(SIDE, 5.9);
+    const k = new ToolKit().cabinet([BACK, FACE], 5.9, ALL, WHITE).sides(SIDE, 5.9);
     k.port(-2.5, 0).port(0, null).port(2.5, 1).pane(FACE + 0.02, [3.75, 4.85], [-3.3, 3.3]);
     // The robot, holding a wafer.
     k.front(FACE + 0.04, [3.75, 4.2], [-0.75, -0.35], LIGHT).front(FACE + 0.04, [4.2, 4.34], [-0.7, 0.9], LIGHT).front(FACE + 0.05, [4.36, 4.44], [0.5, 1.9], 0xc9a0f0, { glow: 1 });
@@ -242,7 +105,7 @@ const MODELS = {
   },
   /** Lithography: the biggest and smoothest box in the fab, in yellow light. */
   scanner() {
-    const k = new Kit().cabinet([BACK, FACE + 0.2], 6.5, ALL, WHITE, 1).sides(SIDE, 6.5), x = FACE + 0.22;
+    const k = new ToolKit().cabinet([BACK, FACE + 0.2], 6.5, ALL, WHITE, 1).sides(SIDE, 6.5), x = FACE + 0.22;
     k.front(x, [0.4, 2.3], [-1.35, 3.8], LIGHT).front(x + 0.01, [0.5, 2.2], [1.2, 1.26], STEEL);
     k.front(x, [2.3, 2.75], [-3.8, 3.8], 0xffffff, { accent: true, on: 'both' });
     k.pane(x + 0.01, [3.2, 5.5], [-1.1, 3.2], 0xc98a1c, 1);
@@ -257,7 +120,7 @@ const MODELS = {
   },
   /** Etching: a cluster of plasma chambers behind a front with two ports. */
   etcher() {
-    const k = new Kit().cabinet([0.3, FACE], 4.9, ALL, WHITE).cabinet([BACK, 0.3], 3.1, ALL, GREY, 1).sides(SIDE, 3.1);
+    const k = new ToolKit().cabinet([0.3, FACE], 4.9, ALL, WHITE).cabinet([BACK, 0.3], 3.1, ALL, GREY, 1).sides(SIDE, 3.1);
     k.port(-2.4, 3).port(2.4, 4).pane(FACE + 0.02, [2, 4], [-0.9, 0.9], 0x4a2470, 1);
     k.front(FACE + 0.03, [2.7, 3.3], [-0.6, 0.6], 0xb45cff, { glow: 1 }).front(FACE + 0.04, [2.88, 3.1], [-0.4, 0.4], 0xffd9ff, { glow: 1.1 });
     k.gleam(FACE + 0.05, [2, 4], 0.7).screen(FACE, [3.75, 4.35], [1.6, 3.2], 0xc18cff, [0.6, 1, 0.3, 0.7]).strip(FACE + 0.02, 4.6, [-3.7, 3.7]);
@@ -270,7 +133,7 @@ const MODELS = {
   },
   /** Deposition: a pair of tall furnaces, red hot inside. */
   furnace() {
-    const k = new Kit().sides(SIDE, 7);
+    const k = new ToolKit().sides(SIDE, 7);
     for (const [i, s] of [-1, 1].entries()) {
       const z = s * 1.98;
       k.cabinet([BACK, FACE], 7, [z - 1.9, z + 1.9], i ? LIGHT : WHITE, 1).port(z, i ? 2 : 0);
@@ -284,7 +147,7 @@ const MODELS = {
   },
   /** Implantation: an ion gun with magnets on top, behind a lot of warnings. */
   implanter() {
-    const k = new Kit().cabinet([BACK, FACE], 3.9, ALL, GREY, 4).sides(SIDE, 3.9);
+    const k = new ToolKit().cabinet([BACK, FACE], 3.9, ALL, GREY, 4).sides(SIDE, 3.9);
     k.port(2.5, 3).hazard(FACE + 0.02, [3.3, 3.7], [-3.75, 1.3], 9).strip(FACE + 0.02, 0.75, [-3.7, 1.3]);
     // Trefoil.
     k.round(0.78, [FACE, FACE + 0.05], 2.1, -2.3, YELLOW, { ink: true });
@@ -301,7 +164,7 @@ const MODELS = {
   },
   /** CMP: turning pads under polishing heads, seen from the corridor, and tanks of slurry. */
   polisher() {
-    const k = new Kit().cabinet([BACK, FACE], 2.5, ALL, WHITE, 4).cabinet([BACK, -1.2], 5.2, ALL, LIGHT, 1).sides(SIDE, 2.5);
+    const k = new ToolKit().cabinet([BACK, FACE], 2.5, ALL, WHITE, 4).cabinet([BACK, -1.2], 5.2, ALL, LIGHT, 1).sides(SIDE, 2.5);
     k.box([BACK, FACE], [5.2, 5.8], ALL, WHITE, { bevel: 0.13, on: 'both' }).strip(FACE + 0.02, 5.5, [-3.7, 3.7]);
     for (const z of [-3.8, -1.3, 1.3, 3.8]) k.box([FACE - 0.3, FACE - 0.05], [2.5, 5.2], [z - 0.1, z + 0.1], STEEL, { on: Math.abs(z) < 2 ? 'both' : 'near' });
     k.front(-1.18, [2.6, 5.1], [-3.8, 3.8], 0x1b4a66, { on: 'both' });
@@ -317,7 +180,7 @@ const MODELS = {
   },
   /** Metrology: one big eye, and a desk to read what it saw. */
   microscope() {
-    const k = new Kit().cabinet([BACK, FACE], 2.4, ALL, LIGHT, 4).sides(SIDE, 2.4);
+    const k = new ToolKit().cabinet([BACK, FACE], 2.4, ALL, LIGHT, 4).sides(SIDE, 2.4);
     k.box([-2.3, FACE - 0.1], [2.4, 5.6], [-3.9, 0.7], WHITE, { bevel: 0.3, on: 'both' });
     const x = FACE - 0.1, y = 4, z = -1.6;
     k.add(new THREE.CircleGeometry(1.35, 10).rotateY(Math.PI / 2).translate(x + 0.02, y, z), 0xffffff, { accent: true, glow: 1, on: 'far' }).add(new THREE.CircleGeometry(0.95, 8).rotateY(Math.PI / 2).translate(x + 0.04, y, z), BLACK, { on: 'far' });
@@ -331,7 +194,7 @@ const MODELS = {
   },
   /** Test: racks full of blinking lights, tied together with fat cables. */
   tester() {
-    const k = new Kit().sides(SIDE, 5.4);
+    const k = new ToolKit().sides(SIDE, 5.4);
     for (let i = 0; i < 4; i++) {
       const z = -2.97 + i * 1.98, top = i % 2 ? 6.1 : 5.5;
       k.cabinet([BACK, FACE], top, [z - 0.95, z + 0.95], i % 2 ? LIGHT : GREY, 1);
@@ -348,7 +211,7 @@ const MODELS = {
   },
   /** Stocker: shelves of FOUPs up to the ceiling. */
   stocker() {
-    const k = new Kit().cabinet([BACK, FACE - 0.2], 7, ALL, LIGHT, 1).sides(SIDE, 7), x = FACE - 0.18;
+    const k = new ToolKit().cabinet([BACK, FACE - 0.2], 7, ALL, LIGHT, 1).sides(SIDE, 7), x = FACE - 0.18;
     k.front(x, [0.6, 6.3], [-3.7, 3.7], BLACK, { on: 'both' });
     for (let row = 0; row < 3; row++) {
       const y = 0.75 + row * 1.88;
@@ -368,39 +231,13 @@ const MODELS = {
 };
 export type ToolKind = keyof typeof MODELS;
 
-/* ---------- Materials ---------- */
-
 /** Deeper into the picture than this, hardly more than haze is seen: the fog in stage.ts ends at 260. */
 const HAZE = 250;
 /** Tools nearer to the camera than this are drawn in detail: in the corridor that is played in, and in the others. */
 const DETAIL = 62, DETAIL_ASIDE = 42;
-const INK_WIDTH = 0.05;
-const time = { value: 0 };
 const ahead = new THREE.Vector3();
 
-const steps = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);
-steps.minFilter = steps.magFilter = THREE.NearestFilter;
-steps.needsUpdate = true;
-const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps });
-toon.onBeforeCompile = (s) => {
-  s.uniforms.time = time;
-  s.vertexShader = s.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 mark;\nattribute vec3 accent;\nuniform float time;\nvarying float vGlow;')
-    // Glowing parts keep their colour whatever the shade of the tool.
-    .replace('#include <color_vertex>', `#include <color_vertex>
-      vGlow = min(mark.y, 1.);
-      vColor.rgb = mix(vColor.rgb, color, vGlow) * mix(vec3(1.), accent, mark.x);
-      if (mark.y > 1.) vColor.rgb *= .35 + .65 * step(.3, fract(time * .6 + mark.y * 7. + instanceMatrix[3].z * .37));`);
-  s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vGlow;')
-    .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, diffuseColor.rgb, vGlow);\n#include <opaque_fragment>');
-};
-const ink = new THREE.MeshBasicMaterial({ color: 0x0b0a10, side: THREE.BackSide });
-ink.onBeforeCompile = (s) => {
-  // Thins out toward the distance at which the coarse models, which have none, take over.
-  s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position;
-    transformed += normal * ${INK_WIDTH} * (1. - smoothstep(${(DETAIL_ASIDE * 0.6).toFixed(1)}, ${DETAIL.toFixed(1)}, distance((modelMatrix * instanceMatrix * vec4(position, 1.)).xyz, cameraPosition)));`);
-};
+const ink = inkOf(0.05, [DETAIL_ASIDE * 0.6, DETAIL]);
 
 type Tool = { kind: ToolKind; at: THREE.Matrix4; x: number; z: number; reach: number; shade: THREE.Color; accent: THREE.Color };
 

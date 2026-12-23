@@ -44,3 +44,41 @@ test('no tool sticks out into the corridor that is played in', async ({ page }) 
   // A tool's middle is 12.6 from the middle of the corridor, and wafers bounce off at 10.
   expect(Math.max(...reach)).toBeLessThanOrEqual(2.61);
 });
+
+test('the robot, its port and the carriers stay cheap, and leave nothing behind', async ({ page }) => {
+  await open(page, { ram: 0, owned: ['servo1', 'port1', 'toss1', 'arm1'] });
+  await page.locator('#play-olympics').click();
+  const seen = await page.evaluate(async () => {
+    const { renderer, scene, camera, tools } = await import(/* @vite-ignore */ String('/src/stage.ts'));
+    const g = (window as any).olympics;
+    renderer.setAnimationLoop(null);
+    const count = () => {
+      camera.updateMatrixWorld();
+      tools.focus(camera);
+      renderer.render(scene, camera);
+      return { calls: renderer.info.render.calls as number, triangles: renderer.info.render.triangles as number, geometries: renderer.info.memory.geometries as number };
+    };
+    const pass = async (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        g.update(1 / 30);
+        for (let k = 0; k < 8; k++) await null;
+      }
+    };
+    await pass(4);
+    const first = count();
+    // Two FOUPs come and go.
+    const s = g.stations[0];
+    for (let i = 0; i < 2; i++) {
+      void s.load();
+      await pass(3);
+      void s.open();
+      await pass(2);
+      void s.swap();
+      await pass(6);
+    }
+    return { first, later: count() };
+  });
+  expect(seen.first.calls).toBeLessThan(260);
+  expect(seen.first.triangles).toBeLessThan(200_000);
+  expect(seen.later.geometries).toBeLessThanOrEqual(seen.first.geometries + 12); // Broken wafers and the like, but no new FOUPs.
+});
