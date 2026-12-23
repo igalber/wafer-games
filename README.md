@@ -12,7 +12,7 @@ Upgrades of the robot and its load ports count in every mode. Weapons, special w
 
 There are 33 **achievements**, seven of them hidden. The menu lists them.
 
-When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
+When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address. On a phone, the WhatsApp button sends the picture itself through the share menu; on a computer it copies the picture, to be pasted into the chat.
 
 Play it at https://wafer-games.pages.dev/
 
