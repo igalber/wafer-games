@@ -7,6 +7,8 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
 
+When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address.
+
 Play it at https://igalber.github.io/wafer-games/
 
     npm install
@@ -38,4 +40,5 @@ Play it at https://igalber.github.io/wafer-games/
 | `src/alarm.ts`, `src/splat.ts` | Red warning beacons; goo |
 | `src/station.ts` | A load port with its hoist and FOUP supply |
 | `src/weapons.ts` | Laser, X-ray, litho scanner, explosions |
+| `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/oht.ts` | Overhead carriers running along the ceiling |
