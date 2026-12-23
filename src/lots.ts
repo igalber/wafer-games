@@ -11,9 +11,8 @@ type LotKind = 'silicon' | SpecialKind;
 const LOOKS: Record<LotKind, { name: string; color: number }> = {
   silicon: { name: 'Silicon', color: 0xc4d2dc },
   explosive: { name: 'Explosive', color: 0xff9a1f },
-  ricochet: { name: 'Ricochet', color: 0xff5fc8 },
+  ricochet: { name: 'AlTiC', color: 0xff5fc8 },
   sic: { name: 'SiC', color: 0x3ddc6a },
-  cryo: { name: 'Cryo', color: 0x3fc0ff },
 };
 /** For Olympics: one of every design. */
 export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });

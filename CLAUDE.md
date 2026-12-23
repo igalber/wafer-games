@@ -17,8 +17,9 @@ Two modes, chosen from the menu:
    Each node is a new feature or an improvement of one. What it holds:
    - load ports: more ports (up to 4), faster hoist, automatic loading
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
-   - special wafers: explosive (and a bigger blast), ricochet, silicon carbide (pierces), cryo (slows)
-   - weapons: laser (short burst, long reload), X-ray (very short burst, longer reload, wide hit zone), lithography scanner (hits several zombies one by one)
+   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
+   - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run PTO" button (kills everyone at once, with the slowest reload of all)
+   - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
 4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
 6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack. Low-detail tool corridors on both sides make the fab look huge.
@@ -47,7 +48,8 @@ It must work with both touch and mouse.
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
 - `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
-- `src/weapons.ts`: laser, X-ray, litho scanner, explosions
+- `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
+- `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave
 - `src/fab.ts`: the corridor that is played in, zones, distance marks
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in both modes and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
@@ -61,8 +63,8 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 ## Status (2026-12-23)
 
 Both modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume.
-Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 15-20 with the full tree, which took about 14 runs in the latest check. They have beaten the bosses of waves 10 and 20, and many runs end in those waves.
-A first run lasts 1 to 3 minutes, the longest ones about 17.
+Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-29 with the full tree, which took 10 to 12 runs in the latest check. They have beaten the bosses of waves 10 and 20.
+A first run lasts 1 to 3 minutes, the longest ones about 26.
 Not yet checked: sound, real touch devices, frame rate on phones, balance with real people.
 Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.github/workflows/deploy.yml`.
 
@@ -80,7 +82,9 @@ Pushing to `main` deploys to https://igalber.github.io/wafer-games/ through `.gi
 - Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
-- Every node of `WEB` has three nodes after it or none. Its place on screen is computed, so nodes can be moved around in the code freely.
-- Space or Enter performs the next step (tosses aim themselves), 1 fires the laser, 2 the X-ray, 3 the litho scanner.
+- Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
+- The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
+- Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.
+- Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack) and `window.olympics` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
 - `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack) and `wafer-games.best` (Olympics, metres).

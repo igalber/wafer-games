@@ -86,6 +86,10 @@ export const sfx = {
   litho: (dur: number) => { tone('square', 70, 70, dur, 0.06); tone('sine', 2100, 2600, dur, 0.05); },
   expose: () => { tone('square', 1500, 500, 0.09, 0.09); noise(4200, 0.08, 0.4); },
   freeze: () => { noise(3800, 0.9, 1); tone('sine', 1800, 300, 0.8, 0.12); },
+  /** A safety device strikes. */
+  zap: () => { tone('square', 1200, 90, 0.3, 0.2); noise(2600, 0.25, 1); },
+  /** Everything powers down at once. */
+  killall: () => { tone('square', 990, 990, 0.08, 0.15); tone('sawtooth', 700, 28, 1.3, 0.3, 0.1); tone('sine', 120, 26, 1, 1, 0.1); },
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
   alarm: () => { for (let i = 0; i < 3; i++) tone('square', 520, 390, 0.28, 0.07, i * 0.36); },

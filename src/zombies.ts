@@ -151,7 +151,7 @@ const joint = (parent: THREE.Object3D, x = 0, y = 0) => {
 };
 
 /** What dropped a zombie: decides how the body flies and looks. */
-export type Cause = 'wafer' | 'blast' | 'laser' | 'xray' | 'litho';
+export type Cause = 'wafer' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall';
 
 export class Zombie {
   private root = new THREE.Object3D();
@@ -247,7 +247,7 @@ export class Zombie {
     this.push.copy(dir).normalize();
     this.hop = cause === 'blast' ? rnd(2.5, 4.5) : 0;
     if (cause === 'laser' || cause === 'blast') this.color.multiplyScalar(0.25);
-    if (cause === 'xray' || cause === 'litho') this.flash = 0.5;
+    if (cause === 'xray' || cause === 'litho' || cause === 'guard' || cause === 'killall') this.flash = 0.5;
   }
 
   walk(dt: number) {
@@ -255,7 +255,7 @@ export class Zombie {
     this.flash = Math.max(0, this.flash - dt);
     if (this.chill > 0) {
       this.chill -= dt;
-      dt *= this.kind === 'boss' ? 0.6 : CHILL.pace;
+      dt *= this.kind === 'boss' ? CHILL.bossPace : CHILL.pace;
     }
     // First out to the lane, then straight for the robot.
     const entering = Math.abs(p.x) > Math.abs(this.lane);
