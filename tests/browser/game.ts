@@ -9,6 +9,8 @@ export const test = base.extend<{ watch: void }>({
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(() => {
+      // WebGL is drawn on the CPU here, and its cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
+      Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
       let s = 12345;
       Math.random = () => { // mulberry32
         s = (s + 0x6d2b79f5) | 0;
@@ -22,6 +24,9 @@ export const test = base.extend<{ watch: void }>({
   }, { auto: true }],
 });
 export { expect };
+
+/** Waits until the page has drawn what it shows now. */
+export const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 /** Opens the page with this progress saved. */
 export async function open(page: Page, saved?: { ram: number; owned: string[] }) {
