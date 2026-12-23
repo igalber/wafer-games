@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { frame, groundAt, headingOf, makeAimLine, slotAt, stationAt } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
 import { ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, kindFor, KINDS, RAM_YIELD, reward, RICOCHET, SERVO_PACE, TOSS_BOOST, waveBonus, wavePlan } from './balance';
@@ -9,7 +10,7 @@ import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
 import { ARM_GAP, HAND, HOME_R, HOME_Z, Robot } from './robot';
-import { $, aimSun, camera, canvas, castFrom, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareButtons } from './share';
 import { Splats } from './splat';
 import { Station } from './station';
@@ -34,12 +35,7 @@ const splats = new Splats();
 const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
-/** Shows where a swipe will send the wafer. */
-const aimLine = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.35, 60).rotateX(-Math.PI / 2).translate(0, 0.05, -33),
-  new THREE.MeshBasicMaterial({ color: 0xffc247, transparent: true, opacity: 0.45, depthWrite: false }),
-);
-aimLine.visible = false;
+const aimLine = makeAimLine();
 const root = new THREE.Group();
 /** Explosions in progress. */
 const effects = new THREE.Group();
@@ -249,19 +245,10 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   score += points;
   earn(ram);
   sfx.down();
-  v3.copy(z.position).setY(5.4).project(camera);
-  const pop = document.createElement('i');
-  if (big || !ui.pops.querySelector('b')) { // One shout at a time, or they pile up.
-    const words = SHOUTS[cause];
-    const shout = document.createElement('b');
-    shout.textContent = words[Math.floor(Math.random() * words.length)];
-    pop.append(shout);
-  }
-  pop.append(`+${points}`);
-  pop.style.left = `${(v3.x + 1) * 50}%`;
-  pop.style.top = `${(1 - v3.y) * 50}%`;
-  pop.addEventListener('animationend', () => pop.remove());
-  ui.pops.append(pop);
+  // One shout at a time, or they pile up.
+  const words = SHOUTS[cause];
+  const shout = big || !ui.pops.querySelector('b') ? words[Math.floor(Math.random() * words.length)] : '';
+  popUp(ui.pops, v3.copy(z.position).setY(5.4), `+${points}`, shout);
   refresh();
 }
 const SHOUTS: Record<Cause, string[]> = {
@@ -430,36 +417,10 @@ function fly(f: Flight, dt: number) {
 }
 
 /* ---------- Input ---------- */
-function stationAt(e: PointerEvent) {
-  const ray = castFrom(e.clientX, e.clientY);
-  const ports = stations.filter((s) => s.state !== 'empty');
-  const hit = ray.intersectObjects(ports.map((s) => s.foup.hit), false)[0]?.object;
-  return ports.find((s) => s.foup.hit === hit);
-}
-/** Slot of the wafer under the pointer, or -1. */
-function slotAt(e: PointerEvent, { foup }: Station) {
-  const hit = castFrom(e.clientX, e.clientY).intersectObjects(foup.slots.filter((s) => s.wafer).map((s) => s.hit), false)[0]?.object;
-  return foup.slots.findIndex((s) => s.hit === hit);
-}
 function tap(station: Station, slot: number) {
   if (station.state === 'load') void station.load();
   else if (station.state === 'closed') void station.open();
   else if (station.state === 'open') void pick(station, slot);
-}
-const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -HOME_Z);
-function groundAt(x: number, y: number) {
-  return castFrom(x, y).ray.intersectPlane(plane, new THREE.Vector3());
-}
-const MAX_YAW = 1.05;
-/**
- * Heading for a swipe in pixels. A straight line on the floor is a straight line on screen, so the swipe is laid
- * from the robot's place on screen and read back as a direction on the floor: the wafer goes where the finger points.
- */
-function headingOf(dx: number, dy: number) {
-  v3.set(0, HOME_Z, 0).project(camera);
-  const k = (innerHeight * 0.08) / Math.max(1, Math.hypot(dx, dy));
-  const p = groundAt((v3.x + 1) * 0.5 * innerWidth + dx * k, (1 - v3.y) * 0.5 * innerHeight + dy * k);
-  return p ? THREE.MathUtils.clamp(Math.atan2(p.x, -p.z), -MAX_YAW, MAX_YAW) : 0;
 }
 
 let swipe: Sample[] | null = null;
@@ -478,7 +439,7 @@ function move(e: PointerEvent) {
     return;
   }
   if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
-  const s = stationAt(e);
+  const s = stationAt(e, stations);
   hovered = s?.state === 'open' ? s.foup.slots[slotAt(e, s)]?.wafer ?? null : null;
   canvas.style.cursor = s && s.state !== 'busy' ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
 }
@@ -494,7 +455,7 @@ function up(e: PointerEvent) {
   if (phase === 'over' || phase === 'tree') return;
   const { dx, dy, speed } = readSwipe(path, sampleOf(e));
   if (Math.hypot(dx, dy) < TAP_PX) {
-    const s = stationAt(e);
+    const s = stationAt(e, stations);
     if (s) tap(s, slotAt(e, s));
     return;
   }
@@ -538,11 +499,7 @@ function key(k: string) {
 
 /* ---------- Loop ---------- */
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
-function resize(portrait: boolean) {
-  // Behind the robot and just under the hoist rails; far enough back to keep the side ports in view.
-  eye.set(0, 7.3, portrait ? 18 : 12.5);
-  look.set(0, portrait ? 3.4 : 2.6, -9);
-}
+const resize = (portrait: boolean) => frame(eye, look, portrait);
 
 function update(dt: number) {
   updateTweens(dt);

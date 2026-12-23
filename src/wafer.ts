@@ -261,6 +261,50 @@ function partsOfSpecial(kind: SpecialKind) {
   return p;
 }
 
+/** Carbon fiber calibration wafer: a 2x2 twill weave with alignment marks, and no dies. */
+function paintDummy() {
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  const g = c.getContext('2d')!;
+  const mid = SIZE / 2, tow = 64;
+  for (let i = 0; i < SIZE / tow; i++) for (let j = 0; j < SIZE / tow; j++) {
+    const x = i * tow, y = j * tow, warp = (i + j) % 4 < 2;
+    // Each tow is brightest along its middle, where it bulges out of the weave.
+    const sheen = warp ? g.createLinearGradient(x, 0, x + tow, 0) : g.createLinearGradient(0, y, 0, y + tow);
+    const l = warp ? 30 : 10;
+    sheen.addColorStop(0, hsl(210, 8, l * 0.45));
+    sheen.addColorStop(0.5, hsl(210, 8, l));
+    sheen.addColorStop(1, hsl(210, 8, l * 0.45));
+    g.fillStyle = sheen;
+    g.fillRect(x, y, tow, tow);
+  }
+  const ring = (x: number, y: number, r: number) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
+  const cross = (x: number, y: number, r: number) => {
+    g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke();
+  };
+  g.strokeStyle = '#f2f6f8';
+  g.lineWidth = 7;
+  ring(mid, mid, mid * 0.3);
+  ring(mid, mid, mid * 0.62);
+  cross(mid, mid, mid * 0.75);
+  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    ring(mid + x * mid * 0.54, mid + y * mid * 0.54, 34);
+    cross(mid + x * mid * 0.54, mid + y * mid * 0.54, 50);
+  }
+  g.strokeStyle = '#ffc247';
+  g.lineWidth = 22;
+  ring(mid, mid, mid - 14);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+let dummyParts: THREE.Material[] | undefined;
+const partsOfDummy = () => dummyParts ??= [
+  new THREE.MeshPhysicalMaterial({ map: paintDummy(), roughness: 0.8, envMapIntensity: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
+  new THREE.MeshStandardMaterial({ color: 0xffc247, roughness: 0.5 }),
+];
+
 export class Wafer extends THREE.Mesh<THREE.BufferGeometry, THREE.Material[]> {
   constructor(readonly label: string, material: THREE.Material[], readonly kind: SpecialKind | null = null) {
     super(waferGeo, material);
@@ -277,6 +321,7 @@ export function plainLot() {
 }
 export const specialLot = (kind: SpecialKind, size: number) =>
   Array.from({ length: size }, () => new Wafer(SPECIALS[kind].label, partsOfSpecial(kind), kind));
+export const dummyLot = () => DESIGNS.map(() => new Wafer('Carbon fiber calibration wafer', partsOfDummy()));
 
 /* ---------- Breakage ---------- */
 
@@ -303,6 +348,7 @@ const area = (p: Pt[]) => Math.abs(p.reduce((s, q, i) => {
 
 type Shard = { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; rest: boolean };
 
+/** What is left of a wafer. With a single piece it is a wafer that did not break, tumbling to the floor. */
 export class Debris {
   readonly group = new THREE.Group();
   private shards: Shard[] = [];

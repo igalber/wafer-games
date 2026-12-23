@@ -1,6 +1,7 @@
 import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { olympics } from './olympics';
+import { practice } from './practice';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared } from './stage';
 
@@ -16,6 +17,7 @@ function openMenu() {
   mode.cancel();
   $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
+  $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;
@@ -40,6 +42,7 @@ function play(next: Mode) {
 }
 $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));
+$('play-practice').addEventListener('click', () => play(practice));
 pause.addEventListener('click', openMenu);
 resume.addEventListener('click', closeMenu);
 
@@ -86,8 +89,8 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-olympics.root.visible = false;
-scene.add(defense.root, olympics.root);
+olympics.root.visible = practice.root.visible = false;
+scene.add(defense.root, olympics.root, practice.root);
 // Behind the first menu the robot waits for its first FOUP.
 resize();
 defense.start();

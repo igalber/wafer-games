@@ -23,7 +23,7 @@ export interface Mode {
 }
 
 export const $ = (id: string) => document.getElementById(id)!;
-/** HUD elements that both modes use. */
+/** HUD elements that the modes share. */
 export const shared = { hint: $('hint'), swipe: $('swipe') };
 
 /* ---------- Scene ---------- */
@@ -47,7 +47,7 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 26, bottom: -22, f
 scene.add(sun, sun.target);
 
 export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
-/** The corridors to the left and right, seen in both modes. */
+/** The corridors to the left and right, seen in every mode. */
 export const bays = new Bays();
 scene.add(makeFab(FAB_WIDTH), bays.root);
 
@@ -74,6 +74,22 @@ export function castFrom(x: number, y: number) {
   ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(ndc, camera);
   return ray;
+}
+
+/** Floating text over a point in the scene, removed when it has faded. `at` is overwritten. */
+export function popUp(host: HTMLElement, at: THREE.Vector3, text: string, shout = '') {
+  at.project(camera);
+  const pop = document.createElement('i');
+  if (shout) {
+    const b = document.createElement('b');
+    b.textContent = shout;
+    pop.append(b);
+  }
+  pop.append(text);
+  pop.style.left = `${(at.x + 1) * 50}%`;
+  pop.style.top = `${(1 - at.y) * 50}%`;
+  pop.addEventListener('animationend', () => pop.remove());
+  host.append(pop);
 }
 
 export type Sample = { x: number; y: number; t: number };
