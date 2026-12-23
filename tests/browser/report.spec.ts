@@ -11,6 +11,7 @@ test('Open TFS keeps the text when sending fails, then sends it, and Escape clos
   await page.click('#play-defense');
   await page.click('#pause');
   await page.click('#open-tfs');
+  await expect(page.locator('#tfs')).toContainText('anyone can read it');
   await page.fill('#tfs [name=title]', 'Wafer stuck');
   await page.fill('#tfs [name=description]', 'It hangs');
   await page.click('#tfs-send');
