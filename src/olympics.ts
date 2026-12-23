@@ -5,7 +5,7 @@ import { sfx } from './audio';
 import { SWERVE } from './balance';
 import { Cell } from './cell';
 import { Crew } from './crew';
-import { track } from './diagnostics';
+import { count, track } from './diagnostics';
 import { CEILING, HALF_WIDTH, makeBestMarker, UNITS_PER_M } from './fab';
 import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
@@ -178,6 +178,7 @@ function toss(power: number, loft: number, aim: number) {
   void cell.toss(power, loft, assist(power, loft, aim * 0.12), LOFTED);
 }
 function thrown(wafer: Wafer, v: THREE.Vector3) {
+  count('silicon');
   flying = wafer;
   velocity.copy(v);
   left--;
@@ -200,6 +201,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   total += victim ? -INJURY_PENALTY : d;
   if (victim) {
     lotInjured++;
+    count('injured');
     sfx.injury();
     document.body.classList.add('grief');
     if (lotInjured >= AT.injured) award('ehs');

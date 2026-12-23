@@ -25,7 +25,7 @@ Play it at https://wafer-games.pages.dev/
 It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues.
 `npm run dev` does not run the function, so sending fails there.
 
-**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, achievements, upgrades, frame rates, countries and errors.
+**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
 `functions/api/diagnostics.ts` stores them in a Cloudflare D1 database. To set it up, once:
 
 1. In Cloudflare, create a D1 database, for example `wafer-games`. It needs no tables; they create themselves.

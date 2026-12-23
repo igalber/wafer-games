@@ -80,7 +80,7 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
-- `src/diagnostics.ts`: play statistics: `track` sends one event, `count` and `clock` add to the next `time` event; `functions/api/diagnostics.ts` stores them in D1 (POST) and sums them up (GET); `stats.html` with `src/stats.ts` and `src/stats.css` is the owner's page, at `/stats`
+- `src/diagnostics.ts`: play statistics: `track` sends one event, `count` and `clock` add to the next `time` event (wafers by type, zombies bonked, workers hit); `functions/api/diagnostics.ts` stores them in D1 (POST) and sums them up (GET); `stats.html` with `src/stats.ts` and `src/stats.css` is the owner's page, at `/stats`
 - `tests/unit/`: balance, flight, tweens, the list of achievements, the report and diagnostics functions, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it

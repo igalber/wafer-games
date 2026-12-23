@@ -5,7 +5,7 @@ import { Beacons } from './alarm';
 import { sfx } from './audio';
 import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { Cell } from './cell';
-import { track } from './diagnostics';
+import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, FLAT, stepFlight } from './flight';
 import { Guards, Ionizer } from './guards';
@@ -43,6 +43,7 @@ const cell = new Cell(root, {
   supply: () => lots.take(),
   onHeld: () => { if (phase === 'ready') startWave(); },
   onThrown: (wafer, v) => {
+    count(wafer.kind ?? 'silicon');
     const counted = phase === 'wave' ? tally : null;
     if (counted) {
       counted.tossed++;
@@ -296,6 +297,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   kills++;
   bonked++;
   countBonk();
+  count('bonked');
   praise(z, cause, big);
   lots.drop();
   sfx.bonk(bonked / horde);

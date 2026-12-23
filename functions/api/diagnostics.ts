@@ -93,6 +93,9 @@ const QUERIES = {
   runs: `SELECT COUNT(*) AS runs, AVG(${value('seconds')}) AS seconds, AVG(${value('kills')}) AS kills FROM events WHERE name = 'run' AND at >= ?1`,
   waves: `SELECT ${value('wave')} AS wave, COUNT(*) AS runs FROM events WHERE name = 'run' AND at >= ?1 GROUP BY wave ORDER BY wave LIMIT 200`,
   lots: `SELECT COUNT(*) AS lots, AVG(${value('best')}) AS best, AVG(${value('injured')}) AS injured FROM events WHERE name = 'lot' AND at >= ?1`,
+  // Unlike runs and lots, these include games that were not finished. The dummy wafers are in practice.
+  counts: `SELECT ${['silicon', 'explosive', 'ricochet', 'sic', 'bonked', 'injured'].map((k) => `SUM(${value(k)}) AS ${k}`).join(', ')}
+    FROM events WHERE name = 'time' AND at >= ?1`,
   practice: `SELECT SUM(${value('thrown')}) AS thrown, SUM(${value('closed')}) AS closed FROM events WHERE name = 'time' AND mode = 'practice' AND at >= ?1`,
   badges: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(badges) WHERE last >= ?1 GROUP BY value LIMIT 500`,
   upgrades: `SELECT value AS id, COUNT(*) AS players FROM players, json_each(upgrades) WHERE last >= ?1 GROUP BY value LIMIT 500`,
