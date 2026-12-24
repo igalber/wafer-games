@@ -22,9 +22,9 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ done: [...done], bonks })); } catch { /* storage may be blocked */ }
 }
 
-/** Does nothing if it has been earned before. A quiet one gets no toast. */
+/** Does nothing if it has been earned before, or while cheating. A quiet one gets no toast. */
 export function award(id: BadgeId, quiet = false) {
-  if (done.has(id)) return;
+  if (done.has(id) || progress.cheating) return;
   done.add(id);
   save();
   if (quiet) return;
@@ -32,6 +32,7 @@ export function award(id: BadgeId, quiet = false) {
   if (waiting.length === 1) toast();
 }
 export function countBonk() {
+  if (progress.cheating) return;
   bonks++;
   save();
   award('first');
@@ -103,8 +104,9 @@ function item(b: (typeof BADGES)[number]) {
 export const achievements = {
   get earned() { return [...done]; },
   /** Shows on the menu how many have been earned. */
-  count() { $('badge-count').textContent = `${done.size} of ${BADGES.length}`; },
+  count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`; },
   open() {
+    $('badges-locked').hidden = !progress.cheating;
     $('badge-list').replaceChildren(...[...new Set(BADGES.map((b) => b.group))].flatMap((group) => {
       const list = element('ul');
       list.append(...BADGES.filter((b) => b.group === group).map(item));

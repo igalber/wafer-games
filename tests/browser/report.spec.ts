@@ -23,6 +23,7 @@ test('Open TFS keeps the text when sending fails, then sends it, and Escape clos
   await expect(page.locator('#tfs-status')).toContainText('TFS #7');
   expect(sent).toMatchObject({ kind: 'bug', title: 'Wafer stuck', description: 'It hangs' });
   expect(sent.details).toContain('Zombie attack, wave 1');
+  expect(sent.details).toMatch(/^Build: \d{8}\.\d{4} \([0-9a-f]+\)$/m);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#tfs')).toBeHidden();

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { AT, award, checkProgress, countBonk } from './achievements';
-import { lab } from './lab';
-import { frame, groundAt, headingOf, makeAimLine, MAX_YAW } from './aim';
+import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
 import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
@@ -170,6 +169,7 @@ function reset() {
   guards.reset((id) => progress.level(id) > 0);
   ionizer.reset(progress.level('ionizer') > 0);
   aim = null;
+  best = readNumber(BEST_KEY);
   score = earned = kills = lasted = toSpawn = bonked = horde = 0;
   lots.reset();
   wave = 1;
@@ -187,15 +187,11 @@ function openTree() {
 }
 function startRun() {
   reset();
-  if (lab.full) {
-    wave = 12;
-    refresh();
-  }
   phase = 'ready';
 }
 /** Until the first RAM is earned there is nothing to buy, so a new player goes straight into a run. */
 function enter() {
-  if (progress.lifetime) openTree();
+  if (progress.lifetime || progress.cheating) openTree();
   else startRun();
 }
 function startWave() {
@@ -265,14 +261,14 @@ function gameOver() {
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
-  record = score > best;
+  record = score > best && !progress.cheating;
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
   }
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
-  ui.overRam.textContent = `+${gb(earned)} of RAM`;
-  track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
+  ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
+  if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
   refresh();
   void wait(1.8).then(() => { ui.over.hidden = false; });
 }
@@ -635,9 +631,9 @@ function key(k: string) {
 }
 
 /* ---------- Loop ---------- */
-const eye = new THREE.Vector3(), look = new THREE.Vector3();
+const rig = new Rig();
 /** Pixels taken by the progress bar, the FOUP buttons and the row of weapons. */
-const resize = (portrait: boolean) => lab.frame(eye, look) || frame(eye, look, portrait, cell.stations.length || 1,
+const resize = (portrait: boolean) => rig.place(portrait, cell.stations.length || 1,
   lots.choice ? 172 : 114, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
 
 function update(dt: number) {
@@ -656,10 +652,10 @@ function update(dt: number) {
   cell.update(dt);
   traffic.update(dt);
   shake = Math.max(0, shake - dt);
-  lab.follow(eye, look, dt, robot.loaded >= 0, cell.ready && (robot.free < 0 || !cell.has('open')));
-  camera.position.copy(eye);
+  rig.follow(dt, cell);
+  camera.position.copy(rig.eye);
   if (shake > 0) camera.position.add(v3.randomDirection().multiplyScalar(shake * 0.5));
-  camera.lookAt(look);
+  camera.lookAt(rig.look);
   aimSun(0, -16);
   drawHud();
 }
@@ -692,7 +688,7 @@ export const defense: Mode = { root, hud: $('hud-defense'), start: enter, stop: 
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye, look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, progress, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, progress, tree,
       get boss() { return boss; },
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },

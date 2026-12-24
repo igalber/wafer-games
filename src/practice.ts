@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AT, award } from './achievements';
-import { frame, headingOf, makeAimLine } from './aim';
+import { headingOf, makeAimLine, Rig } from './aim';
 import { sfx } from './audio';
 import { ASSIST } from './balance';
 import { Cell } from './cell';
@@ -117,7 +117,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     closed++;
     count('closed');
     streak++;
-    if (streak > best) saveNumber(BEST_KEY, best = streak);
+    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
@@ -192,8 +192,8 @@ function key(k: string) {
 }
 
 /* ---------- Loop ---------- */
-const eye = new THREE.Vector3(), look = new THREE.Vector3();
-const resize = (portrait: boolean) => frame(eye, look, portrait, cell.stations.length || 1);
+const rig = new Rig();
+const resize = (portrait: boolean) => rig.place(portrait, cell.stations.length || 1);
 function update(dt: number) {
   updateTweens(dt);
   dialogs.update(dt, pace());
@@ -202,8 +202,9 @@ function update(dt: number) {
   for (const d of spent) d.update(dt);
   cell.update(dt);
   traffic.update(dt);
-  camera.position.copy(eye);
-  camera.lookAt(look);
+  rig.follow(dt, cell);
+  camera.position.copy(rig.eye);
+  camera.lookAt(rig.look);
   aimSun(0, -16);
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;

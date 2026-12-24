@@ -95,7 +95,7 @@
           <button id="play-olympics" type="button"><svg class="art" viewBox="0 0 64 64" aria-hidden="true"><path d="M2 62L24 34h16l22 28z" fill="#8fbfe0"/><path d="M12 50h40M19 41h26" fill="none"/><ellipse cx="38" cy="19" rx="23" ry="13" transform="rotate(-16 38 19)" fill="#b48ad8"/><path d="M16 25a23 13-16 0 0 44-12L38 19z" fill="#5fb7d6" stroke="none"/><path d="M38 19l22-6c1 7-5 14-15 18z" fill="#e6cf7a" stroke="none"/><ellipse cx="38" cy="19" rx="23" ry="13" transform="rotate(-16 38 19)" fill="none"/><path d="M25 14l8 16M35 9l8 19M46 7l7 15M18 20l39-11M20 28l39-11" fill="none" stroke-width="1.500"/><path d="M2 12h11M1 20h9M4 28h8" fill="none"/></svg><b>Olympics</b><em id="menu-far"></em><span class="long">Toss wafers as far down the fab as you can. No zombies, and mind the people.</span><span class="short">Throw far. Mind the people.</span></button>
           <button id="play-practice" type="button"><svg class="art" viewBox="0 0 64 64" aria-hidden="true"><path d="M4 12h56v42H4z" fill="#e9eef0"/><path d="M4 12h56v11H4z" fill="#3f8fd8"/><path d="M50 15l5 5M55 15l-5 5" stroke="#fff" fill="none"/><circle cx="19" cy="37" r="9" fill="#ff4a4a"/><path d="M15 33l8 8M23 33l-8 8" stroke="#fff" fill="none"/><path d="M34 32h20M34 39h14" fill="none"/><path d="M38 45h17v6H38z" fill="#ffc93a"/></svg><b>Practice</b><em id="menu-streak"></em><span class="long">Throw carbon fiber dummy wafers at moving error messages. No zombies, and no way to lose.</span><span class="short">Swat error messages. No way to lose.</span></button>
         </div>
-        <button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button>
+        <div class="pair"><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
         <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
@@ -104,7 +104,41 @@
     </div>
     <dialog id="badges" class="panel" aria-labelledby="badges-title">
       <header><h1 id="badges-title">Achievements</h1><button id="badges-close" class="corner" type="button">Close</button></header>
+      <p id="badges-locked" hidden>Locked while IDKFA is on. Turn it off in the options to earn more.</p>
       <div id="badge-list"></div>
+    </dialog>
+    <dialog id="options" class="panel" aria-labelledby="options-title">
+      <header><h1 id="options-title">Options</h1><button id="options-close" class="corner" type="button">Close</button></header>
+      <div class="option"><label for="volume">Volume</label><output id="volume-level" for="volume"></output><input id="volume" type="range" min="0" max="100" step="5" /></div>
+      <div class="option"><label for="hide-tips">Hide tips</label><input id="hide-tips" type="checkbox" role="switch" /></div>
+      <fieldset class="option">
+        <legend>Camera</legend>
+        <small>Zombie attack and Practice, with the phone upright</small>
+        <div class="picks">
+          <label><input type="radio" name="camera" value="auto" /><span>Auto</span></label>
+          <label><input type="radio" name="camera" value="overview" /><span>Overview</span></label>
+          <label><input type="radio" name="camera" value="tactical" /><span>Tactical</span></label>
+          <label><input type="radio" name="camera" value="shoulder" /><span>Shoulder</span></label>
+          <label><input type="radio" name="camera" value="dynamic" /><span>Dynamic</span></label>
+        </div>
+      </fieldset>
+      <form id="code-form" class="option">
+        <label for="code">Cheat code</label>
+        <div class="entry"><input id="code" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" /><button class="corner" type="submit">Enter</button></div>
+        <p id="code-status" role="status"></p>
+      </form>
+      <div id="cheat" class="option" hidden>
+        <p><b>IDKFA is on.</b> Every upgrade is unlocked. Achievements, records and RAM are locked.</p>
+        <button id="cheat-off" class="secondary" type="button">Turn off</button>
+      </div>
+      <div class="option">
+        <button id="reset" class="secondary" type="button">Reset progress</button>
+        <div id="reset-sure" role="group" aria-labelledby="reset-text" hidden>
+          <p id="reset-text">Erase your RAM, upgrades, achievements and records? They cannot be brought back.</p>
+          <button id="reset-no" class="secondary" type="button">Keep them</button><button id="reset-yes" class="secondary danger" type="button">Erase</button>
+        </div>
+      </div>
+      <p id="build"></p>
     </dialog>
     <dialog id="share" class="panel" aria-labelledby="share-title">
       <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>

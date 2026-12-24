@@ -96,7 +96,7 @@ html[data-ui=comic] {
   & #buy { min-height: 56px; border: 4px solid var(--ink); border-radius: 8px; background: #3ddc6a; font: 400 20px/1 var(--shout); letter-spacing: 0.01em; box-shadow: 3px 3px 0 var(--ink); }
   & #buy:disabled { background: #c6d0d6; color: var(--ink); box-shadow: none; }
 
-  & #badges header { background: #ffc93a; border-bottom: 5px solid var(--ink); }
+  & :is(#badges, #options) header { background: #ffc93a; border-bottom: 5px solid var(--ink); }
   & #badges h2 { font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
   & #badges li { border: 3px solid #10161c99; border-radius: 4px; background: #f0d79a; color: #3a2f14; }
   & #badges li.done { border: 4px solid var(--ink); background: #fff; color: var(--ink); }
@@ -109,5 +109,15 @@ html[data-ui=comic] {
   & .toast p { color: var(--ink); }
   & #tfs-form input[type=radio] { accent-color: #c4141d; }
   & #tfs-form :is(input:not([type=radio]), textarea) { border: 3px solid var(--ink); background: #fff; }
-  & :is(#share, #tfs, #badges) { color: var(--ink); }
+  & :is(#share, #tfs, #badges, #options) { color: var(--ink); }
+  & #options { --line: var(--ink); --field: #fff; --on: #e8262f; --on-ink: #fff; --knob: #fff; --edge: 4px; --round: 5px; }
+  & #options .option { border-bottom: 4px solid var(--ink); }
+  & #options :is(label, legend) { font: 400 25px/1.1 var(--shout); letter-spacing: 0.03em; }
+  & #hide-tips:not(:checked) { background: #a9b7c0; }
+  & #options output { font: 400 25px/1 var(--shout); }
+  & #options small { font-size: 15px; }
+  & .picks span { font: 400 20px/1 var(--shout); letter-spacing: 0.03em; }
+  & #code { font-size: 18px; font-weight: 700; }
+  & #options .danger { background: #e8262f; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+  & #badges-locked { font-weight: 700; }
 }

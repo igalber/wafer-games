@@ -221,7 +221,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     lotBest = Math.max(lotBest, d);
     if (d > AT.metres) award('die-shot');
   }
-  const record = !victim && d > best;
+  const record = !victim && d > best && !progress.cheating;
   if (record) {
     best = d;
     lotRecord = true;
@@ -250,7 +250,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   state = 'done';
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
-  track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
+  if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
   ui.lotText.textContent = `${lotRecord ? 'New best throw' : 'Longest throw'}: ${metres(lotBest)}. Lot total: ${metres(total)}${lotInjured ? `, with ${lotInjured} injured` : ''}.`;
   ui.lot.hidden = false;
 }

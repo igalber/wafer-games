@@ -3,8 +3,9 @@ import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
+import { BUILD, optionsButton } from './options';
 import { practice } from './practice';
-import { nodes, progress } from './progress';
+import { progress } from './progress';
 import { reportButton } from './report';
 import './looks';
 import { shareButtons } from './share';
@@ -35,13 +36,24 @@ function closeMenu() {
   menu.hidden = true;
   pause.hidden = mode.hud.hidden = shared.hint.hidden = false;
 }
-function play(next: Mode) {
+function leave(next: Mode) {
   reportTime(modeName());
   mode.stop();
   mode.root.visible = false;
   mode.hud.hidden = true;
   mode = next;
   mode.root.visible = true;
+}
+/** Ends the game that is paused, as if the page had just been opened. */
+function restart() {
+  leave(defense);
+  playing = false;
+  resize();
+  defense.start();
+  openMenu();
+}
+function play(next: Mode) {
+  leave(next);
   playing = true;
   canvas.style.cursor = 'default';
   resize();
@@ -63,28 +75,31 @@ function modeText() {
   return `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`;
 }
 reportButton($('open-tfs'), () => [
+  `Build: ${BUILD}`,
   `Mode: ${playing ? modeText() : 'not started'}`,
   `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
-  `Progress: ${progress.count} upgrades, ${progress.ram} GB`,
+  `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', IDKFA on' : ''}`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
 ].join('\n'));
 
 describe(() => ({
   badges: achievements.earned,
-  upgrades: nodes.filter((n) => progress.owns(n)).map((n) => n.id),
+  upgrades: progress.bought,
   score: readNumber('wafer-games.best-score'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
 }));
 // The last event that a phone reliably gives before the page is closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });
 
 let muted = false;
-mute.addEventListener('click', () => {
-  muted = !muted;
+function silence(m: boolean) {
+  muted = m;
   setMuted(muted);
   mute.textContent = muted ? 'Unmute' : 'Mute';
   mute.setAttribute('aria-pressed', String(muted));
-});
+}
+mute.addEventListener('click', () => silence(!muted));
+optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart });
 
 /* ---------- Input ---------- */
 // Browsers only allow sound after a gesture, whatever it lands on.

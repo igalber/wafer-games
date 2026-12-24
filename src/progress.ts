@@ -1,8 +1,7 @@
-import { lab } from './lab';
 import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
-const KEY = 'wafer-games.progress';
+const KEY = 'wafer-games.progress', CHEAT = 'wafer-games.cheat';
 export const nodes: WebNode[] = [];
 const parents = new Map<WebNode, WebNode>();
 (function collect(n: WebNode) {
@@ -15,6 +14,8 @@ const parents = new Map<WebNode, WebNode>();
 
 const owned = new Set<WebNode>();
 let ram = 0;
+/** Every upgrade counts as unlocked, and nothing that is reached is kept: no RAM, achievements or records. What was saved stays as it is. */
+let cheating = false;
 
 function load() {
   let saved: { ram?: unknown; owned?: unknown; levels?: Record<string, unknown> } = {};
@@ -33,23 +34,44 @@ function load() {
   }
 }
 function save() {
-  if (lab.on) return;
   try { localStorage.setItem(KEY, JSON.stringify({ ram, owned: [...owned].map((n) => n.id) })); } catch { /* storage may be blocked */ }
 }
-if (lab.on) { if (lab.full) for (const n of nodes) owned.add(n); } else load();
+load();
+try { cheating = localStorage.getItem(CHEAT) !== null; } catch { /* storage may be blocked */ }
+
+/** Everything the player has reached. The options and the id for the statistics stay. The page must be reloaded after it. */
+export function wipe() {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak']) {
+    try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
+  }
+}
 
 export const progress = {
   get ram() { return ram; },
+  /** Unlocked with RAM, whether cheating or not, as are `bought` and `lifetime`. */
   get count() { return owned.size; },
+  get bought() { return [...owned].map((n) => n.id); },
   /** All RAM ever earned: what is left, and what the unlocked nodes cost. */
   get lifetime() { return [...owned].reduce((sum, n) => sum + n.price, ram); },
-  owns: (n: WebNode) => owned.has(n),
+  get cheating() { return cheating; },
+  cheat(on: boolean) {
+    cheating = on;
+    try {
+      if (on) localStorage.setItem(CHEAT, '1');
+      else localStorage.removeItem(CHEAT);
+    } catch { /* storage may be blocked */ }
+  },
+  owns: (n: WebNode) => cheating || owned.has(n),
   /** Unlocked nodes and the ones right after them; the rest stays hidden. */
-  visible: (n: WebNode) => n === WEB || owned.has(parents.get(n)!),
-  level: (track: TrackId) => [...owned].filter((n) => n.track === track).length,
+  visible: (n: WebNode) => cheating || n === WEB || owned.has(parents.get(n)!),
+  level: (track: TrackId) => (cheating ? nodes : [...owned]).filter((n) => n.track === track).length,
   /** Banked at once, so leaving in the middle of a run loses nothing. */
-  earn(gb: number) { ram += gb; save(); },
-  canBuy(n: WebNode) { return !owned.has(n) && this.visible(n) && n.price <= ram; },
+  earn(gb: number) {
+    if (cheating) return;
+    ram += gb;
+    save();
+  },
+  canBuy(n: WebNode) { return !this.owns(n) && this.visible(n) && n.price <= ram; },
   buy(n: WebNode) {
     if (!this.canBuy(n)) return false;
     ram -= n.price;

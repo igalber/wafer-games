@@ -46,6 +46,25 @@ test('a visit, the mode, a finished run and the time played are reported', async
   await expect.poll(() => find('visit')?.player).toBe(player);
 });
 
+test('a run with a cheat is not reported as one, and the upgrades stay the real ones', async ({ page }) => {
+  const sent = await listen(page);
+  await open(page, { ram: 0, owned: ['servo1'] });
+  await page.click('#open-options');
+  await page.fill('#code', 'IDKFA');
+  await page.press('#code', 'Enter');
+  await page.click('#options-close');
+  await page.click('#play-defense');
+  await page.click('#run');
+  await page.evaluate(() => (window as any).game.startWave());
+  await pass(page, 'game', 200);
+  await expect(page.locator('#over')).toBeVisible();
+  await page.click('#again');
+  await page.click('#pause');
+  await page.click('#play-practice');
+  await expect.poll(() => sent.find((e) => e.name === 'play' && e.mode === 'practice')?.state.upgrades).toEqual(['servo1']);
+  expect(sent.some((e) => e.name === 'run')).toBe(false);
+});
+
 test('a finished lot, throws in Practice and errors are reported', async ({ page }) => {
   const sent = await listen(page);
   await open(page);

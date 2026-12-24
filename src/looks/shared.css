@@ -38,9 +38,35 @@ html[data-ui] {
   & #buy { text-wrap: balance; }
   & #detail p { margin-top: 3px; }
 }
+/* The chosen cameras show more of the corridor, so the numbers take less room. */
+html[data-ui] .slim {
+  & #top { top: calc(max(16px, env(safe-area-inset-top)) + 54px); }
+  & #bonks { width: 200px; height: 26px; }
+  & #bonks b { font-size: 15px; }
+  & #boss { width: 200px; font-size: 16px; }
+  & #boss div { height: 14px; }
+  & #lots { top: calc(max(16px, env(safe-area-inset-top)) + 92px); gap: 6px; }
+  & #lots button { width: 58px; height: 44px; }
+  & #lots b { font-size: 17px; }
+  & #lots span { font-size: 11px; }
+  & #hint { font-size: 16px; }
+}
+/* Upright, the weapons share one row, see `style.css`. */
+@media (max-aspect-ratio: 4/5) {
+  html[data-ui] #hud .weapon:not(#killall) { width: var(--w); height: var(--w); margin: 0; }
+  html[data-ui] #hud .weapon .ico { width: 32px; height: 32px; }
+  html[data-ui] #hud #killall b { font-size: 12px; line-height: 1.2; }
+  html[data-ui=comic] #hud .weapon { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+  html[data-ui=comic] #hud .weapon:not(#killall) b { font-size: 19px; }
+  html[data-ui=wafer] #hud .weapon { outline-width: 4px; }
+  html[data-ui=wafer] #hud .weapon b { font-size: 13px; }
+  html[data-ui=host] #hud .weapon .ico { width: 26px; height: 26px; margin-top: -24px; }
+  html[data-ui=host] #hud .weapon:not(#killall) b { font-size: 13px; }
+}
 /* The best score does not help while playing, and the space is short. */
 @media (max-width: 700px) { html[data-ui] #hud-defense .stats div:nth-child(4) { display: none; } }
 @media (max-width: 380px) {
+  html[data-ui] .pair .secondary { padding-inline: 4px; font-size: 18px; }
   html[data-ui]:not([data-ui=comic]) .choices button { grid-template-columns: 44px 1fr auto; column-gap: 9px; }
   html[data-ui]:not([data-ui=comic]) .art { width: 44px; height: 44px; padding: 2px; }
 }

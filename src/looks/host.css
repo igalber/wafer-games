@@ -17,8 +17,8 @@ html[data-ui=host] {
   & :is(.corner, #mute), & .secondary, & .primary, & .choices button, & .share :is(button, a) { border: 3px solid var(--ink); border-radius: 4px; background: var(--face); box-shadow: var(--up); color: var(--ink); }
   & :is(.corner, .secondary, .primary, .choices button, #buy):active { box-shadow: var(--down); }
   & :is(.corner, #mute) { min-height: 44px; font-size: 15px; }
-  & :is(#badges-close, #share-close, #tfs-close) { width: 44px; padding: 0; background: #e8462f; box-shadow: inset 2px 2px 0 #ffb0a0, inset -3px -3px 0 #a82413; font-size: 0; }
-  & :is(#badges-close, #share-close, #tfs-close)::before { content: ''; display: block; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23fff' stroke-width='4' stroke-linecap='square'/%3E%3C/svg%3E") center / 20px no-repeat; }
+  & :is(#badges-close, #share-close, #tfs-close, #options-close) { width: 44px; padding: 0; background: #e8462f; box-shadow: inset 2px 2px 0 #ffb0a0, inset -3px -3px 0 #a82413; font-size: 0; }
+  & :is(#badges-close, #share-close, #tfs-close, #options-close)::before { content: ''; display: block; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23fff' stroke-width='4' stroke-linecap='square'/%3E%3C/svg%3E") center / 20px no-repeat; }
   & .choices { gap: 10px; margin-top: 16px; }
   & .choices b { font-size: 17px; font-weight: 700; }
   & .choices em { padding: 3px 7px; background: #fff; box-shadow: inset 2px 2px 0 #98948a; color: var(--ink); font-size: 14px; font-weight: 400; }
@@ -95,7 +95,7 @@ html[data-ui=host] {
   & #tree #buy { min-height: 54px; border: 3px solid var(--ink); border-radius: 4px; background: #7be08a; box-shadow: inset 2px 2px 0 #d8ffdf, inset -3px -3px 0 #3a9a4b; color: var(--ink); font-size: 16px; }
   & #tree #buy:disabled { background: var(--face); box-shadow: var(--up); color: #5c5a53; }
 
-  & #badges header { top: -20px; background: var(--title); }
+  & :is(#badges, #options) header { top: -20px; background: var(--title); }
   & #badges h2 { font-size: 17px; }
   & #badges li { border: 2px solid #98948a; border-radius: 0; background: #ece9e1; color: #4c4a44; }
   & #badges li.done { border: 2px solid var(--ink); background: #fff; color: var(--ink); }
@@ -105,5 +105,19 @@ html[data-ui=host] {
   & .toast span { color: #1c4db4; font-weight: 700; }
   & .toast p { color: #33383d; }
   & #tfs-form :is(input:not([type=radio]), textarea) { border: 2px solid var(--ink); border-radius: 0; background: #fff; box-shadow: inset 2px 2px 0 #98948a; }
-  & :is(#share, #tfs, #badges) { color: var(--ink); }
+  & :is(#share, #tfs, #badges, #options) { color: var(--ink); }
+  & #options { --line: var(--ink); --field: #fff; --on: #2a63d4; --on-ink: #fff; --knob: var(--face); --edge: 2px; --round: 2px; }
+  & #options .option { border-bottom: 2px solid #98948a; box-shadow: 0 2px 0 #fff; }
+  & #options :is(label, legend) { font-weight: 400; }
+  & #options small { color: #33383d; }
+  & #options p { font-size: 15px; }
+  & #volume::-webkit-slider-thumb { width: 20px; box-shadow: var(--up); }
+  & #hide-tips { width: 34px; }
+  & #hide-tips::before { inset: 0; width: auto; border: 0; background: none; }
+  & #hide-tips:checked { background: #fff; }
+  & #hide-tips:checked::before { translate: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M6 15l7 7L25 7' fill='none' stroke='%2310161c' stroke-width='5'/%3E%3C/svg%3E") center / 26px no-repeat; }
+  & .picks span { border-width: 3px; background: var(--face); box-shadow: var(--up); font-size: 15px; }
+  & .picks :checked + span { background: #fff; box-shadow: var(--down); color: var(--ink); font-weight: 700; }
+  & #code { box-shadow: inset 2px 2px 0 #98948a; }
+  & #options .danger { background: #e8462f; box-shadow: inset 2px 2px 0 #ffb0a0, inset -3px -3px 0 #a82413; font-weight: 700; }
 }

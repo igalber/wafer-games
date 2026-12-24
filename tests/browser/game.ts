@@ -77,3 +77,17 @@ export const pass = (page: Page, mode: 'game' | 'olympics' | 'practice', seconds
 export const state = (page: Page) => page.evaluate(() => (window as any).game.state as {
   phase: string; wave: number; score: number; earned: number; kills: number; bonked: number; horde: number; toSpawn: number; walking: number;
 });
+
+/** Screen heights in pixels: a head at the far end, and the lowest corner of the load ports' tables; and how wide those reach. */
+export const framing = (page: Page, mode: 'game' | 'olympics' | 'practice') => page.evaluate((mode) => {
+  const g = (window as any)[mode];
+  g.camera.updateMatrixWorld();
+  const at = (x: number, y: number, z: number, parent?: any) => {
+    const p = g.camera.position.clone().set(x, y, z);
+    if (parent) { parent.updateWorldMatrix(true, false); p.applyMatrix4(parent.matrixWorld); }
+    p.project(g.camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  };
+  const tables = g.stations.flatMap((s: any) => [-1, 1].map((z) => at(-5.4, 1.6, z, s.root)));
+  return { far: at(0, 5, -105).y, low: Math.max(...tables.map((p: any) => p.y)), left: Math.min(...tables.map((p: any) => p.x)), right: Math.max(...tables.map((p: any) => p.x)) };
+}, mode);

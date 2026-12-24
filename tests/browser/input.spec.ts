@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { drawn, expect, loaded as ready, open, pass, state, test } from './game';
+import { drawn, expect, framing, loaded as ready, open, pass, state, test } from './game';
 
 /* Runs on both projects: `desktop` plays with the mouse and `phone` with a finger. */
 
@@ -40,20 +40,6 @@ async function swipeUp(page: Page, touch: boolean) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-/** Screen heights in pixels: a head at the far end, and the lowest corner of the load ports' tables; and how wide those reach. */
-const framing = (page: Page, mode: 'game' | 'olympics' | 'practice') => page.evaluate((mode) => {
-  const g = (window as any)[mode];
-  g.camera.updateMatrixWorld();
-  const at = (x: number, y: number, z: number, parent?: any) => {
-    const p = g.camera.position.clone().set(x, y, z);
-    if (parent) { parent.updateWorldMatrix(true, false); p.applyMatrix4(parent.matrixWorld); }
-    p.project(g.camera);
-    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
-  };
-  const tables = g.stations.flatMap((s: any) => [-1, 1].map((z) => at(-5.4, 1.6, z, s.root)));
-  return { far: at(0, 5, -105).y, low: Math.max(...tables.map((p: any) => p.y)), left: Math.min(...tables.map((p: any) => p.x)), right: Math.max(...tables.map((p: any) => p.x)) };
-}, mode);
-
 const ALL = ['port1', 'port2', 'port3', 'laser1', 'xray1', 'litho1', 'cryo1', 'killall1', 'explosive1'];
 for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgraded ? 'with all ports and weapons' : 'without upgrades'}`, async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'Only the phone is upright.');
@@ -78,7 +64,7 @@ for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgra
   for (const [mode, button] of [['game', '#play-defense'], ['practice', '#play-practice'], ['olympics', '#play-olympics']] as const) {
     if (mode !== 'game') await page.click('#pause');
     await page.click(button);
-    if (mode === 'game') await page.click('#run');
+    if (mode === 'game' && upgraded) await page.click('#run'); // Without RAM there is no web before the run.
     await pass(page, mode, 3);
     const f = await framing(page, mode);
     const above = mode !== 'game' ? 62 : upgraded ? 170 : 112;

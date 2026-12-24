@@ -114,9 +114,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 .primary { width: 100%; min-height: 48px; border: 0; border-radius: 6px; background: #ffc247; color: #14100a; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
 .secondary { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid #ffc247; border-radius: 6px; background: #1b2732; color: inherit; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
 #open-badges { margin-top: 0; }
+.pair { display: flex; gap: 10px; }
+.pair .secondary { flex: 1 1 auto; width: auto; margin-top: 0; white-space: nowrap; }
 #open-badges em { margin-left: 6px; font-style: normal; color: #ffd76a; font-variant-numeric: tabular-nums; }
 #badges { width: min(900px, calc(100% - 24px)); }
-#badges header { position: sticky; top: -20px; z-index: 1; align-items: center; margin: -20px -20px 0; padding: 14px 20px; background: #0b1118; }
+:is(#badges, #options) header { position: sticky; top: -20px; z-index: 1; align-items: center; margin: -20px -20px 0; padding: 14px 20px; background: #0b1118; }
 #badges h2 { margin: 18px 0 8px; font-size: 18px; font-weight: 600; }
 #badges ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 #badges li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 6px; background: #141d26; color: #b4c1cb; }
@@ -132,8 +134,44 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 .toast span { display: block; font-size: 13px; color: #ffd76a; }
 .toast b { display: block; font-size: 17px; font-weight: 600; }
 .toast p { margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: #c9d5dd; }
-#share, #tfs, #badges { margin: 0; border: 0; color: inherit; }
-:is(#share, #tfs, #badges)::backdrop { background: #0b1118b0; }
+#badges-locked { margin: 14px 0 0; font-size: 16px; }
+#share, #tfs, #badges, #options { margin: 0; border: 0; color: inherit; }
+:is(#share, #tfs, #badges, #options)::backdrop { background: #0b1118b0; }
+/* The options. The looks of the slider, the switch and the picks come from these colours. */
+#options { --line: #ffffff38; --field: #1b2732; --on: #ffc247; --on-ink: #14100a; --knob: #fff; --edge: 1px; --round: 6px; width: min(440px, calc(100% - 24px)); }
+#options .option { margin: 0; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); }
+#options :is(label, legend) { padding: 0; font-size: 17px; font-weight: 600; }
+#options legend { float: left; width: 100%; }
+#options small { clear: both; display: block; margin: 2px 0 8px; font-size: 14px; line-height: 1.25; }
+#options p { margin: 0 0 10px; font-size: 16px; line-height: 1.35; }
+#options .option:has(> output, > [role=switch]) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: 44px; }
+#options output { font-variant-numeric: tabular-nums; }
+#volume { appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+#volume::-webkit-slider-runnable-track { height: 14px; border: var(--edge) solid var(--line); border-radius: var(--round); background: linear-gradient(var(--on), var(--on)) 0 / var(--at) 100% no-repeat, var(--field); }
+#volume::-moz-range-track { height: 14px; box-sizing: border-box; border: var(--edge) solid var(--line); border-radius: var(--round); background: linear-gradient(var(--on), var(--on)) 0 / var(--at) 100% no-repeat, var(--field); }
+#volume::-webkit-slider-thumb { appearance: none; width: 28px; height: 34px; margin-top: calc(-10px - var(--edge)); border: max(2px, var(--edge)) solid var(--line); border-radius: var(--round); background: var(--knob); }
+#volume::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 34px; border: max(2px, var(--edge)) solid var(--line); border-radius: var(--round); background: var(--knob); }
+#hide-tips { appearance: none; position: relative; flex: none; width: 62px; height: 34px; margin: 0; border: var(--edge) solid var(--line); border-radius: var(--round); background: var(--field); cursor: pointer; }
+#hide-tips::before { content: ''; position: absolute; box-sizing: border-box; inset: calc(-1 * var(--edge)) auto calc(-1 * var(--edge)) calc(-1 * var(--edge)); width: 30px; border: max(2px, var(--edge)) solid var(--line); border-radius: var(--round); background: var(--knob); transition: translate 0.12s; }
+#hide-tips:checked { background: var(--on); }
+#hide-tips:checked::before { translate: 32px; }
+#options label[for=hide-tips] { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
+.picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.picks label { position: relative; grid-column: span 2; cursor: pointer; }
+.picks label:nth-child(n + 4) { grid-column: span 3; }
+.picks input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.picks span { display: grid; place-items: center; min-height: 44px; border: var(--edge) solid var(--line); border-radius: var(--round); background: var(--field); font-size: 16px; }
+.picks :checked + span { background: var(--on); color: var(--on-ink); }
+#options :is(input:focus-visible, .picks :focus-visible + span) { outline: 2px solid #ffc247; outline-offset: 2px; }
+.entry { display: flex; gap: 8px; margin-top: 6px; }
+#code { flex: 1; width: 0; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: var(--edge) solid var(--line); border-radius: var(--round); background: var(--field); color: inherit; font: inherit; font-size: 17px; text-transform: uppercase; }
+.entry .corner { flex: none; }
+#code-status { min-height: 1.35em; margin: 6px 0 0 !important; }
+#options .secondary { margin-top: 0; }
+#reset-sure { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#reset-sure p { grid-column: 1 / -1; margin-bottom: 0; }
+#options .danger { background: #b3202b; border-color: #ff8a8a; color: #fff; }
+#build { margin: 14px 0 0 !important; font-size: 14px !important; user-select: text; -webkit-user-select: text; }
 #share-picture { display: block; width: min(100%, 52vh); aspect-ratio: 1; margin: 14px auto; border-radius: 6px; }
 #share-hint { margin: 0; font-size: 15px; color: #c9d5dd; }
 #tfs-form { display: grid; gap: 12px; }
@@ -168,7 +206,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 #hint { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0;
   width: max-content; max-width: calc(100% - 32px); text-align: center; font-size: 18px; line-height: 1.35;
   padding: 10px 18px; border-radius: 6px; background: #0b1118cc; }
-#hint:empty { display: none; }
+#hint:empty, .no-tips :is(#hint, #swipe) { display: none; }
 #swipe { position: absolute; left: 50%; bottom: 190px; width: 4px; height: 24vh; margin-left: -2px; border-radius: 2px; background: #ffffff2e; }
 #swipe i { position: absolute; left: -11px; bottom: 0; width: 26px; height: 26px; border-radius: 50%; background: #ffc247; animation: swipe 1.5s ease-in infinite; }
 @keyframes pop { from { opacity: 1; margin-top: 0; } 60% { opacity: 1; } to { opacity: 0; margin-top: -56px; } }
@@ -196,6 +234,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
   #hint { bottom: var(--low); }
   #hud:has(#hud-defense:not([hidden]) .weapon:not([hidden])) #hint { bottom: calc(var(--low) + var(--w) + 8px); }
 }
+/* The chosen cameras show more of the corridor at the top: the numbers get smaller, and the FOUP buttons go down the left edge. */
+.slim #top { top: calc(max(16px, env(safe-area-inset-top)) + 50px); }
+.slim #bonks { width: 200px; height: 20px; }
+.slim #bonks b { font-size: 13px; }
+.slim #boss { width: 200px; font-size: 14px; }
+.slim #lots { position: fixed; left: 8px; top: calc(max(16px, env(safe-area-inset-top)) + 88px); flex-direction: column; }
+.slim #lots button { width: 54px; height: 42px; }
+.slim #lots b { font-size: 15px; }
+.slim #lots span { font-size: 11px; }
+.slim #hint { font-size: 15px; padding: 5px 12px; }
 /* Room at the sides: the FOUP buttons go down the left edge, clear of the zombies. */
 @media (min-width: 701px) {
   #top { top: max(16px, env(safe-area-inset-top)); }
