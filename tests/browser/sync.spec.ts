@@ -36,14 +36,15 @@ async function connect(page: Page) {
 /** What the browser logs for an answer such as 409 or 410 would fail the test. */
 const allowRefusals = (page: Page) => { page.removeAllListeners('console'); };
 
-type Reached = { ram?: number; owned?: string[]; done?: string[]; bonks?: number; score?: number; metres?: number };
+type Reached = { ram?: number; owned?: string[]; done?: string[]; bonks?: number; score?: number; metres?: number; scores?: object };
 /** Opens a device on which this has been reached. */
-async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, score = 0, metres = 0 }: Reached = {}, address = '/') {
+async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, score = 0, metres = 0, scores }: Reached = {}, address = '/') {
   await connect(page);
   await page.addInitScript((items) => {
-    if (localStorage['wafer-games.progress']) return; // A reload keeps what the game saved.
+    if (sessionStorage.given) return; // A reload keeps what the game saved, or erased.
+    sessionStorage.given = 'yes';
     for (const [key, value] of Object.entries(items)) localStorage[`wafer-games.${key}`] = value;
-  }, { progress: JSON.stringify({ ram, owned }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres) });
+  }, { progress: JSON.stringify({ ram, owned }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres), ...(scores && { scores: JSON.stringify(scores) }) });
   await page.goto(address);
   await loaded(page);
 }
@@ -399,4 +400,40 @@ test('the link goes to the share sheet on a phone, and is never counted as shari
   await page.click('#play-practice');
   await expect.poll(() => events.join()).toContain('"play"');
   expect(events.join()).not.toMatch(/share|sync=|Dana/);
+});
+
+test('high scores and finished runs reach the other device, once, and starting over erases them there too', async ({ page, other }) => {
+  const lists = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.scores'] ?? '{}'));
+  const run = (at: number, score: number) => ({ at, score, wave: 5, kills: 30, ram: 90, upgrades: 2 });
+  // More runs than a save holds. The newest are also the best, so only 14 of them go along with the two of the other device.
+  const old = Array.from({ length: 40 }, (_, i) => run(1000 + i, 1 + i));
+  await start(page, { ram: 100, score: 40, metres: 20, scores: { runs: old, throws: [{ at: 7, value: 20 }], streaks: [{ at: 8, value: 4 }] } });
+  const link = await createLink(page);
+  await start(other, { ram: 20, score: 900, metres: 31.5, scores: { runs: [run(5000, 700)], throws: [{ at: 9, value: 31.5 }] } }, link); // The best is from before the lists.
+  await other.click('#join-yes');
+  await expect.poll(async () => (await lists(other)).runs.length).toBe(16);
+  await expect.poll(stored).toBe(2);
+
+  await page.reload();
+  await loaded(page);
+  await expect(page.locator('#menu-score')).toHaveText('Best 900');
+  const all = await lists(page);
+  expect(all.runs.map((r: { at: number }) => r.at)).toEqual([0, ...old.map((r) => r.at), 5000]); // It keeps all of its own.
+  expect(all.throws).toEqual([{ at: 9, value: 31.5 }, { at: 7, value: 20 }]);
+  expect((await lists(other)).streaks).toEqual([{ at: 8, value: 4 }]);
+  await page.click('#open-scores');
+  await expect(page.locator('#scores-best table').first().locator('tbody tr').nth(0)).toHaveText('1900–Earlier');
+  await page.click('#tab-runs');
+  await expect(page.locator('#scores-runs')).toContainText('41 finished runs');
+  await page.click('#scores-close');
+
+  await page.click('#open-options');
+  await page.click('#reset');
+  await Promise.all([page.waitForEvent('load'), page.click('#reset-yes')]);
+  await loaded(page);
+  await expect.poll(stored).toBe(3);
+  await hide(other, true);
+  await hide(other, false);
+  await expect(other.locator('#menu-score')).toHaveText('Best 0');
+  expect(await lists(other)).toEqual({ runs: [], throws: [], streaks: [] });
 });

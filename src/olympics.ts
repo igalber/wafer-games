@@ -11,6 +11,7 @@ import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
+import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
@@ -219,6 +220,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     if (lotInjured >= AT.injured) award('ehs');
   } else {
     lotBest = Math.max(lotBest, d);
+    scores.addThrow(d);
     if (d > AT.metres) award('die-shot');
   }
   const record = !victim && d > best && !progress.cheating;

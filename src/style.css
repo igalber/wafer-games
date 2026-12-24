@@ -113,7 +113,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
 /* The long ones keep the title and Close in view. */
-:is(#badges, #options) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
+:is(#badges, #options, #scores) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
 #over-ram { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 #menu > header { align-items: flex-start; }
@@ -158,6 +158,22 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 /* ---------- Achievements ---------- */
 
+#scores { width: min(640px, calc(100% - 24px)); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
+.tabs button { min-height: 48px; border: 4px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #f0d79a; color: #3a2f14; font: 400 23px var(--shout); letter-spacing: 0.04em; }
+.tabs [aria-selected=true] { background: var(--red); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+#scores h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
+#scores p { margin: 14px 0; }
+#scores table { width: 100%; border: 4px solid var(--ink); border-collapse: collapse; background: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
+#scores th { font-size: 13px; font-weight: 500; }
+#scores :is(th, td) { padding: 7px 8px; text-align: right; }
+#scores td { border-top: 2px solid #10161c33; white-space: nowrap; }
+#scores-best :is(th, td):first-child { width: 40px; text-align: left; }
+#scores-best :is(th, td):last-child { width: 130px; }
+#scores-best td:nth-child(2), #scores-runs td:last-child { font-weight: 700; color: #b8121c; }
+#scores-runs :is(th, td):first-child { text-align: left; }
+/* On phones the time goes under the date, and the RAM is left out. */
+@media (max-width: 480px) { .tabs button { padding: 0; font-size: 20px; } #scores-runs table { font-size: 15px; } #scores-runs :is(th, td) { padding: 7px 5px; } #scores-runs td:first-child { white-space: pre; } #scores-runs :is(th, td):nth-child(4) { display: none; } }
 #badges { width: min(900px, calc(100% - 24px)); }
 #badges-locked { margin: 14px 0 0; font-weight: 700; }
 #badges h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
@@ -324,8 +340,14 @@ button { color: inherit; font: inherit; cursor: pointer; }
   #hud-olympics .stats span { font-size: 13px; }
   #hud-olympics .stats b { font-size: 25px; }
 }
+/* Three in a row, with the number of achievements on a line of its own. */
+@media (max-width: 480px) {
+  .pair { gap: 8px; }
+  .pair .secondary { padding: 0 3px; font-size: 19px; line-height: 1; }
+  #badge-count { display: block; margin: 2px 0 0; font-size: 16px; }
+}
 @media (max-width: 380px) {
-  .pair .secondary { padding-inline: 4px; font-size: 18px; }
+  .pair .secondary { font-size: 17px; }
   #join-saves { font-size: 15px; }
   #tally div { column-gap: 3px; padding-right: 6px; }
   #tally span { font-size: 12px; letter-spacing: 0; }

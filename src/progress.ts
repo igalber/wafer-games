@@ -43,7 +43,7 @@ try { cheating = localStorage.getItem(CHEAT) !== null; } catch { /* storage may 
 
 /** Everything the player has reached. The options and the id for the statistics stay. The page must be reloaded after it. */
 export function wipe() {
-  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak']) {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores']) {
     try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
   }
 }

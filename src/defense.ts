@@ -13,6 +13,7 @@ import { Traffic } from './oht';
 import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
+import { scores } from './scores';
 import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
@@ -266,6 +267,7 @@ function gameOver() {
     best = score;
     saveNumber(BEST_KEY, best);
   }
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
   ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
