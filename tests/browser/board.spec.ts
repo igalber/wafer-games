@@ -187,6 +187,61 @@ test('a run is sent when it ends, and takes longer than the server asks for', as
   expect(seconds).toBeGreaterThan(quickest('defense', [score, wave, kills]));
   await expect.poll(() => sent.at(-1)!.body.result?.entry).toEqual([score, wave, kills]);
   await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense' AND week = 0").get()!.value).toBe(score);
+  await expect(page.locator('#over-board')).toBeEmpty();
+});
+
+test('a result that does not get on the board says why', async ({ page }) => {
+  page.removeAllListeners('console'); // It logs the refusals.
+  let tickets = 503, results = 204;
+  await connect(page);
+  await page.route('**/api/ticket', (route) => (tickets === 200 ? route.fallback() : route.fulfill({ status: tickets, json: { error: 'not configured' } })));
+  await page.route('**/api/board', (route) => (results === 204 || !JSON.parse(route.request().postData()!).result ? route.fallback() : route.fulfill({ status: results, json: { error: 'x' } })));
+  await page.addInitScript((key) => { localStorage['wafer-games.options'] ??= JSON.stringify({ board: key, times: { board: 5 } }); }, 'k'.repeat(22));
+  await open(page);
+  await page.click('#play-defense');
+  await play(page, 'game', '#over', 900);
+  await expect(page.locator('#over-board')).toHaveText('The World board could not be reached, so this result does not count there.');
+  expect(players()).toEqual([]);
+
+  await page.reload();
+  await loaded(page);
+  await page.click('#play-olympics');
+  const note = page.locator('#lot-board'), lot = async () => {
+    await play(page, 'olympics', '#lot', 600);
+    await expect(page.locator('#lot')).toBeVisible();
+  };
+  await lot();
+  await expect(note).toContainText('could not be reached');
+  tickets = 200;
+  results = 502;
+  await page.click('#next-lot');
+  await lot();
+  await expect(note).toHaveText('Not on the World board yet. The game will try again.');
+  results = 400;
+  await page.click('#next-lot');
+  await lot();
+  await expect(note).toHaveText('The World board did not accept this result.');
+  results = 204;
+  await page.click('#next-lot');
+  await lot();
+  await expect.poll(players).toHaveLength(1);
+  await expect(note).toBeEmpty();
+});
+
+test('a run in which the player joins the board says that only the next one counts', async ({ page }) => {
+  await connect(page);
+  await open(page);
+  await page.click('#play-olympics');
+  await page.evaluate(() => (window as any).olympics.update(0.1));
+  await page.keyboard.press('Escape');
+  await page.click('#open-options');
+  await page.fill('#name', 'Dana');
+  await page.press('#name', 'Enter');
+  await page.click('#options-close');
+  await page.click('#resume');
+  await play(page, 'olympics', '#lot', 600);
+  await expect(page.locator('#lot-board')).toContainText('You joined the World board after this began');
+  expect(players()).toEqual([]);
 });
 
 test('a player of the first version of the board stays on it', async ({ page }) => {
