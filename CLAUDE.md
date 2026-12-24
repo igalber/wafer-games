@@ -77,7 +77,7 @@ It must work with both touch and mouse.
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
 - `src/style.css`: the look of the whole interface, a comic page, and its layout on every kind of screen; `src/fonts/`: Bangers and Rubik with their licences
 - `src/progress.ts`: saved RAM and unlocked nodes, the cheat, and `wipe`, which erases all that was reached; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
-- `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog, and the two counters on the menu (`countBonk`, `countShattered`); `src/icons.ts`: line drawings shared with the web
+- `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog; `src/icons.ts`: line drawings shared with the web
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
@@ -93,9 +93,10 @@ It must work with both touch and mouse.
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
-- `functions/shared.ts`: what both functions use: the public address (`SITE`), the tables, and the daily limits (`takePlace`)
+- `functions/shared.ts`: what the functions use: the public address (`SITE`), the tables, and the daily limits (`takePlace`)
 - `public/_headers`: the security headers that Cloudflare Pages sends with every file
 - `src/diagnostics.ts`: play statistics: `track` sends one event, `count` and `clock` add to the next `time` event (wafers by type, zombies bonked, workers hit); `functions/api/diagnostics.ts` stores them in D1 (POST) and sums them up (GET); `stats.html` with `src/stats.ts` and `src/stats.css` is the owner's page, at `/stats`
+- `src/totals.ts`: the two counters on the menu, wafers shattered and zombies bonked by all players; `functions/api/totals.ts`: the public function that gives them, from the play statistics
 - `tests/unit/`: balance, flight, tweens, the list of achievements, the report and diagnostics functions, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `built.spec.ts` checks the production bundle, under the policy in `public/_headers`
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
@@ -133,6 +134,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - At the game's address a deployment removes the files of the one before. A page that is still open or comes from the cache then cannot load `main-….js`; `outdated` in `boot.ts` notices and reloads it. Whatever else is ever loaded later than at the start needs the same.
 - The policy in `public/_headers` allows only the site itself. Anything new from outside (a font, a script, an API, Cloudflare Web Analytics) must be added there, or the browser blocks it on the site but not in `npm run dev`.
 - A day takes 15,000 events, so that a script cannot fill the database or use up the free plan. An event holds numbers, and text only under the names in `TEXTS`.
+- `/api/totals` is public: it gives only the two sums, kept in the table `totals`, to which it adds the events since the last time. The menu adds what was played since the page was opened. The counters stay hidden wherever the function does not answer, so also in `npm run dev`. The owner's browser and those with Global Privacy Control do not count, so there they fall back after a reload.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
@@ -165,4 +167,4 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack), `window.olympics` and `window.practice` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
 - Achievements are awarded where things happen, mostly in `hit`, `praise` and `shatter` in `defense.ts`. Those that follow from saved progress are checked in `checkProgress`, and quietly granted on load.
-- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres), `wafer-games.best-streak` (Practice), `wafer-games.achievements` (earned ids, to be kept stable, zombies bonked in all runs, and wafers shattered in Zombie attack and Olympics), `wafer-games.options` (volume, tips, camera), `wafer-games.cheat` (there while IDKFA is on), `wafer-games.player` (random id for the statistics) and `wafer-games.stats-key` (only in the owner's browser, which then does not count).
+- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres), `wafer-games.best-streak` (Practice), `wafer-games.achievements` (earned ids, to be kept stable, and zombies bonked in all runs), `wafer-games.options` (volume, tips, camera), `wafer-games.cheat` (there while IDKFA is on), `wafer-games.player` (random id for the statistics) and `wafer-games.stats-key` (only in the owner's browser, which then does not count).

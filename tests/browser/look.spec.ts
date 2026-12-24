@@ -1,4 +1,4 @@
-import { expect, loaded, open, test } from './game';
+import { atSite, expect, loaded, open, test } from './game';
 
 for (const [width, height] of [[390, 844], [360, 640]]) test(`the numbers stay clear of the menu button at ${width} pixels`, async ({ page }) => {
   await page.setViewportSize({ width, height });
@@ -20,10 +20,10 @@ for (const [width, height] of [[390, 844], [360, 640]]) test(`the numbers stay c
 
 for (const [width, height] of [[1280, 720], [390, 844], [360, 640]]) test(`the counters on the menu hold large numbers at ${width} pixels`, async ({ page }) => {
   await page.setViewportSize({ width, height });
-  await page.addInitScript(() => { localStorage['wafer-games.achievements'] = '{"done":[],"bonks":888888,"shattered":888888}'; });
+  await atSite(page, { shattered: 888_888, bonked: 888_888 });
   await open(page);
   await expect(page.locator('#menu-shattered')).toHaveText('888,888');
-  const room = await page.evaluate(() => [...document.querySelectorAll('.tally div')].map((div) => {
+  const room = await page.evaluate(() => [...document.querySelectorAll('#tally div')].map((div) => {
     const range = document.createRange();
     return div.getBoundingClientRect().right - Math.max(...[...div.querySelectorAll('b, span')].map((e) => { range.selectNodeContents(e); return range.getBoundingClientRect().right; }));
   }));

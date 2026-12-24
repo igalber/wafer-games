@@ -34,6 +34,16 @@ export { expect };
 /** Waits until the page has drawn what it shows now. */
 export const drawn = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
+/** Makes the page believe that this server is the public address, and answers what it asks for there. */
+export async function atSite(page: Page, totals: unknown = { shattered: 0, bonked: 0 }) {
+  await page.route('**/api/diagnostics', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/totals', (route) => route.fulfill({ json: totals }));
+  // Before the game's scripts, which are deferred.
+  await page.addInitScript(() => document.addEventListener('readystatechange', () => {
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', `${location.origin}/`);
+  }, { once: true }));
+}
+
 /** Opens the page with this progress saved. */
 export async function open(page: Page, saved?: { ram: number; owned: string[] }) {
   // Only if there is none yet, so that a reload keeps what the game saved.

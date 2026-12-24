@@ -1,19 +1,16 @@
 import type { Page } from '@playwright/test';
-import { expect, open, pass, play, test } from './game';
+import { atSite, expect, open, pass, play, test } from './game';
 
 type Event = { player: string; name: string; mode?: string; data: Record<string, any>; state: { badges: string[]; upgrades: string[]; score: number } };
 
 /** Collects what is sent. `real` makes the page believe that this server is the public address. */
 async function listen(page: Page, real = true) {
   const sent: Event[] = [];
+  if (real) await atSite(page);
   await page.route('**/api/diagnostics', (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill({ status: 204 });
   });
-  // Before the game's scripts, which are deferred.
-  if (real) await page.addInitScript(() => document.addEventListener('readystatechange', () => {
-    document.querySelector('meta[property="og:url"]')?.setAttribute('content', `${location.origin}/`);
-  }, { once: true }));
   return sent;
 }
 
