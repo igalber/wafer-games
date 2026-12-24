@@ -90,7 +90,7 @@
       <p id="hint" role="status"></p>
       <button id="pause" class="corner" type="button" hidden>Menu</button>
       <section id="menu" class="panel" aria-labelledby="menu-title">
-        <header><h1 id="menu-title">Wafer Games</h1><button id="mute" class="corner" type="button" aria-pressed="false">Mute</button></header>
+        <header><h1 id="menu-title">Wafer Games</h1><div><button id="mute" class="corner" type="button" aria-pressed="false">Mute</button><b id="menu-name" dir="auto" hidden></b></div></header>
         <button id="resume" class="primary" type="button" hidden>Resume</button>
         <div class="tally">
           <div><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="3"><path d="M29 6A26 26 0 0 0 8 46l18-13-4-11z" fill="#b48ad8"/><path d="M36 5a26 26 0 0 1 23 26l-23-1-6-10z" fill="#5fb7d6"/><path d="M59 38a26 26 0 0 1-22 21l-5-22z" fill="#e6cf7a"/><path d="M12 51a26 26 0 0 0 18 9l-3-22z" fill="#8fd6a8"/></g><path d="M15 21l8 4M13 32l12-1M40 13l3 16M50 15l-1 15M42 38l5 17M35 48l18-4M20 45l3 13" fill="none" stroke-width="1.500"/></svg><b id="menu-shattered"></b><span>Wafers shattered</span></div>
@@ -115,6 +115,24 @@
     </dialog>
     <dialog id="options" class="panel" aria-labelledby="options-title">
       <header><h1 id="options-title">Options</h1><button id="options-close" class="corner" type="button">Close</button></header>
+      <div class="option"><label for="name">Player name</label><div class="entry"><input id="name" dir="auto" autocomplete="nickname" spellcheck="false" placeholder="Optional" enterkeyhint="done" /></div></div>
+      <div class="option" role="group" aria-labelledby="sync-title">
+        <h2 id="sync-title">Sync devices</h2>
+        <div id="sync-off">
+          <p>Play on your phone and your computer with the same progress, options and name. You get a secret link to open on the other device.</p>
+          <button id="sync-on" class="secondary" type="button">Create sync link</button>
+        </div>
+        <div id="sync-linked" hidden>
+          <p>Open this link on your other device. <b>Whoever has it can load and change your save</b>, so send it only to yourself. Without it, nobody can read the save, not even us.</p>
+          <div id="sync-share" class="share" role="group" aria-label="Your sync link"></div>
+          <div id="sync-ways" class="halves"><button id="sync-leave" class="secondary" type="button">Disconnect</button><button id="sync-delete" class="secondary" type="button">Delete link</button></div>
+          <div id="sync-sure" class="halves" role="group" aria-labelledby="sync-question" hidden>
+            <p id="sync-question">Stop syncing on all devices? Each keeps the progress it has now.</p>
+            <button id="sync-keep" class="secondary" type="button">Keep it</button><button id="sync-erase" class="secondary danger" type="button">Delete</button>
+          </div>
+        </div>
+        <p id="sync-status" role="status"></p>
+      </div>
       <div class="option"><label for="volume">Volume</label><output id="volume-level" for="volume"></output><input id="volume" type="range" min="0" max="100" step="5" /></div>
       <div class="option"><label for="hide-tips">Hide tips</label><input id="hide-tips" type="checkbox" role="switch" /></div>
       <fieldset class="option">
@@ -139,12 +157,19 @@
       </div>
       <div class="option">
         <button id="reset" class="secondary" type="button">Reset progress</button>
-        <div id="reset-sure" role="group" aria-labelledby="reset-text" hidden>
-          <p id="reset-text">Erase your RAM, upgrades, achievements and records? They cannot be brought back.</p>
+        <div id="reset-sure" class="halves" role="group" aria-labelledby="reset-text" hidden>
+          <p id="reset-text">Erase your RAM, upgrades, achievements and records<span id="reset-synced" hidden> on all your synced devices</span>? They cannot be brought back.</p>
           <button id="reset-no" class="secondary" type="button">Keep them</button><button id="reset-yes" class="secondary danger" type="button">Erase</button>
         </div>
       </div>
       <p id="build"></p>
+    </dialog>
+    <dialog id="join" class="panel" aria-labelledby="join-title">
+      <h1 id="join-title"></h1>
+      <p id="join-text"></p>
+      <table id="join-saves"></table>
+      <button id="join-yes" class="primary" type="button">Load and sync</button>
+      <button id="join-no" class="secondary" type="button">Not now</button>
     </dialog>
     <dialog id="share" class="panel" aria-labelledby="share-title">
       <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>

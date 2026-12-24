@@ -47,6 +47,14 @@ export function countShattered() {
   shattered++;
   save();
 }
+/** Takes over what was reached on all devices together. */
+export function adoptAchievements(ids: string[], counted: { bonks: number; shattered: number }) {
+  done.clear();
+  for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
+  ({ bonks, shattered } = counted);
+  save();
+  checkProgress(true);
+}
 /** For those that follow from the saved RAM and upgrades. */
 export function checkProgress(quiet = false) {
   if (progress.level('arm')) award('dual-arm', quiet);
@@ -112,6 +120,7 @@ function item(b: (typeof BADGES)[number]) {
 }
 export const achievements = {
   get earned() { return [...done]; },
+  get counted() { return { bonks, shattered }; },
   /** Shows on the menu how many have been earned, and what was broken and bonked on the way. */
   count() {
     $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`;

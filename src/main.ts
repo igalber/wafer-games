@@ -3,12 +3,13 @@ import { setMuted, unlockAudio } from './audio';
 import { defense } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
-import { BUILD, optionsButton } from './options';
+import { applySettings, BUILD, optionsButton } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { startSync, takeOver } from './sync';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -19,12 +20,16 @@ let playing = false;
 const paused = () => !menu.hidden;
 const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === practice ? 'practice' : 'defense');
 
-function openMenu() {
-  mode.cancel();
+/** What has been reached so far, on the menu. */
+function showRecords() {
   $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
   $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   achievements.count();
+}
+function openMenu() {
+  mode.cancel();
+  showRecords();
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;
@@ -53,6 +58,7 @@ function restart() {
 }
 function play(next: Mode) {
   leave(next);
+  if (takeOver()) applySettings(); // From another device, during the last game.
   playing = true;
   canvas.style.cursor = 'default';
   resize();
@@ -171,3 +177,15 @@ async function prepare() {
 }
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
+startSync({
+  ready,
+  free: () => !playing || !!mode.between?.(),
+  pause() { if (!paused()) openMenu(); },
+  changed() {
+    applySettings();
+    if (!playing || !mode.between?.()) return restart();
+    mode.renew?.();
+    resize(); // For another camera.
+    showRecords();
+  },
+});

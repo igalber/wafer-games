@@ -21,6 +21,10 @@ export interface Mode {
   /** The pointer was lost, or the game is being paused. */
   cancel(): void;
   key(key: string): void;
+  /** Whether no run is under way, although the mode has been started: upgrades from another device can be taken over. */
+  between?(): boolean;
+  /** Shows them. Only called then. */
+  renew?(): void;
 }
 
 export const $ = (id: string) => document.getElementById(id)!;

@@ -26,6 +26,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT)',
   // How much of something was accepted on a day (in UTC), from everyone together.
   'CREATE TABLE IF NOT EXISTS limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID',
+  // Encrypted saves; see api/save.ts. day is when it was last stored.
+  'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
 ];
 
 /** Runs the statements, and creates the tables first if they are not there yet. */

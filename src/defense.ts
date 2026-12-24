@@ -683,7 +683,11 @@ function drawHud() {
   }
 }
 
-export const defense: Mode = { root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel, key };
+export const defense: Mode = {
+  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel, key,
+  between: () => phase === 'tree' || phase === 'over',
+  renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
+};
 
 // Lets a script play faster than real time, to check the balance and take screenshots.
 if (import.meta.env.DEV) {

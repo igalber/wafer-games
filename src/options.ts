@@ -1,9 +1,10 @@
 import { setVolume, sfx } from './audio';
 import { progress, wipe } from './progress';
-import { type CameraId, CAMERAS, change, settings } from './settings';
+import { type CameraId, CAMERAS, change, NAME_LENGTH, settings, tidyName } from './settings';
 import { $ } from './stage';
+import { startOver } from './sync';
 
-/* The options in the menu: volume, tips, camera, cheat codes, starting over, and the build number. */
+/* The options in the menu: player name, volume, tips, camera, cheat codes, starting over, and the build number. The sync has its part in sync.ts. */
 
 /** The day and time (UTC) and the id of the commit that was built; see vite.config.ts. */
 declare const __BUILD__: string;
@@ -12,6 +13,7 @@ export const BUILD = __BUILD__;
 const CODE = 'IDKFA';
 const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
+const name = $('name') as HTMLInputElement;
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
@@ -22,7 +24,19 @@ function showVolume() {
   volume.style.setProperty('--at', `${percent}%`);
   $('volume-level').textContent = percent ? `${percent}%` : 'Off';
 }
-function applyTips() { $('hud').classList.toggle('no-tips', settings.hideTips); }
+/** Puts the settings into effect, but for the camera. */
+export function applySettings() {
+  setVolume(settings.volume);
+  $('hud').classList.toggle('no-tips', settings.hideTips);
+  $('menu-name').textContent = settings.name;
+  $('menu-name').hidden = !settings.name;
+}
+function showSettings() {
+  name.value = settings.name;
+  showVolume();
+  tips.checked = settings.hideTips;
+  for (const c of cameras) c.checked = c.value === settings.camera;
+}
 function showCheat() {
   $('cheat').hidden = !progress.cheating;
   $('code-form').hidden = progress.cheating;
@@ -35,9 +49,7 @@ function askReset(asking: boolean) {
 /** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when the upgrades change, which ends the game that is paused. */
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
-    showVolume();
-    tips.checked = settings.hideTips;
-    for (const c of cameras) c.checked = c.value === settings.camera;
+    showSettings();
     codeStatus.textContent = '';
     code.value = '';
     showCheat();
@@ -77,9 +89,16 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
   $('cheat-off').addEventListener('click', () => cheat(false));
 }
 
+name.maxLength = NAME_LENGTH;
+name.addEventListener('change', () => {
+  change('name', tidyName(name.value));
+  name.value = settings.name;
+  applySettings();
+});
+name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); }); // Which also puts the keyboard of a phone away.
 tips.addEventListener('change', () => {
   change('hideTips', tips.checked);
-  applyTips();
+  applySettings();
 });
 reset.addEventListener('click', () => {
   askReset(true);
@@ -89,11 +108,11 @@ reset.addEventListener('click', () => {
 $('reset-no').addEventListener('click', () => askReset(false));
 $('reset-yes').addEventListener('click', () => {
   wipe();
+  startOver();
   location.reload(); // Everything reads its part again, as for a new player.
 });
 $('options-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 
 $('build').textContent = `Build ${BUILD}`;
-setVolume(settings.volume);
-applyTips();
+applySettings();

@@ -32,7 +32,7 @@ test('the bundle that is deployed starts every mode', { tag: '@critical' }, asyn
   await drawn(page);
 });
 
-test('the security headers allow the picture of a result, a report and the statistics, and block foreign code', async ({ page }) => {
+test('the security headers allow the picture of a result, a report, a sync link and the statistics, and block foreign code', async ({ page }) => {
   await page.route('**/api/report', (route) => route.fulfill({ body: '{"number":7}' }));
   await open(page);
   await page.evaluate(async () => {
@@ -46,6 +46,11 @@ test('the security headers allow the picture of a result, a report and the stati
   await page.fill('#tfs [name=title]', 'Wafer stuck');
   await page.click('#tfs-send');
   await expect(page.locator('#tfs-status')).toContainText('TFS #7');
+  await page.click('#tfs-close');
+  await page.route('**/api/save', (route) => route.fulfill({ body: '{"version":1}' }));
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
 
   await page.route('**/api/diagnostics?*', (route) => route.fulfill({ body: 'not JSON' }));
   await page.goto('/stats.html');

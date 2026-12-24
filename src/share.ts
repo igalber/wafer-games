@@ -5,7 +5,7 @@ import { $ } from './stage';
 /* Share buttons for the menu, and the dialog that shows a result as a picture. */
 
 /** The public address, also when the game is played from a dev server. Its page holds the link preview. */
-const SITE_URL = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')!.content;
+export const SITE_URL = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')!.content;
 
 const icon = (paths: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const line = (d: string) => icon(`<path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -13,16 +13,17 @@ const WHATSAPP = icon('<path fill="#25d366" d="M17.472 14.382c-.297-.149-1.758-.
 const LINK = line('M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19');
 const CHECK = line('M4 12.5l5.5 5.5L20 6.5');
 
-/** Opens WhatsApp with a text and the address. A link like this cannot carry a picture. */
-const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${SITE_URL}`)}`, '_blank', 'noopener');
+/** Opens WhatsApp with a text and an address. A link like this cannot carry a picture. */
+export const openWhatsApp = (text: string, address = SITE_URL) => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${address}`)}`, '_blank', 'noopener');
 
-/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it. */
-export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (text: string) => void = openWhatsApp) {
+/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it.
+    `secret` is a link to give instead of the game's address; handing on one's own save is not counted as sharing. */
+export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (text: string) => void = (t) => openWhatsApp(t), secret?: () => string) {
   const add = (way: string, click: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.addEventListener('click', () => {
-      track('share', { way });
+      if (!secret) track('share', { way });
       click();
     });
     row.append(b);
@@ -31,12 +32,13 @@ export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (te
   };
   add('whatsapp', () => whatsApp(text()))(WHATSAPP, 'WhatsApp');
   const show = add('link', async () => {
+    const address = secret?.() ?? SITE_URL;
     try {
-      await navigator.clipboard.writeText(SITE_URL);
+      await navigator.clipboard.writeText(address);
       show(CHECK, 'Copied');
       setTimeout(() => show(LINK, 'Copy link'), 2000);
     } catch {
-      prompt('Copy this link', SITE_URL); // No clipboard access, as in some in-app browsers.
+      prompt('Copy this link', address); // No clipboard access, as in some in-app browsers.
     }
   });
   show(LINK, 'Copy link');
