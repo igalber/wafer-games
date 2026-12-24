@@ -1,14 +1,15 @@
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
-import { defense } from './defense';
+import { defense, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
-import { BUILD, optionsButton } from './options';
+import { applySettings, BUILD, optionsButton } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { endHint, startSync, takeOver } from './sync';
 import { showTotals } from './totals';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
@@ -20,12 +21,16 @@ let playing = false;
 const paused = () => !menu.hidden;
 const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === practice ? 'practice' : 'defense');
 
-function openMenu() {
-  mode.cancel();
+/** What has been reached so far, on the menu. */
+function showRecords() {
   $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
   $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   achievements.count();
+}
+function openMenu() {
+  mode.cancel();
+  showRecords();
   showTotals();
   menu.hidden = false;
   resume.hidden = !playing;
@@ -34,6 +39,7 @@ function openMenu() {
   mode.hud.hidden = shared.hint.hidden = true;
 }
 function closeMenu() {
+  endHint();
   menu.hidden = true;
   pause.hidden = mode.hud.hidden = shared.hint.hidden = false;
 }
@@ -55,6 +61,7 @@ function restart() {
 }
 function play(next: Mode) {
   leave(next);
+  if (takeOver()) applySettings(); // From another device, during the last game.
   playing = true;
   canvas.style.cursor = 'default';
   resize();
@@ -113,16 +120,12 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => { if (e.isPrimary && !paused()) mode.move(e); });
 canvas.addEventListener('pointerup', (e) => { if (e.isPrimary && !paused()) mode.up(e); });
 canvas.addEventListener('pointercancel', () => mode.cancel());
+// The only key of the game: it pauses, and goes on.
 addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.repeat) return;
   if (document.querySelector('dialog[open]')) return; // Escape closes the dialog only, even when the focus has left it.
-  if (e.key === 'Escape' && !e.repeat) {
-    if (!paused()) openMenu();
-    else if (playing) closeMenu();
-    return;
-  }
-  if (e.repeat || paused() || e.target instanceof HTMLButtonElement) return;
-  if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
-  mode.key(e.key);
+  if (!paused()) openMenu();
+  else if (playing) closeMenu();
 });
 
 /* ---------- Loop ---------- */
@@ -148,6 +151,7 @@ function frame(now: number) {
   const gap = (now - last) / 1000, dt = Math.min(Math.max(0, gap), 0.05);
   last = now;
   if (!paused() || !playing) {
+    if (!playing) strollers.update(dt); // First, as the mode draws them.
     mode.update(dt);
     bays.update(dt);
     tools.tick(dt);
@@ -173,3 +177,15 @@ async function prepare() {
 }
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
+startSync({
+  ready,
+  free: () => !playing || !!mode.between?.(),
+  pause() { if (!paused()) openMenu(); },
+  changed() {
+    applySettings();
+    if (!playing || !mode.between?.()) return restart();
+    mode.renew?.();
+    resize(); // For another camera.
+    showRecords();
+  },
+});

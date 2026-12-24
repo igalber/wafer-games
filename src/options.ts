@@ -1,9 +1,14 @@
 import { setVolume, sfx } from './audio';
+import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { COUNTRIES, acceptCountry, flagOf } from './countries';
+import { eraseStats, forgetAll } from './diagnostics';
+import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
 import { $ } from './stage';
+import { eraseLink, startOver } from './sync';
 
-/* The options in the menu: volume, tips, camera, cheat codes, starting over, and the build number. */
+/* The options in the menu: player name, volume, tips, camera, cheat codes, starting over, and the build number. The sync has its part in sync.ts. */
 
 /** The day and time (UTC) and the id of the commit that was built; see vite.config.ts. */
 declare const __BUILD__: string;
@@ -12,6 +17,7 @@ export const BUILD = __BUILD__;
 const CODE = 'IDKFA';
 const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
+const name = $('name') as HTMLInputElement, nameStatus = $('name-status'), country = $('country') as HTMLSelectElement, world = $('on-world') as HTMLInputElement;
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
@@ -22,10 +28,40 @@ function showVolume() {
   volume.style.setProperty('--at', `${percent}%`);
   $('volume-level').textContent = percent ? `${percent}%` : 'Off';
 }
-function applyTips() { $('hud').classList.toggle('no-tips', settings.hideTips); }
+/** Puts the settings into effect, but for the camera. */
+export function applySettings() {
+  setVolume(settings.volume);
+  $('hud').classList.toggle('no-tips', settings.hideTips);
+  $('menu-name').textContent = settings.name;
+  $('menu-name').hidden = !settings.name;
+  void updateBoard(); // The name and the flag are on it.
+}
+function judgeName(problem: string) {
+  nameStatus.textContent = problem;
+  name.setAttribute('aria-invalid', String(!!problem));
+}
+function showFlag() {
+  country.value = settings.country;
+  $('country-flag').className = settings.country ? 'flag' : '';
+  $('country-flag').textContent = settings.country ? flagOf(settings.country) : 'Flag';
+}
+function showSettings() {
+  name.value = settings.name;
+  showFlag();
+  world.checked = onBoard();
+  $('world-told').textContent = '';
+  judgeName('');
+  showVolume();
+  tips.checked = settings.hideTips;
+  for (const c of cameras) c.checked = c.value === settings.camera;
+}
 function showCheat() {
   $('cheat').hidden = !progress.cheating;
   $('code-form').hidden = progress.cheating;
+}
+function askErase(asking: boolean) {
+  $('erase').hidden = asking;
+  $('erase-sure').hidden = !asking;
 }
 function askReset(asking: boolean) {
   reset.hidden = asking;
@@ -35,13 +71,13 @@ function askReset(asking: boolean) {
 /** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when the upgrades change, which ends the game that is paused. */
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
-    showVolume();
-    tips.checked = settings.hideTips;
-    for (const c of cameras) c.checked = c.value === settings.camera;
+    showSettings();
     codeStatus.textContent = '';
     code.value = '';
     showCheat();
     askReset(false);
+    askErase(false);
+    $('erase-status').textContent = '';
     dialog.showModal();
     dialog.scrollTop = 0;
   });
@@ -77,9 +113,34 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
   $('cheat-off').addEventListener('click', () => cheat(false));
 }
 
+name.maxLength = NAME_LENGTH;
+name.addEventListener('change', () => {
+  const typed = tidyName(name.value), problem = nameProblem(typed);
+  judgeName(problem);
+  if (problem) return; // What was typed stays there to be corrected, and the name stays as it was.
+  change('name', typed);
+  name.value = typed;
+  joinByName();
+  world.checked = onBoard();
+  applySettings();
+});
+name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); }); // Which also puts the keyboard of a phone away.
+country.append(...COUNTRIES.map((code) => new Option(nameOf(code), code)).sort((a, b) => a.text.localeCompare(b.text, 'en')));
+country.addEventListener('change', () => {
+  change('country', acceptCountry(country.value));
+  showFlag();
+  applySettings();
+});
+world.addEventListener('change', async () => {
+  const on = world.checked, told = $('world-told'), was = !!settings.board;
+  told.textContent = '';
+  const fine = await setBoard(on);
+  if (on !== world.checked) return; // Changed again meanwhile.
+  if (!on && was) told.textContent = fine ? 'Your results are erased from the board.' : 'Your results could not be erased yet. The game tries again the next time it is opened.';
+});
 tips.addEventListener('change', () => {
   change('hideTips', tips.checked);
-  applyTips();
+  applySettings();
 });
 reset.addEventListener('click', () => {
   askReset(true);
@@ -89,11 +150,33 @@ reset.addEventListener('click', () => {
 $('reset-no').addEventListener('click', () => askReset(false));
 $('reset-yes').addEventListener('click', () => {
   wipe();
+  renewBoard();
+  startOver();
   location.reload(); // Everything reads its part again, as for a new player.
+});
+$('erase').addEventListener('click', () => {
+  askErase(true);
+  $('erase-sure').scrollIntoView({ block: 'nearest' });
+  $('erase-no').focus();
+});
+$('erase-no').addEventListener('click', () => askErase(false));
+$('erase-yes').addEventListener('click', async () => {
+  const told = $('erase-status'), yes = $('erase-yes') as HTMLButtonElement;
+  yes.disabled = true;
+  told.textContent = 'Deleting…';
+  // The server first: what is needed to find the data there is saved here. Each part can be asked for again.
+  const done = await Promise.all([setBoard(false), eraseLink(), eraseStats()]);
+  if (done.every(Boolean)) {
+    forgetAll();
+    location.reload();
+    return;
+  }
+  world.checked = onBoard();
+  yes.disabled = false;
+  told.textContent = 'Not everything could be deleted. Your progress is still here. Check the connection and try again, or try tomorrow.';
 });
 $('options-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 
 $('build').textContent = `Build ${BUILD}`;
-setVolume(settings.volume);
-applyTips();
+applySettings();

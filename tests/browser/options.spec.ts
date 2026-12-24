@@ -106,7 +106,7 @@ test.describe('cameras on a touch device', () => {
     await pass(page, 'practice', 0.1);
     const height = () => page.evaluate(() => (window as any).practice.camera.position.y as number);
     const above = await height();
-    const step = () => page.evaluate(() => (window as any).practice.key(' '));
+    const step = () => page.evaluate(() => (window as any).practice.autoStep());
     for (let i = 0; i < 20 && await page.evaluate(() => (window as any).practice.state.loaded) < 0; i++) {
       await step();
       await pass(page, 'practice', 1);
@@ -188,6 +188,7 @@ test('IDKFA unlocks every upgrade, and nothing that is reached with it counts', 
   expect(JSON.parse((await saved(page, 'progress'))!)).toEqual({ ram: 5, owned: ['servo1'] });
   expect(await saved(page, 'best-score')).toBeUndefined();
   expect(await saved(page, 'achievements')).toBeUndefined();
+  expect(await saved(page, 'scores')).toBeUndefined();
 
   await page.click('#pause');
   await page.click('#open-badges');
@@ -211,7 +212,7 @@ test('records of Olympics and Practice are locked while cheating', async ({ page
   await page.evaluate(async () => {
     const o = (window as any).olympics;
     for (let i = 0; i < 6000 && o.state.state !== 'done'; i++) {
-      if (o.state.state === 'port' && i % 6 === 0) o.key(' ');
+      if (o.state.state === 'port' && i % 6 === 0) o.autoStep();
       if (o.state.state === 'held') void o.toss(0.6, 0.75, 0);
       o.crew.working.forEach((p: any) => { p.root.position.x = 100; });
       o.update(1 / 30);
@@ -222,18 +223,18 @@ test('records of Olympics and Practice are locked while cheating', async ({ page
   await page.click('#pause');
   await page.click('#play-practice');
   for (let i = 0; i < 14; i++) {
-    await page.evaluate(() => (window as any).practice.key(' '));
+    await page.evaluate(() => (window as any).practice.autoStep());
     await pass(page, 'practice', 1.5);
   }
   expect((await page.evaluate(() => (window as any).practice.state)).closed).toBeGreaterThan(0);
-  for (const key of ['best', 'best-streak', 'achievements']) expect(await saved(page, key), key).toBeUndefined();
+  for (const key of ['best', 'best-streak', 'achievements', 'scores']) expect(await saved(page, key), key).toBeUndefined();
 });
 
 test('starting over erases what was reached, after a question, and keeps the options', async ({ page }) => {
   await open(page);
   await save(page, {
     progress: { ram: 300, owned: ['servo1'] }, achievements: { done: ['first'], bonks: 7 }, cheat: '1',
-    'best-score': '900', best: '41.5', 'best-streak': '6', options: { volume: 0.5, hideTips: true, camera: 'tactical' },
+    'best-score': '900', best: '41.5', 'best-streak': '6', scores: { runs: [{ at: 1, score: 900, wave: 4, kills: 7, ram: 9, upgrades: 1 }] }, options: { volume: 0.5, hideTips: true, camera: 'tactical' },
   });
   await page.reload();
   await loaded(page);
@@ -248,7 +249,7 @@ test('starting over erases what was reached, after a question, and keeps the opt
   for (const id of ['#menu-score', '#menu-streak']) await expect(page.locator(id)).toHaveText(/ 0$/);
   await expect(page.locator('#menu-far')).toHaveText('Best 0.0 m');
   await expect(page.locator('#badge-count')).toContainText('0 of');
-  for (const key of ['progress', 'cheat', 'achievements', 'best-score', 'best', 'best-streak']) expect(await saved(page, key), key).toBeUndefined();
+  for (const key of ['progress', 'cheat', 'achievements', 'best-score', 'best', 'best-streak', 'scores']) expect(await saved(page, key), key).toBeUndefined();
   await page.click('#open-options');
   await expect(page.locator('#volume')).toHaveValue('50');
   await expect(page.locator('#hide-tips')).toBeChecked();

@@ -3,7 +3,8 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
@@ -13,9 +14,11 @@ import { Traffic } from './oht';
 import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
+import { scores } from './scores';
 import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
+import { Strollers } from './stroll';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type Wafer, WAFER_R } from './wafer';
@@ -33,6 +36,8 @@ const ui = {
 };
 
 const zombies = new Zombies();
+/** Zombies behind the menu, before a game is started; `main.ts` runs them. */
+export const strollers = new Strollers(zombies);
 const splats = new Splats();
 const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
@@ -161,6 +166,7 @@ function reset() {
   effects.clear();
   ui.pops.replaceChildren();
   ui.banner.classList.remove('show');
+  strollers.clear();
   zombies.clear();
   splats.clear();
   boss = null;
@@ -196,6 +202,7 @@ function enter() {
 }
 function startWave() {
   phase = 'wave';
+  beginForBoard('defense', wave === 1);
   toSpawn = horde = wavePlan(wave).count;
   bonked = 0;
   spawnIn = 0.5;
@@ -218,7 +225,7 @@ function runWave(dt: number) {
   spawnIn -= dt;
   if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(wave))) {
     toSpawn--;
-    spawnIn = plan.interval * (0.6 + Math.random() * 0.8);
+    spawnIn = plan.interval * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     if (Math.random() < 0.4) sfx.groan();
   }
   guards.watch(zombies);
@@ -234,7 +241,7 @@ async function clearWave() {
   const bonus = earn(waveBonus(wave));
   banner(`Wave ${wave} cleared, +${gb(bonus)}`);
   sfx.chime();
-  await wait(3);
+  await wait(PAUSE);
   wave++;
   startWave();
 }
@@ -266,6 +273,9 @@ function gameOver() {
     best = score;
     saveNumber(BEST_KEY, best);
   }
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
+  recordForBoard('defense', [score, wave, kills]);
+  void updateBoard();
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
   ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
@@ -605,7 +615,7 @@ $('over-share').addEventListener('click', () => void shareResult({
   eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9),
 }, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`));
 
-/** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
+/** The next sensible step, for scripts: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
   if (aim) {
     shoot();
@@ -619,15 +629,6 @@ function autoStep() {
   }
   if (cell.step()) return;
   if (!lots.ordered && cell.has('empty')) lots.orderAny();
-}
-function key(k: string) {
-  if (phase === 'over' || phase === 'tree') return;
-  if (k === '1') fire('laser');
-  else if (k === '2') fire('xray');
-  else if (k === '3') fire('litho');
-  else if (k === '4') fire('cryo');
-  else if (k === '5') fire('killall');
-  else if (k === ' ' || k === 'Enter') autoStep();
 }
 
 /* ---------- Loop ---------- */
@@ -682,13 +683,17 @@ function drawHud() {
   }
 }
 
-export const defense: Mode = { root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel, key };
+export const defense: Mode = {
+  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel,
+  between: () => phase === 'tree' || phase === 'over',
+  renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
+};
 
 // Lets a script play faster than real time, to check the balance and take screenshots.
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, progress, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, strollers, progress, tree,
       get boss() { return boss; },
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },

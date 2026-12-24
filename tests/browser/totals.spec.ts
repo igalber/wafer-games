@@ -24,7 +24,7 @@ test('the menu shows the totals of all players, and adds what is played', async 
   await page.evaluate(async () => {
     const g = (window as any).practice;
     for (let i = 0; i < 3000 && !g.state.thrown; i++) {
-      if (i % 6 === 0) g.key(' ');
+      if (i % 6 === 0) g.autoStep();
       g.update(1 / 30);
       for (let k = 0; k < 8; k++) await null;
     }

@@ -3,6 +3,7 @@ import { AT, award } from './achievements';
 import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
+import { begin, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { Crew } from './crew';
 import { count, track } from './diagnostics';
@@ -11,6 +12,7 @@ import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
+import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
@@ -144,6 +146,7 @@ function newLot() {
   total = lotBest = lotInjured = 0;
   left = LOT;
   lotRecord = false;
+  begin('olympics', true);
   refresh();
   next();
 }
@@ -219,6 +222,8 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     if (lotInjured >= AT.injured) award('ehs');
   } else {
     lotBest = Math.max(lotBest, d);
+    scores.addThrow(d);
+    recordForBoard('olympics', [Math.round(d * 100) / 100]);
     if (d > AT.metres) award('die-shot');
   }
   const record = !victim && d > best && !progress.cheating;
@@ -248,6 +253,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   }
   view('load');
   state = 'done';
+  void updateBoard();
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
   if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
@@ -288,8 +294,8 @@ function up(e: PointerEvent) {
   else if (state === 'port') cell.tapAt(e);
 }
 function cancel() { swipe = null; }
-function key(k: string) {
-  if (k !== ' ' && k !== 'Enter') return;
+/** The next sensible step, for scripts: move a FOUP along, toss straight ahead, or start the next lot. */
+function autoStep() {
   if (state === 'port' && robot.loaded < 0) cell.step();
   else if (state === 'done') nextLot();
   else if (state === 'held' || state === 'port') toss(0.6 + Math.random() * 0.3, 0.3 + Math.random() * 0.4, 0);
@@ -341,10 +347,10 @@ function update(dt: number) {
 }
 
 export const olympics: Mode = {
-  root, hud: $('hud-olympics'), start, stop: clear, update, resize, down, move, up, cancel, key,
+  root, hud: $('hud-olympics'), start, stop: clear, update, resize, down, move, up, cancel,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, key, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
+    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }
