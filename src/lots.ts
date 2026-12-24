@@ -1,10 +1,11 @@
-import { type LotKind, RESTOCK, SPECIAL_LOT, STOCK_MOST } from './balance';
+import { RESTOCK, SPECIAL_LOT, STOCK_MOST } from './balance';
 import { progress } from './progress';
-import { $ } from './stage';
+import { $, markKey } from './stage';
 import { dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
 
 /** What a FOUP brings. */
 export type Lot = { wafers: Wafer[]; color: number };
+type LotKind = 'silicon' | SpecialKind;
 
 /** Silicon is grey, so that the special ones stand out by the colour of their FOUP. */
 const LOOKS: Record<LotKind, { name: string; color: number }> = {
@@ -14,6 +15,8 @@ const LOOKS: Record<LotKind, { name: string; color: number }> = {
   sic: { name: 'SiC', color: 0x3ddc6a },
   taiko: { name: 'TAIKO', color: 0x35c9f0 },
 };
+/** The keys that order each kind, by their place on the keyboard, so that they are the same in every language. */
+const KEYS: Record<LotKind, string> = { silicon: 'Q', explosive: 'W', ricochet: 'E', sic: 'R', taiko: 'T' };
 /** For Olympics: one of every design. */
 export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });
 /** For Practice: calibration wafers only. */
@@ -33,6 +36,7 @@ const buttons = (['silicon', ...SPECIAL_KINDS] as LotKind[]).map((kind) => {
   const left = document.createElement('b'), name = document.createElement('span');
   name.textContent = LOOKS[kind].name;
   button.append(document.createElement('i'), left, name);
+  markKey(button, KEYS[kind]);
   button.addEventListener('click', () => {
     lots.order(order === kind ? null : kind);
     button.blur(); // Or the space bar would press it again.
@@ -49,8 +53,6 @@ export const lots = {
   get choice() { return unlocked().length > 0; },
   get ordered() { return order; },
   get stock() { return { ...stock }; },
-  /** The special kinds in stock, with their level. */
-  get specials() { return Object.fromEntries(unlocked().filter(inStock).map((k) => [k, progress.level(k)])) as Partial<Record<SpecialKind, number>>; },
   reset() {
     order = null;
     for (const k of SPECIAL_KINDS) {
@@ -60,6 +62,11 @@ export const lots = {
   },
   /** The next free port gets this kind. Until then the order can be changed or taken back. */
   order(kind: LotKind | null) { if (!kind || inStock(kind)) order = kind; },
+  /** A key does what a click on its button does, when that can be seen. */
+  key(code: string) {
+    const pressed = buttons.find(({ kind }) => code === `Key${KEYS[kind]}`);
+    if (pressed && !bar.hidden && !pressed.button.hidden) pressed.button.click();
+  },
   /** The kind there is most of, or silicon. */
   orderAny() { this.order(unlocked().filter(inStock).sort((a, b) => stock[b] - stock[a])[0] ?? 'silicon'); },
   /** Called by a free port. Returns null while nothing is ordered. */
@@ -80,20 +87,19 @@ export const lots = {
       stock[k]++;
     }
   },
-  /** best: the one to point out, if any. */
-  draw(shown: boolean, best: LotKind | null) {
+  /** waiting: a port is free and needs an order. */
+  draw(shown: boolean, waiting: boolean) {
     bar.hidden = !shown || !this.choice;
     if (bar.hidden) return;
+    bar.classList.toggle('waiting', waiting && !order);
     for (const { kind, button, left } of buttons) {
       const plain = kind === 'silicon';
       button.hidden = !plain && !progress.level(kind);
       button.disabled = !inStock(kind);
       button.setAttribute('aria-pressed', String(order === kind));
-      button.classList.toggle('best', kind === best);
       const text = plain ? '∞' : String(stock[kind]);
       if (left.textContent !== text) left.textContent = text;
-      // How soon the next one is in stock; nothing is on its way when the stock is full.
-      button.style.setProperty('--charge', String(plain || stock[kind] >= STOCK_MOST ? 0 : count[kind] / RESTOCK[kind]));
+      button.style.setProperty('--charge', String(plain || stock[kind] >= STOCK_MOST ? 1 : count[kind] / RESTOCK[kind]));
     }
   },
 };

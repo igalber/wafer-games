@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ADVICE_UNTIL, ASSIST, bestLot, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, type LotKind, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -15,8 +15,7 @@ import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
-import { settings } from './settings';
+import { $, aimSun, camera, canvas, castFrom, isPortrait, markKey, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -126,28 +125,6 @@ function banner(text: string) {
 }
 /** Every port stands empty, and nothing is on order. */
 const needsOrder = () => !lots.ordered && cell.stations.every((s) => s.state === 'empty');
-/** The FOUP pointed out as the best, and what it was chosen for: it changes only when that does, not with every zombie. */
-let advice: LotKind | null = null, advisedFor = '';
-function advise() {
-  if (lots.ordered || !lots.choice || !cell.has('empty') || settings.hideTips || phase === 'tree' || phase === 'over') {
-    advisedFor = '';
-    return null;
-  }
-  const next = phase === 'cleared' ? wave + 1 : wave;
-  if (next > ADVICE_UNTIL) return null;
-  const { specials } = lots;
-  const now = [next, cell.stations.filter((s) => s.state === 'empty').length, ...Object.keys(specials)].join();
-  if (now === advisedFor) return advice;
-  advisedFor = now;
-  const loaded = { silicon: 0, explosive: 0, ricochet: 0, sic: 0, taiko: 0 };
-  const wafers = [...robot.arms.map((a) => a.wafer), ...cell.stations.flatMap((s) => (s.state === 'empty' ? [] : s.foup.slots.map((o) => o.wafer)))];
-  for (const w of wafers) if (w) loaded[w.kind ?? 'silicon']++;
-  const field = phase === 'wave'
-    ? { wave, hp: zombies.walking.filter((z) => z !== boss).map((z) => z.hp), toSpawn, boss: boss?.hp ?? 0 }
-    : { wave: next, hp: [], toSpawn: wavePlan(next).count, boss: isBossWave(next) ? bossPlan(next).hp : 0 };
-  advice = bestLot(field, loaded, specials, progress.level('blast'));
-  return advice;
-}
 function hintText() {
   if (phase === 'tree' || phase === 'over') return '';
   if (aim) return aim.weapon === 'laser' ? 'Tap a zombie: the laser takes three' : 'Tap where to fire the X-ray';
@@ -647,6 +624,12 @@ function move(e: PointerEvent) {
   if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
   canvas.style.cursor = cell.hover(e) ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
 }
+/** The FOUPs have letters and the weapons numbers, in the order of `WEAPONS`. */
+function key(code: string) {
+  lots.key(code);
+  const button = code.startsWith('Digit') && ui[WEAPONS[Number(code.slice(5)) - 1]];
+  if (button && !button.hidden) button.click();
+}
 function cancel() {
   endAim();
   swipe = null;
@@ -671,7 +654,8 @@ function up(e: PointerEvent) {
   if (dy > -TAP_PX) return;
   void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY));
 }
-for (const which of WEAPONS) {
+for (const [n, which] of WEAPONS.entries()) {
+  markKey(ui[which], String(n + 1));
   if (which !== 'killall') ui[which].querySelector('i')!.insertAdjacentHTML('afterend', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[which]}"/></svg>`);
   ui[which].addEventListener('click', () => {
     fire(which);
@@ -742,7 +726,7 @@ function drawHud() {
     ui.bonkBar.style.transform = `scaleX(${bonked / horde})`;
     ui.bonks.classList.toggle('done', bonked >= horde);
   }
-  lots.draw(phase !== 'tree' && phase !== 'over', advise());
+  lots.draw(phase !== 'tree' && phase !== 'over', cell.has('empty'));
   ui.boss.hidden = !boss || phase !== 'wave';
   if (boss) ui.bossBar.style.transform = `scaleX(${boss.hp / boss.most})`;
   for (const which of WEAPONS) {
@@ -755,7 +739,7 @@ function drawHud() {
 }
 
 export const defense: Mode = {
-  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel,
+  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, key, cancel,
   between: () => phase === 'tree' || phase === 'over',
   renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
 };

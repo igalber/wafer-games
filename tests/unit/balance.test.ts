@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, bestLot, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT, SWERVE,
+  ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 
@@ -92,44 +92,5 @@ test.describe('waves', () => {
     const kinds = (wave: number) => new Set(Array.from({ length: 3000 }, () => kindFor(wave)));
     expect([...kinds(1)]).toEqual(['walker']);
     expect([...kinds(20)].sort()).toEqual(['frozen', 'plasma', 'radiated', 'shocked', 'toxic', 'walker']);
-  });
-});
-
-test.describe('the best FOUP', () => {
-  const none = { silicon: 0, explosive: 0, ricochet: 0, sic: 0, taiko: 0 };
-  const first = { explosive: 1, ricochet: 1, sic: 1 };
-  /** The start of a wave. */
-  const start = (wave: number) => ({ wave, hp: [], toSpawn: wavePlan(wave).count, boss: isBossWave(wave) ? bossPlan(wave).hp : 0 });
-
-  test('is silicon when nothing special is in stock', () => {
-    for (let n = 1; n <= 10; n++) expect(bestLot(start(n), none, {}, 0)).toBe('silicon');
-  });
-
-  test('is silicon for the last few, and when enough wafers are loaded for them', () => {
-    expect(bestLot({ wave: 8, hp: [1, 1, 1], toSpawn: 0, boss: 0 }, none, first, 0)).toBe('silicon');
-    const some = { wave: 8, hp: Array(12).fill(1), toSpawn: 0, boss: 0 };
-    expect(bestLot(some, none, first, 0)).not.toBe('silicon');
-    expect(bestLot(some, { ...none, silicon: 8 }, first, 0)).toBe('silicon');
-  });
-
-  test('is silicon carbide for a boss', () => {
-    expect(bestLot(start(10), none, first, 0)).toBe('sic');
-  });
-
-  test('is AlTiC for a thin crowd, and explosive for a dense one with a big blast', () => {
-    expect(bestLot(start(5), none, first, 0)).toBe('ricochet');
-    expect(bestLot(start(9), none, { explosive: 3, ricochet: 2, sic: 2 }, 2)).toBe('explosive');
-  });
-
-  test('can be TAIKO, when tough ones are among the rest and nothing better is in stock', () => {
-    expect(bestLot(start(8), none, { taiko: 1 }, 0)).toBe('taiko');
-    expect(bestLot(start(8), none, { ...first, taiko: 1 }, 0)).not.toBe('taiko');
-    expect(bestLot(start(8), { ...none, explosive: 3, ricochet: 4, sic: 3 }, { ...first, taiko: 1 }, 0)).toBe('taiko');
-  });
-
-  test('changes with what is loaded already', () => {
-    const best = bestLot(start(8), none, first, 0);
-    expect(best).not.toBe('silicon');
-    expect(bestLot(start(8), { ...none, [best]: 6 }, first, 0)).not.toBe(best);
   });
 });

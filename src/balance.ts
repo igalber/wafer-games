@@ -30,10 +30,11 @@ const MIX: [ZombieKind, number, number, number, number][] = [
   ['plasma', 6, 0.06, 0.02, 0.2],
   ['shocked', 7, 0.08, 0.02, 0.15],
 ];
-const sharesIn = (wave: number) => MIX.filter(([, from]) => wave >= from).map(([kind, from, share, growth, most]) => [kind, Math.min(most, share + growth * (wave - from))] as const);
 export function kindFor(wave: number): ZombieKind {
   let r = Math.random();
-  for (const [kind, share] of sharesIn(wave)) if ((r -= share) < 0) return kind;
+  for (const [kind, from, share, growth, most] of MIX) {
+    if (wave >= from && (r -= Math.min(most, share + growth * (wave - from))) < 0) return kind;
+  }
   return 'walker';
 }
 const BOSS_EVERY = 10;
@@ -181,59 +182,3 @@ export const RAM_YIELD = [1, 1.25, 1.5, 2];
 /** pace: what is left of their speed. */
 export const CHILL = { time: [0, 8, 14], reload: [0, 45, 35], pace: 0.25, bossPace: 0.6 };
 export const RICOCHET = { bounces: 2, range: 26, speed: 46 };
-
-/* ---------- Which FOUP to bring next ---------- */
-
-export type LotKind = 'silicon' | SpecialKind;
-/** The last wave in which the best FOUP is pointed out. */
-export const ADVICE_UNTIL = 10;
-/** With fewer hits than this left to do, a special FOUP is kept for later. */
-const FEW = 6;
-/** How long a port stands empty between two FOUPs, in the time it takes to toss a wafer. */
-const SWAP = 4;
-/** Wafers in a silicon FOUP. */
-const PLAIN_LOT = 8;
-/** What is left of a wave. hp: the health of everyone on the floor but the boss; toSpawn: how many are still to come. */
-export type Field = { wave: number; hp: number[]; toSpawn: number; boss: number };
-/**
- * The best FOUP for the rest of the wave, given the wafers that are loaded or on their way: the one that does most hits for its time,
- * where silicon does one with each wafer. It looks at the whole wave rather than at who stands where, as a FOUP takes seconds to arrive.
- * specials: the kinds in stock, with their level.
- */
-export function bestLot({ wave, hp, toSpawn, boss }: Field, loaded: Record<LotKind, number>, specials: Partial<Record<SpecialKind, number>>, blast: number): LotKind {
-  const { speed, interval } = wavePlan(wave);
-  const left = hp.length + toSpawn;
-  let hits = hp.reduce((sum, h) => sum + h, 0) + toSpawn, tough = hp.filter((h) => h > 1).length;
-  for (const [kind, share] of sharesIn(wave)) {
-    hits += toSpawn * share * (KINDS[kind].hp - 1);
-    if (KINDS[kind].hp > 1) tough += toSpawn * share;
-  }
-  /** Hits that no wafer is there for yet. */
-  const open = hits + boss - loaded.silicon - loaded.explosive - loaded.ricochet - loaded.sic - loaded.taiko;
-  if (open < FEW) return 'silicon';
-  const each = left ? hits / left : 1;
-  /** How many others there are within this many units behind the first one. */
-  const behind = (units: number) => Math.min(Math.max(0, left - 1), units / (speed * interval));
-  /** Hits done by one wafer. */
-  const does: Record<SpecialKind, number> = {
-    // Everyone in the blast goes down, whatever their health. The walls cut the circle to about this length.
-    explosive: (1 + behind(1.2 * BLAST_R[blast])) * each,
-    ricochet: 1 + Math.min(RICOCHET.bounces, behind(0.75 * RICOCHET.range)),
-    // Up to three hits on whoever is nearest, who is seldom a tough one, but always three on a boss; and now and then someone behind.
-    sic: (boss ? 3 : each) + behind(6) * each,
-    // Goes around the others, so it finds the tough ones, as long as there are any.
-    taiko: boss ? TAIKO_HITS : 1 + (TAIKO_HITS - 1) * Math.min(1, tough / SPECIAL_LOT.taiko[1]),
-  };
-  const worth = (wafers: number, hit: number) => Math.min(open, wafers * hit) / (wafers + SWAP);
-  let best: LotKind = 'silicon', most = worth(PLAIN_LOT, 1);
-  for (const [kind, level] of Object.entries(specials) as [SpecialKind, number][]) {
-    const wafers = SPECIAL_LOT[kind][level];
-    // A whole FOUP of the same kind that is already there halves it, for some variety.
-    const value = worth(wafers, does[kind]) / (1 + loaded[kind] / wafers);
-    if (value > most) {
-      best = kind;
-      most = value;
-    }
-  }
-  return best;
-}
