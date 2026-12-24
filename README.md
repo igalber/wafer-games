@@ -33,6 +33,10 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 3. Under Variables and Secrets, add the secret `STATS_KEY`: a long random password, which `/stats` asks for.
 4. Deploy again, as bindings only count from the next deployment.
 
+**Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and player name (English letters, without slurs and curses).
+`functions/api/save.ts` keeps the saves in the same database, so the binding `DB` is all it needs. They are encrypted on the device with the key in the link, which is never sent to the server:
+without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan.
+
 Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,
 so after a security fix or a new secret, delete the older deployments in the Pages project.
 
@@ -44,7 +48,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Escape pauses, and goes on. There are no other keys.
-- **Options** in the menu: volume, hiding the tips, the camera for a phone held upright, a cheat code, starting over, and the build number.
+- **Options** in the menu: player name, syncing devices, volume, hiding the tips, the camera for a phone held upright, a cheat code, starting over, and the build number.
 
 | File | What it holds |
 | --- | --- |
@@ -61,6 +65,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |
 | `src/progress.ts`, `src/tree.ts` | Saved progress and the upgrade screen |
 | `src/options.ts`, `src/settings.ts` | The options and where they are saved |
+| `src/sync.ts`, `src/save.ts`, `functions/api/save.ts` | Syncing devices with a secret link; what is in a save, and its encryption; the server side |
 | `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |

@@ -38,6 +38,14 @@ export function countBonk() {
   award('first');
   if (bonks >= AT.bonks) award('bonks');
 }
+/** Takes over what was reached on all devices together. */
+export function adoptAchievements(ids: string[], bonked: number) {
+  done.clear();
+  for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
+  bonks = bonked;
+  save();
+  checkProgress(true);
+}
 /** For those that follow from the saved RAM and upgrades. */
 export function checkProgress(quiet = false) {
   if (progress.level('arm')) award('dual-arm', quiet);
@@ -103,6 +111,7 @@ function item(b: (typeof BADGES)[number]) {
 }
 export const achievements = {
   get earned() { return [...done]; },
+  get bonks() { return bonks; },
   /** Shows on the menu how many have been earned. */
   count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`; },
   open() {

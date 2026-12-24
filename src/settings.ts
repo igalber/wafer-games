@@ -1,3 +1,5 @@
+import { acceptName } from './names';
+
 /* What the player sets in the options. Saved apart from the progress, so that a reset keeps it. */
 
 const KEY = 'wafer-games.options';
@@ -10,18 +12,43 @@ export const settings = {
   volume: 1,
   hideTips: false,
   camera: 'auto' as CameraId,
+  /** Empty if the player gave none. Typed by a person, maybe by another one: only ever show it as text. The rules are in names.ts. */
+  name: '',
 };
 type Settings = typeof settings;
+const KEYS = Object.keys(settings) as (keyof Settings)[];
+/** When each was changed, for the sync; those never changed are missing. */
+let times: Partial<Record<keyof Settings, number>> = {};
+
+/** Takes over what is valid, and leaves the rest as it is. */
+function take(saved: Record<string, unknown>) {
+  const { volume, hideTips, camera, name } = saved;
+  if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
+  if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
+  if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
+  if (typeof name === 'string') settings.name = acceptName(name);
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...settings, times })); } catch { /* storage may be blocked */ }
+}
 
 /** Changes one of them and saves it; whoever uses it has to be told. */
 export function change<K extends keyof Settings>(key: K, value: Settings[K]) {
   settings[key] = value;
-  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage may be blocked */ }
+  times[key] = Math.max(Date.now(), (times[key] ?? 0) + 1); // Later than before, whatever the clock says.
+  save();
+}
+
+/** All of them, each with the time it was changed, as the sync has them. */
+export const settingsNow = () => Object.fromEntries(KEYS.map((k) => [k, [settings[k], times[k] ?? 0] as [Settings[typeof k], number]]));
+export function adoptSettings(from: Record<string, [unknown, number]>) {
+  take(Object.fromEntries(Object.entries(from).map(([k, [value]]) => [k, value])));
+  times = Object.fromEntries(KEYS.map((k) => [k, from[k]?.[1] ?? 0]));
+  save();
 }
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
-  if (typeof saved.volume === 'number') settings.volume = Math.min(1, Math.max(0, saved.volume));
-  settings.hideTips = saved.hideTips === true;
-  if (CAMERAS.includes(saved.camera)) settings.camera = saved.camera;
+  take(saved);
+  for (const k of KEYS) if (saved.times?.[k] > 0) times[k] = Number(saved.times[k]);
 } catch { /* blocked or damaged storage: the defaults */ }

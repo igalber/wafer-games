@@ -1,0 +1,329 @@
+import { achievements, adoptAchievements } from './achievements';
+import { acceptName } from './names';
+import { gb, progress } from './progress';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
+import { adoptSettings, settings, settingsNow } from './settings';
+import { openWhatsApp, shareButtons, SITE_URL } from './share';
+import { $, readNumber, saveNumber } from './stage';
+
+/* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
+   (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
+
+const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
+const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
+/** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
+const EVERY = 60_000;
+
+/** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
+interface Link { key: string; device: string; era: number; others: Save['devices'] }
+let link = readLink();
+let keys: { of: string; keys: Promise<Keys> } | null = null;
+/** The save on the server, as it was last seen. */
+let known: { version: number; save: Save } | null = null;
+
+function readLink(): Link | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (!keyIn(`#sync=${saved?.key}`) || typeof saved.device !== 'string') return null;
+    const { era, devices } = clean({ era: saved.era, devices: saved.others });
+    return { key: saved.key, device: saved.device, era, others: devices };
+  } catch {
+    return null;
+  }
+}
+function setLink(next: Link | null) {
+  link = next;
+  try {
+    if (next) {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
+    } else localStorage.removeItem(KEY);
+  } catch { /* storage may be blocked: synced until the page is closed */ }
+}
+function cached(key: string) {
+  if (keys?.of !== key) keys = { of: key, keys: keysOf(key) };
+  return keys.keys;
+}
+
+/** What has been reached, as this device knows it. With IDKFA on, it is still what was really reached. */
+function collect(l: Link): Save {
+  const [ram, bonks] = total(l.others);
+  return clean({
+    era: l.era,
+    devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
+    owned: progress.bought, done: achievements.earned,
+    score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
+    settings: settingsNow(),
+  });
+}
+/** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
+export function takeOver() {
+  if (!link || !known) return false;
+  const before = collect(link), all = merge(before, known.save);
+  const [ram, bonks] = total(all.devices);
+  progress.adopt(ram, all.owned);
+  adoptAchievements(all.done, bonks);
+  for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
+  adoptSettings(all.settings);
+  const { [link.device]: _, ...others } = all.devices;
+  setLink({ ...link, era: all.era, others });
+  return !same(before, collect(link!));
+}
+
+/* ---------- The server ---------- */
+
+class Refused extends Error {
+  constructor(readonly status: number) { super(`save ${status}`); }
+}
+async function ask(method: 'POST' | 'PUT' | 'DELETE', body: object) {
+  // keepalive: also gets through while the page is being closed.
+  const answer = await fetch('api/save', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+  if (!answer.ok && answer.status !== 409) throw new Refused(answer.status);
+  return answer;
+}
+async function read(answer: Response, k: Keys) {
+  const { version, data } = await answer.json() as { version: number; data: string };
+  return { version, save: await unseal(k, data) };
+}
+
+/** The shell. `free`: whether progress may change now; `changed`: shows it once it has, and ends a run that is under way. */
+interface Shell { ready: Promise<void>; free(): boolean; pause(): void; changed(): void }
+let shell: Shell;
+function settle() {
+  if (shell.free() && takeOver()) shell.changed();
+}
+
+/** Whether the save on the server may have changed since it was seen. */
+let stale = true, loadedAt = 0;
+async function level(l: Link) {
+  const k = await cached(l.key);
+  for (let tries = 0; tries < 5; tries++) {
+    if (!known || stale) {
+      stale = false;
+      const save = await read(await ask('POST', { id: k.id }), k);
+      if (link?.key !== l.key) return;
+      known = save;
+      loadedAt = Date.now();
+    }
+    settle();
+    const next = merge(collect(link!), known.save);
+    if (same(next, known.save)) return;
+    const answer = await ask('PUT', { id: k.id, version: known.version, data: await seal(k, next) });
+    const conflict = answer.status === 409; // Another device was faster: on with what it has stored.
+    const save = conflict ? await read(answer, k) : { version: (await answer.json() as { version: number }).version, save: next };
+    if (link?.key !== l.key) return;
+    known = save;
+    if (!conflict && !stale) return;
+  }
+  throw new Error('save: the other devices were always faster');
+}
+let running = false;
+/** Brings this device and the server level. Never fails; the options show how it went. */
+async function sync() {
+  if (!link || running) return;
+  const l = link;
+  running = true;
+  try {
+    await level(l);
+    if (link?.key === l.key) say('Synced.');
+  } catch (e) {
+    if (link?.key !== l.key) return;
+    stale = true;
+    if (e instanceof Refused && e.status === 410) {
+      forget();
+      say('The sync link was deleted, or not used for a year. Your progress is still on this device.');
+    } else say(problem(e, 'Not synced yet. Your progress is on this device, and the next try is in a minute.'));
+  } finally {
+    running = false;
+  }
+}
+const problem = (e: unknown, other: string) => (e instanceof Refused && e.status === 429 ? 'Too many players are syncing today. Please try again tomorrow.' : other);
+
+/* ---------- In the options ---------- */
+
+const status = $('sync-status');
+const say = (text: string) => { status.textContent = text; };
+function show() {
+  $('sync-off').hidden = !!link;
+  $('sync-linked').hidden = !link;
+  $('sync-ways').hidden = false;
+  $('sync-sure').hidden = true;
+  $('reset-synced').hidden = !link;
+}
+function forget() {
+  setLink(null);
+  known = null;
+  show();
+}
+/** Runs what a button does, which is not to be pressed again meanwhile. */
+function button(id: string, press: () => unknown) {
+  const b = $(id) as HTMLButtonElement;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await press(); } finally { b.disabled = false; }
+  });
+}
+button('sync-on', async () => {
+  say('Creating the link…');
+  try {
+    const l: Link = { key: newKey(), device: newDevice(), era: 0, others: {} };
+    const k = await cached(l.key), save = collect(l);
+    const { version } = await (await ask('PUT', { id: k.id, version: 0, data: await seal(k, save) })).json() as { version: number };
+    setLink(l);
+    known = { version, save };
+    stale = false;
+    show();
+    say('The link is ready.');
+  } catch (e) {
+    say(problem(e, 'The link could not be created. Check the connection and try again.'));
+  }
+});
+button('sync-leave', () => {
+  forget();
+  say('This device no longer syncs. The link still works on the others.');
+});
+$('sync-delete').addEventListener('click', () => {
+  $('sync-ways').hidden = true;
+  $('sync-sure').hidden = false;
+  $('sync-keep').focus();
+});
+$('sync-keep').addEventListener('click', show);
+button('sync-erase', async () => {
+  try {
+    await ask('DELETE', { id: (await cached(link!.key)).id });
+    forget();
+    say('The link is deleted. Your progress is still on your devices.');
+  } catch (e) {
+    say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
+  }
+});
+const address = () => linkTo(SITE_URL, link!.key);
+shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own devices:', async (text) => {
+  // The share sheet of a phone hands the link to WhatsApp itself, and not to a web address on the way.
+  if (!matchMedia('(pointer: coarse)').matches || !navigator.share) return openWhatsApp(text, address());
+  await navigator.share({ text: `${text} ${address()}` }).catch(() => {}); // Closed by the player.
+}, address);
+
+/** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
+export function startOver() {
+  if (!link) return;
+  setLink({ ...link, era: link.era + 1, others: {} });
+  link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
+}
+
+/* ---------- The hint on the menu ---------- */
+
+const hint = $('sync-hint');
+/** Tells returning players that there is a sync: never on the first visit, then on the first one of each day. A visit is the page being opened. */
+function offerSync(opening: boolean) {
+  const today = new Date().toDateString();
+  try {
+    // The day of the last hint, empty before the first one. Who played before there were hints has none, but something saved.
+    const last = localStorage.getItem(HINTED);
+    const returning = last !== null || [progress.lifetime, achievements.earned.length, ...Object.values(RECORDS).map(readNumber)].some(Boolean);
+    hint.hidden = !returning || last === today || last === NEVER || opening || !!link || settings.hideTips;
+    if (!hint.hidden) localStorage.setItem(HINTED, today);
+    else if (last === null) localStorage.setItem(HINTED, '');
+  } catch { hint.hidden = true; } // Without storage it would come back on every visit.
+}
+/** Once the player has answered it, or has gone on without. */
+export function endHint() { hint.hidden = true; }
+$('open-options').addEventListener('click', endHint);
+$('sync-hint-close').addEventListener('click', endHint);
+$('sync-hint-show').addEventListener('click', () => {
+  $('open-options').click();
+  $('sync-title').scrollIntoView({ block: 'center' });
+  $('sync-on').focus({ preventScroll: true });
+});
+
+/* ---------- Opening a link ---------- */
+
+const dialog = $('join') as HTMLDialogElement;
+/** What the dialog asks about; null when there is only something to read. */
+let offer: { key: string; version: number; save: Save } | null = null;
+
+async function question(title: string, text: string, rows: [string, string, string][] = []) {
+  await shell.ready; // It would show above the loading screen.
+  hint.hidden = true;
+  shell.pause();
+  $('join-title').textContent = title;
+  $('join-text').textContent = text;
+  $('join-saves').replaceChildren(...rows.map((cells, i) => {
+    const row = document.createElement('tr');
+    row.append(...cells.map((text, j) => {
+      const cell = document.createElement(i && j ? 'td' : 'th');
+      cell.textContent = text;
+      return cell;
+    }));
+    return row;
+  }));
+  $('join-saves').hidden = !rows.length;
+  $('join-yes').hidden = !rows.length;
+  $('join-no').textContent = rows.length ? 'Not now' : 'Close';
+  if (!dialog.open) dialog.showModal();
+}
+async function open(key: string) {
+  if (link?.key === key) {
+    stale = true;
+    return sync();
+  }
+  try {
+    const k = await keysOf(key), save = await read(await ask('POST', { id: k.id }), k);
+    const s = save.save;
+    const row = (what: string, there: string | number, here: string | number): [string, string, string] => [what, String(there), String(here)];
+    await question('Load this save?',
+      `This device will sync with it. The best of both is kept, with the options and name from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
+      ['', 'In the link', 'Here'],
+      row('Player name', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
+      row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),
+      row('Upgrades', s.owned.length, progress.count),
+      row('Achievements', s.done.length, achievements.earned.length),
+      row('Best score', s.score, readNumber(RECORDS.score)),
+      row('Best throw', `${s.metres.toFixed(1)} m`, `${readNumber(RECORDS.metres).toFixed(1)} m`),
+    ]);
+    offer = { key, ...save };
+  } catch (e) {
+    offer = null;
+    if (e instanceof Refused && e.status === 410) void question('No save here', 'This sync link was deleted, or not used for a year.');
+    else void question('Not loaded', problem(e, 'The save could not be loaded. Check the connection and open the link again.'));
+  }
+}
+$('join-yes').addEventListener('click', () => {
+  if (!offer) return;
+  const { key, version, save } = offer;
+  dialog.close();
+  adoptSettings(save.settings);
+  // What the others have is counted as theirs; only what this device has on top of it is added.
+  setLink({ key, device: newDevice(), era: save.era, others: save.devices });
+  known = { version, save };
+  stale = false;
+  takeOver();
+  shell.changed();
+  show();
+  void sync();
+});
+$('join-no').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => { offer = null; });
+dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.
+
+/** Returns whether the address is a link. */
+function openAddress() {
+  const key = keyIn(location.hash);
+  if (!key) return false;
+  history.replaceState(null, '', location.pathname + location.search); // So that the secret does not stay in the address bar.
+  void open(key);
+  return true;
+}
+
+export function startSync(s: Shell) {
+  shell = s;
+  show();
+  offerSync(openAddress());
+  addEventListener('hashchange', openAddress);
+  void sync();
+  setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - loadedAt > EVERY) stale = true; // Another device may have been used meanwhile.
+    void sync();
+  });
+}
