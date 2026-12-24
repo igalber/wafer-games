@@ -31,7 +31,7 @@ Offline there are no counters, sync or reports.
 It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues and nothing else.
 `npm run dev` does not run the function, so sending fails there.
 
-**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
+**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, how long runs and progress take, weapons used, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
 `functions/api/diagnostics.ts` stores them in a Cloudflare D1 database. To set it up, once:
 
 1. In Cloudflare, create a D1 database, for example `wafer-games`. It needs no tables; they create themselves.
@@ -48,7 +48,7 @@ Entering a nickname joins it, which the options say next to it; a switch below i
 It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
 The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
 So changing the saved scores in a browser gets nobody on the board. Still, it cannot prove that a result was played: the game runs on the player's device.
-At `/stats`, below the statistics, you can hide a player. A day takes 800 results. What is stored, and for how long, is in `privacy.html`; keep that page true.
+At `/stats`, below the statistics, you can hide a player. A day takes 700 results. When a player links two devices that are both on the board, their results are put together, 30 times a day at most. What is stored, and for how long, is in `privacy.html`; keep that page true.
 
 Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,
 so after a security fix or a new secret, delete the older deployments in the Pages project.

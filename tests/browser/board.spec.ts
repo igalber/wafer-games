@@ -49,9 +49,9 @@ const scored = (page: Page) => page.addInitScript(() => {
   localStorage['wafer-games.scores'] = JSON.stringify({ runs: [{ at: Date.now(), score: 60, wave: 1, kills: 3, ram: 3, upgrades: 0 }], throws: [{ at: Date.now(), value: 31.25 }] });
 });
 /** On the board already, with a result of each mode that is still to be sent. */
-async function joined(page: Page) {
-  const key = 'k'.repeat(22), result = async (mode: BoardMode, entry: number[]) => ({ ticket: await earlier(key, mode), entry });
-  const waiting = { defense: await result('defense', [60, 1, 3]), olympics: await result('olympics', [31.25]) };
+async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
+  const result = async (mode: BoardMode, entry: number[]) => ({ ticket: await earlier(key, mode), entry });
+  const waiting = { defense: await result('defense', [60, 1, 3]), olympics: await result('olympics', [metres]) };
   await page.addInitScript(([key, board]) => {
     if (sessionStorage.given) return;
     sessionStorage.given = 'yes';
@@ -274,7 +274,7 @@ test('names of strangers are only text, and a broken answer does no harm', async
 test('the owner hides a player on the statistics page', async ({ page }) => {
   const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null };
   await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: {
-    totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], modes: [], days: [], waves: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
+    totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
   } }));
   await page.route('**/api/moderate', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer secret');
@@ -315,4 +315,42 @@ test('two synced devices share their lines on the board', async ({ page, other }
   expect(players()).toHaveLength(1);
   expect(new Set(sent.map((s) => s.body.key)).size).toBe(1);
   expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+});
+
+test('two devices that were both on the board keep the best of both when they are linked', async ({ page, other }) => {
+  const KEY = 'k'.repeat(22), OTHER = 'q'.repeat(22);
+  const lines = () => db.sqlite.prepare("SELECT value FROM board WHERE week = 0 AND mode = 'olympics' ORDER BY value").all().map((r) => r.value);
+  for (const p of [page, other]) await connect(p);
+  await joined(page);
+  await joined(other, OTHER, 60.5);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
+  await open(page);
+  await expect.poll(lines).toEqual([31.25]);
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
+  const link = await page.evaluate(() => (window as any).copied as string);
+
+  // The board cannot be reached at first, so the other device still has its results to send, for its old key.
+  await other.addInitScript(() => {
+    const real = fetch;
+    window.fetch = (url, how) => (String(url).startsWith('api/board') ? Promise.reject(new Error('offline')) : real(url, how));
+    (window as any).back = () => { window.fetch = real; };
+  });
+  await other.goto(`/${new URL(link).hash}`);
+  await loaded(other);
+  await other.click('#join-yes');
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage['wafer-games.board']).into)).toBe(KEY);
+  expect(lines()).toEqual([31.25]);
+  await other.evaluate(() => (window as any).back());
+  await openWorld(other);
+  await expect.poll(lines).toEqual([60.5]);
+  await expect.poll(players).toHaveLength(1);
+  expect(sent.filter((m) => m.method === 'DELETE').map((m) => m.body)).toEqual([{ key: OTHER, into: KEY }]);
+
+  // Leaving still erases all of it.
+  await other.click('#world-leave');
+  await expect.poll(players).toEqual([]);
+  expect(lines()).toEqual([]);
 });

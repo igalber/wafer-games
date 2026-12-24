@@ -369,6 +369,10 @@ function begin(weapon: (typeof WEAPONS)[number]) {
   helped = true;
   if (weapon !== 'cryo') volley[weapon] = [];
 }
+/** A weapon has fired. With the cheat everyone has them all, which would say nothing about the game. */
+function used(weapon: (typeof WEAPONS)[number]) {
+  if (!progress.cheating) count(weapon);
+}
 const SHOUTS: Record<Cause, string[]> = {
   wafer: ['SPLAT!', 'CRACK!', 'SMASH!', 'BONK!'], headshot: ['HEADSHOT!'], blast: ['BOOM!', 'KABOOM!'], laser: ['SIZZLE!', 'TOASTY!'], xray: ['ZAP!', 'BZZT!'], litho: ['EXPOSED!', 'PRINTED!'], guard: ['HALT!', 'NO ENTRY!'], killall: ['KILLED!', 'RUN!'],
 };
@@ -404,16 +408,21 @@ function fire(which: (typeof WEAPONS)[number]) {
   if (phase !== 'wave') return;
   if (which === 'litho') {
     begin(which);
-    if (weapons.fireLitho()) sfx.litho(weapons.litho.burst);
+    if (weapons.fireLitho()) {
+      used(which);
+      sfx.litho(weapons.litho.burst);
+    }
   } else if (which === 'cryo') {
     begin(which);
     if (weapons.fireCryo()) {
+      used(which);
       sfx.freeze();
       flash('#bfeaff');
     }
   } else if (which === 'killall') {
     begin(which);
     if (weapons.fireKillAll()) {
+      used(which);
       const all = volley.killall!;
       if (all.length === 1 && all[0] !== 'boss') award('fly');
       sfx.killall();
@@ -481,10 +490,12 @@ function shoot() {
       aim.held = false;
       return;
     }
+    used('laser');
     sfx.laser(weapons.laser.burst);
   } else {
     begin('xray');
     if (weapons.fireXray(xrayYaw())) {
+      used('xray');
       sfx.xray();
       flash('#9fefff');
     }
