@@ -67,7 +67,7 @@ for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgra
     if (mode === 'game' && upgraded) await page.click('#run'); // Without RAM there is no web before the run.
     await pass(page, mode, 3);
     const f = await framing(page, mode);
-    const above = mode !== 'game' ? 62 : upgraded ? 170 : 112;
+    const above = mode !== 'game' ? 62 : upgraded ? 180 : 120;
     expect(f.far, `${mode}: the far end is right below the numbers`).toBeGreaterThanOrEqual(above);
     expect(f.far).toBeLessThan(above + 20);
     expect(f.left).toBeGreaterThanOrEqual(0);

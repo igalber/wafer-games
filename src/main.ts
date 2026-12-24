@@ -7,7 +7,6 @@ import { BUILD, optionsButton } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
-import './looks';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
 

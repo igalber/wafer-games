@@ -34,16 +34,6 @@ const weight = (n: WebNode, depth: number): number =>
 const SVG = 'http://www.w3.org/2000/svg';
 type View = { button: HTMLButtonElement; price: HTMLElement; line: SVGGElement | null };
 const views = new Map<WebNode, View>();
-const route = new Map<SVGGElement, [{ x: number; y: number }, { x: number; y: number }]>();
-/** Links run straight, or like the traces of a circuit: one piece at 45 degrees and one along an axis. */
-function layLinks() {
-  const traces = getComputedStyle(links).getPropertyValue('--route').trim() === 'traces';
-  for (const [line, [a, b]] of route) {
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.min(Math.abs(dx), Math.abs(dy));
-    const bend = traces ? `L${a.x + Math.sign(dx) * d} ${a.y + Math.sign(dy) * d}` : '';
-    for (const path of line.children) path.setAttribute('d', `M${a.x} ${a.y}${bend}L${b.x} ${b.y}`);
-  }
-}
 function build(n: WebNode, parent?: WebNode) {
   const { x, y } = place.get(n)!;
   const button = document.createElement('button');
@@ -66,15 +56,14 @@ function build(n: WebNode, parent?: WebNode) {
   world.append(button);
   let line: SVGGElement | null = null;
   if (parent) {
+    const p = place.get(parent)!;
     line = document.createElementNS(SVG, 'g');
-    // From the bottom up: the outline, the line itself and the light on it. A look may use fewer.
-    for (const layer of ['under', 'over', 'shine']) {
-      const path = document.createElementNS(SVG, 'path');
-      path.setAttribute('class', layer);
-      path.setAttribute('pathLength', '1');
-      line.append(path);
+    // The ink, and the line itself over it.
+    for (const layer of ['under', 'over']) {
+      const stroke = document.createElementNS(SVG, 'line');
+      for (const [k, v] of Object.entries({ class: layer, x1: p.x, y1: p.y, x2: x, y2: y, pathLength: 1 })) stroke.setAttribute(k, String(v));
+      line.append(stroke);
     }
-    route.set(line, [place.get(parent)!, { x, y }]);
     links.append(line);
   }
   views.set(n, { button, price, line });
@@ -219,7 +208,6 @@ web.addEventListener('wheel', (e) => {
   apply(false);
 }, { passive: false });
 web.addEventListener('scroll', () => web.scrollTo(0, 0)); // Focus must not scroll what the transform moves.
-addEventListener('resize', layLinks);
 addEventListener('resize', () => { if (!panel.hidden) show(chosen ? [chosen] : [WEB], false); });
 
 export const tree = {
@@ -231,7 +219,6 @@ export const tree = {
     for (const { button, line } of views.values()) for (const e of [button, line]) e?.classList.remove('fresh');
     draw();
     panel.hidden = false;
-    layLinks();
     show([chosen ?? WEB], false);
   },
   close() { panel.hidden = true; },

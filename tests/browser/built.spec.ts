@@ -17,6 +17,7 @@ test('the bundle that is deployed starts every mode', { tag: '@critical' }, asyn
   await open(page);
   await expect(page.locator('#build')).toHaveText(/^Build \d{8}\.\d{4} \([0-9a-f]+\)$/);
   expect(await page.evaluate(() => 'game' in window)).toBe(false); // No test hooks for players.
+  expect(await page.evaluate(() => document.fonts.ready.then((all) => [...all].filter((f) => f.status === 'loaded').map((f) => f.family)))).toEqual(expect.arrayContaining(['Bangers', 'Rubik']));
   await page.click('#play-defense');
   await expect(page.locator('#wave')).toBeVisible();
   await drawn(page);

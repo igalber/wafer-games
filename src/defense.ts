@@ -634,7 +634,7 @@ function key(k: string) {
 const rig = new Rig();
 /** Pixels taken by the progress bar, the FOUP buttons and the row of weapons. */
 const resize = (portrait: boolean) => rig.place(portrait, cell.stations.length || 1,
-  lots.choice ? 172 : 114, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
+  lots.choice ? 182 : 122, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
 
 function update(dt: number) {
   updateTweens(dt);

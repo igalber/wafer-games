@@ -74,7 +74,7 @@ It must work with both touch and mouse.
 - `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs, hood, eyes and joints; faces, forearms and hands are their own
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
-- `src/looks/`: TEMPORARY, not to be merged: four looks of the interface to choose from (`panel`, `comic`, `wafer`, `host`), worn as `data-ui` on `<html>`, over `style.css`; `index.ts` adds the button that changes between them, and `?look=a` to `d`, or `now`, picks one. The chosen one replaces the others, `.long` and `.short` in `index.html`, and that button
+- `src/style.css`: the look of the whole interface, a comic page, and its layout on every kind of screen; `src/fonts/`: Bangers and Rubik with their licences
 - `src/progress.ts`: saved RAM and unlocked nodes, the cheat, and `wipe`, which erases all that was reached; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog; `src/icons.ts`: line drawings shared with the web
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
@@ -140,7 +140,10 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - With the code IDKFA `progress.cheating` is on: `level`, `owns` and `visible` answer as if every node was unlocked, while `ram`, `count`, `bought` and `lifetime` stay the real ones. Until it is turned off no RAM, record or achievement is saved, and no `run` or `lot` is reported. Whatever saves something new that was reached must check it, and `wipe` must erase it. Turning it on or off ends the paused game.
 - The build number is the time (UTC) and id of the commit, taken from git by `vite.config.ts`; it goes with every report too. Never write one by hand.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
-- Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
+- The owner chose the comic look (December 2026): yellow pages with halftone, ink outlines (`--ink`), stickers, speech bubbles, and blue rays behind the upgrades and the loading screen. Bangers (`--shout`) is for titles, numbers and buttons; it has only capitals, so whatever must be read or typed exactly, such as sentences and the address, is in Rubik.
+- `card.ts` repeats the colours and fonts of `style.css` for the shared picture; change both together.
+- `index.html` preloads two of the fonts, so that the loading screen has them. Only the latin letters are in the files.
+- Everything in the game is procedural: no image, model or audio assets; the two fonts are the one exception. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.

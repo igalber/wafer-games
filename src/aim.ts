@@ -93,10 +93,10 @@ export function frameHeld(eye: THREE.Vector3, look: THREE.Vector3, height: numbe
 
 /** One for an upright screen. `z` is for the ports at the back; without them the camera comes as near as the others allow. `far` is where the far end is, in pixels from the top; `focal` the focal length in screen widths. */
 type Pose = { y: number; z: number; far: number; focal: number };
-const OVERVIEW: Pose = { y: 13, z: 13, far: 96, focal: 1.29 };
+const OVERVIEW: Pose = { y: 13, z: 13, far: 102, focal: 1.29 };
 const POSES: Record<Exclude<CameraId, 'auto'>, { pose: Pose; /** While a wafer is aimed. */ held?: Pose }> = {
   overview: { pose: OVERVIEW },
-  tactical: { pose: { y: 19, z: 19, far: 96, focal: 1.51 } },
+  tactical: { pose: { y: 19, z: 19, far: 102, focal: 1.51 } },
   shoulder: { pose: { y: 7.4, z: 11.5, far: 150, focal: 1.29 } },
   dynamic: { pose: OVERVIEW, held: { y: 6.6, z: 3.2, far: 110, focal: 1.29 } },
 };
