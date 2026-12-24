@@ -16,6 +16,7 @@ const share = (n: number, of: number) => `${of ? Math.round((n / of) * 100) : 0}
 const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
 /** The key of each type of wafer in the counts, and its name in the game. */
 const WAFERS: Record<string, string> = { silicon: 'Silicon', explosive: 'Explosive', ricochet: 'AlTiC', sic: 'SiC', taiko: 'TAIKO', thrown: 'Dummy (Practice)' };
+const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall'] as const;
 const WAYS: Record<string, string> = { whatsapp: 'WhatsApp', link: 'Copy link', picture: 'Save image' };
 
 function element(tag: string, text = '') {
@@ -40,7 +41,7 @@ function section(title: string, about: string, lines: [string, number, string][]
   return box;
 }
 function draw(s: Record<string, Row[]>) {
-  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0], counts = s.counts[0];
+  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0], counts = s.counts[0], weapons = s.weapons[0], progress = s.progress[0];
   const wafers = Object.entries(WAFERS).map(([key, name]) => ({ name, n: Number({ ...counts, ...practice }[key] ?? 0) }));
   const tossed = wafers.reduce((sum, w) => sum + w.n, 0);
   const tiles = element('dl');
@@ -60,10 +61,16 @@ function draw(s: Record<string, Row[]>) {
     .sort((a, b) => b.n - a.n).map(({ name, n }): [string, number, string] => [name, n, `${whole(n)} · ${share(n, total.players)}`]);
   /** Upgrades that improve the same thing are told apart by the number in their id. */
   const upgrades = nodes.map((n) => ({ id: n.id, name: `${TRACKS[n.track].name} (${n.id})` }));
+  /** How long it took to get to each wave, or number of upgrades, that anyone has reached. */
+  const milestones = (key: string, name: (n: string) => string) => Object.keys(progress).filter((k) => new RegExp(`^${key}\\d+$`).test(k) && progress[`${k}_players`])
+    .map((k): [string, number, string] => [name(k.slice(key.length)), progress[k], `${span(progress[k])} · ${whole(progress[`${k}_players`])}`]);
   stats.replaceChildren(tiles,
     section('Modes', 'Players, times started, time played', s.modes.map((m) => [MODES[m.mode] ?? m.mode, m.players, `${whole(m.players)} · ${whole(m.plays)}× · ${span(m.seconds)}`])),
     section('Players per day', 'Days in UTC', s.days.map((d) => [d.day, d.players, whole(d.players)])),
-    section('Zombie attack: where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, whole(w.runs)])),
+    section('Zombie attack: where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies. Runs that ended there, and their average time`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, `${whole(w.runs)} · ${span(w.seconds)}`])),
+    section('Zombie attack: length of a run', 'Finished runs, without pauses', s.lengths.map((l) => [l.minutes ? `From ${l.minutes} min` : 'Under 1 min', l.runs, `${whole(l.runs)} · ${share(l.runs, runs.runs)}`])),
+    section('Zombie attack: time to progress', 'Average time in finished runs until each was reached, and players who did', [...milestones('wave', (n) => `Wave ${n}`), ...milestones('upgrades', (n) => `${n} ${n === '1' ? 'upgrade' : 'upgrades'}`)]),
+    section('Zombie attack: weapons used', 'Times fired, players who fired it, players who own it', WEAPONS.map((w) => [TRACKS[w].name, weapons[w] ?? 0, `${whole(weapons[w])}× · ${whole(weapons[`${w}_players`])} of ${whole(s.upgrades.find((u) => u.id === `${w}1`)?.players)}`])),
     section('Wafers tossed', 'By type, in all modes', wafers.map(({ name, n }) => [name, n, `${whole(n)} · ${share(n, tossed)}`])),
     section('Achievements', 'Players who have earned each', reached(BADGES.map((b) => ({ id: b.id, name: b.title })), s.badges)),
     section('Upgrades', 'Players who have unlocked each', reached(upgrades, s.upgrades)),

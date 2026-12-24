@@ -24,7 +24,7 @@ const ids = (v: unknown) => JSON.stringify([...new Set(Array.isArray(v) ? v : []
 /** The only data that is text. */
 const TEXTS = ['way', 'message', 'stack'];
 /** Only numbers and known texts, so that nothing unexpected gets into the sums. */
-const plain = (v: unknown) => JSON.stringify(Object.fromEntries(Object.entries(Object(v)).slice(0, 12)
+const plain = (v: unknown) => JSON.stringify(Object.fromEntries(Object.entries(Object(v)).slice(0, 20)
   .filter(([k, x]) => typeof x === (TEXTS.includes(k) ? 'string' : 'number'))
   .map(([k, x]) => [k.slice(0, 24), typeof x === 'string' ? x.slice(0, 300) : number(x)])));
 
@@ -89,6 +89,11 @@ export async function onRequestDelete({ request, env }: Context): Promise<Respon
 const value = (key: string) => `json_extract(data, '$.${key}')`;
 /** For sums and averages. REAL, as a sum of integers may overflow. */
 const amount = (key: string) => `CAST(${value(key)} AS REAL)`;
+const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall'];
+/** Waves and numbers of upgrades for which `progress` tells how long it took to get there. */
+const WAVES = [5, 10, 15, 20, 30, 40, 50, 60], UPGRADES = [1, 5, 10, 20, 30, 40];
+/** Runs are grouped by length: each group begins at one of these minutes and ends at the next. */
+const LENGTHS = [30, 20, 15, 10, 5, 3, 2, 1];
 const QUERIES = {
   totals: `SELECT COUNT(*) AS players, COALESCE(SUM(first >= ?1), 0) AS fresh,
     (SELECT COUNT(*) FROM (SELECT player FROM events WHERE name = 'visit' AND at >= ?1 GROUP BY player HAVING COUNT(DISTINCT at / ${DAY}) > 1)) AS returned,
@@ -99,7 +104,21 @@ const QUERIES = {
   modes: `SELECT mode, COUNT(DISTINCT player) AS players, SUM(name = 'play') AS plays, COALESCE(SUM(${amount('seconds')}) FILTER (WHERE name = 'time'), 0) AS seconds
     FROM events WHERE mode != '' AND name IN ('play', 'time') AND at >= ?1 GROUP BY mode ORDER BY players DESC`,
   runs: `SELECT COUNT(*) AS runs, AVG(${amount('seconds')}) AS seconds, AVG(${amount('kills')}) AS kills FROM events WHERE name = 'run' AND at >= ?1`,
-  waves: `SELECT ${value('wave')} AS wave, COUNT(*) AS runs FROM events WHERE name = 'run' AND at >= ?1 GROUP BY wave ORDER BY wave LIMIT 200`,
+  waves: `SELECT ${value('wave')} AS wave, COUNT(*) AS runs, AVG(${amount('seconds')}) AS seconds FROM events WHERE name = 'run' AND at >= ?1 GROUP BY wave ORDER BY wave LIMIT 200`,
+  lengths: `SELECT CASE ${LENGTHS.map((m) => `WHEN ${amount('seconds')} >= ${m * 60} THEN ${m}`).join(' ')} ELSE 0 END AS minutes, COUNT(*) AS runs
+    FROM events WHERE name = 'run' AND at >= ?1 GROUP BY minutes ORDER BY minutes`,
+  // Seconds spent in finished runs until a wave was reached, that run included, or until the run that began with so many upgrades.
+  // Always counted from a player's first run; the period only chooses who played in it. Whoever began with upgrades brought them from another device, or from runs that were left.
+  progress: `SELECT ${[...WAVES.map((n) => `wave${n}`), ...UPGRADES.map((n) => `upgrades${n}`)].map((k) => `AVG(${k}) AS ${k}, COUNT(${k}) AS ${k}_players`).join(', ')} FROM (
+      SELECT ${[...WAVES.map((n) => `MIN(total) FILTER (WHERE wave >= ${n}) AS wave${n}`), ...UPGRADES.map((n) => `MIN(total - seconds) FILTER (WHERE upgrades >= ${n}) AS upgrades${n}`)].join(', ')} FROM (
+        SELECT player, at, wave, upgrades, seconds, SUM(seconds) OVER sofar AS total, FIRST_VALUE(upgrades) OVER sofar AS began FROM (
+          SELECT rowid AS n, player, at, ${['wave', 'upgrades', 'seconds'].map((k) => `${amount(k)} AS ${k}`).join(', ')} FROM events WHERE name = 'run'
+        ) WINDOW sofar AS (PARTITION BY player ORDER BY n)
+      ) WHERE began = 0 GROUP BY player HAVING MAX(at) >= ?1
+    )`,
+  // Unfinished runs count too.
+  weapons: `SELECT ${WEAPONS.map((w) => `SUM(${amount(w)}) AS ${w}, COUNT(DISTINCT player) FILTER (WHERE ${amount(w)} > 0) AS ${w}_players`).join(', ')}
+    FROM events WHERE name = 'time' AND mode = 'defense' AND at >= ?1`,
   lots: `SELECT COUNT(*) AS lots, AVG(${amount('best')}) AS best, AVG(${amount('injured')}) AS injured FROM events WHERE name = 'lot' AND at >= ?1`,
   // Unlike runs and lots, these include games that were not finished. The dummy wafers are in practice.
   counts: `SELECT ${['silicon', 'explosive', 'ricochet', 'sic', 'taiko', 'bonked', 'injured'].map((k) => `SUM(${amount(k)}) AS ${k}`).join(', ')}
