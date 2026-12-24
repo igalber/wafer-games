@@ -189,6 +189,20 @@ test('a run is sent when it ends, and takes longer than the server asks for', as
   await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense' AND week = 0").get()!.value).toBe(score);
 });
 
+test('a player of the first version of the board stays on it', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => {
+    const key = 'k'.repeat(22);
+    localStorage['wafer-games.options'] ??= JSON.stringify({ board: key, times: { board: 5 } });
+    localStorage['wafer-games.board'] ??= JSON.stringify({ key, sent: { olympics: '["Dana","IL",[31.25],[2972,[31.25]],"2026-12"]' } });
+  });
+  await open(page);
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await expect.poll(players).toHaveLength(1);
+  expect(sent.some((m) => m.method === 'DELETE')).toBe(false);
+});
+
 test('starting over erases the results from the board', async ({ page }) => {
   await connect(page);
   await joined(page);
