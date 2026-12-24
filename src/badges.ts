@@ -67,6 +67,7 @@ export const BADGES = [
 
   { id: 'die-shot', group: 'Olympics', title: 'Die Shot', how: `Throw past ${AT.metres} m`, icon: 'M2 9h20v7H2zM6 9v3M10 9v4M14 9v3M18 9v4' },
   { id: 'zero-defects', group: 'Olympics', title: 'Zero Defects', how: 'Finish a lot with nobody injured', icon: 'M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 21v-2a7 7 0 0 1 14 0v2' },
+  { id: 'z-max', group: 'Olympics', title: 'Target Above Z Max', how: 'Hit the ceiling with a wafer', icon: 'M3 9h18M12 21V3M8 7l4-4 4 4M7 21h10' },
 
   { id: 'all-errors', group: 'Practice', title: 'All Alarms Acknowledged', how: 'Close every kind of error message in one session', icon: 'M5 17h14M7 17v-6a5 5 0 0 1 10 0v6M10 20h4M9 12l2 2 4-4' },
   { id: 'flawless', group: 'Practice', title: 'Six Sigma, Sample of 20', how: `Keep 100% accuracy for the first ${AT.flawless} throws of a session`, icon: ICONS.align },

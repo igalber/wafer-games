@@ -20,7 +20,7 @@ Three modes, chosen from the menu:
    Each node is a new feature or an improvement of one. What it holds:
    - load ports: more ports (up to 4), faster hoist, automatic loading
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
-   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
+   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces), TAIKO (flies a curve like that of the swipe); reflective masks for silicon and for TAIKO (the wafer bounces off the floor once)
    - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run" button (kills everyone at once, with the slowest reload of all)
    - ionizer: slows every zombie that passes it
    - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
@@ -35,20 +35,23 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU).
-- `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn (`playwright.fast.config.ts`).
+- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn on the graphics card (Playwright; about a minute on the owner's PC). Without a card it stops before the browser tests.
+- `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn and no graphics card needed (`playwright.fast.config.ts`).
 - `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
 - `.github/workflows/test.yml` runs the fast suite on every pull request, and nothing on `main`. The full suite never runs on GitHub Actions.
+- These three run one at a time on a computer, through `tests/run.ts`: a second run says which folder it waits for, and starts when that one has ended. Do not call `playwright test` directly, which skips the line.
 - There is no linter.
 
 ## Tests and pull requests
 
+- **Each session works in its own worktree**, under `.claude/worktrees/` and on its own branch from the latest `main`, never in the main folder: sessions that share a folder switch each other's branch, and their uncommitted edits spoil the proof. Run `npm ci` in it first.
+- Work is done on the owner's PC, which has a graphics card. A session in the cloud has none and cannot make the proof.
 - A pull request that changes behaviour adds or updates tests for it.
 - Every new flow test (a browser test that plays through something) belongs to the full suite. That is the default: put it in `tests/browser/` without a tag.
 - Tag a test `@critical` only if its failure means the game cannot be played: a mode does not start, wafers cannot be loaded or tossed, a run cannot end. The fast suite must stay fast; when in doubt, leave the tag out.
-- **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description.
+- **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description. Create the pull request with `gh pr create`, and replace the result with `gh pr edit`, both with `--body-file`.
 - Nothing tests `main` after a merge. If `main` has moved since the branch started, merge it into the branch before running the full suite, and again before merging the pull request.
-- The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, or not for the last commit.
+- The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, not for the last commit, or made without a graphics card.
 - `main` only takes pull requests whose `test` and `proof` checks are green. A ruleset on GitHub enforces it, with no bypass, and blocks direct pushes, force pushes and deletion. The checks are required by job name, so renaming either job blocks every merge until the ruleset is changed too.
 - Never write or edit that result by hand. If the full suite fails, fix the cause before creating the pull request.
 
@@ -106,6 +109,7 @@ It must work with both touch and mouse.
 - `src/totals.ts`: the two counters on the menu, wafers shattered and zombies bonked by all players; `functions/api/totals.ts`: the public function that gives them, from the play statistics
 - `tests/unit/`: balance, the World board, flight, tweens, the list of achievements, the rules for names, putting saves together, the report, diagnostics, totals and save functions, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `install.spec.ts` plays the browser's offer to install; `sync.spec.ts` plays on two devices (`other` is the second) with the real save function; `built.spec.ts` checks the production bundle, offline too, under the policy in `public/_headers`
+- `tests/run.ts`: starts Playwright when no other run is under way; `tests/card.setup.ts`: stops the full suite when the 3D is not drawn on a graphics card
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
@@ -147,7 +151,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
-- The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller.
+- The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller. The options offer them on touch devices only (`pointer: coarse`).
 - Zombies stroll behind the menu only where there is room at its sides and a mouse (`ROOMY` in `stroll.ts`), and only before a game is started: a paused game stands still behind it. They are in `zombies.strolling`, not `walking`, so nothing in the game reacts to them.
 - Hide tips puts `no-tips` on `#hud`, which hides `#hint` and `#swipe`. The modes still write the hint, so scripts can wait for it. Never make the hint the only place for something the player must know.
 - With the code IDKFA `progress.cheating` is on: `level`, `owns` and `visible` answer as if every node was unlocked, while `ram`, `count`, `bought` and `lifetime` stay the real ones. Until it is turned off no RAM, record or achievement is saved, and no `run` or `lot` is reported. Whatever saves something new that was reached must check it, and `wipe` must erase it. Turning it on or off ends the paused game.
@@ -185,6 +189,8 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
 - People cost as much as zombies, so `Crew.draw` leaves out those behind the camera, and gives only the near ones an outline, a face (`NEAR`) and a shadow (`SHADED`).
 - People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
+- A TAIKO wafer flies an arc to the zombie nearest to where the swipe ends, in line with its start (`endOf` in `defense.ts`; `bendOf`, `curveTo` in `flight.ts`), as wide as the swipe is bowed, or less where the tools are in the way (`fitBend`). A straight swipe flies straight.
+- The reflective masks count in Zombie attack only: in Olympics a bounce would lengthen the throws beyond what the World board accepts.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
 - The owner wants the upgrades described in one short line each, without where they count.

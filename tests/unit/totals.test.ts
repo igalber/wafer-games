@@ -19,16 +19,16 @@ const read = async () => (await ask()).json();
 const later = () => sqlite.exec('UPDATE totals SET at = at - 61000');
 
 test('every type of wafer but the dummy ones is added up, and each event only once', async () => {
-  await send({ silicon: 12, explosive: 3, ricochet: 2, sic: 1, bonked: 9 });
+  await send({ silicon: 12, explosive: 3, ricochet: 2, sic: 1, taiko: 4, bonked: 9 });
   await send({ thrown: 10, closed: 4 });
   await send({ silicon: 50, bonked: 50 }, 'run');
-  expect(await read()).toEqual({ shattered: 18, bonked: 9 });
+  expect(await read()).toEqual({ shattered: 22, bonked: 9 });
   await send({ silicon: 5, bonked: 1 });
-  expect(await read()).toEqual({ shattered: 18, bonked: 9 }); // Kept for a minute.
+  expect(await read()).toEqual({ shattered: 22, bonked: 9 }); // Kept for a minute.
   later();
-  expect(await read()).toEqual({ shattered: 23, bonked: 10 });
+  expect(await read()).toEqual({ shattered: 27, bonked: 10 });
   later();
-  expect(await read()).toEqual({ shattered: 23, bonked: 10 });
+  expect(await read()).toEqual({ shattered: 27, bonked: 10 });
 });
 
 test('a database from before the totals, and an empty one', async () => {

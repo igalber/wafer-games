@@ -25,7 +25,8 @@ export default class Summary implements Reporter {
     const text = write({
       status: result.status, commit: this.commit, dirty: this.dirty,
       minutes: result.duration / 60_000, at: `${result.startTime.toISOString().slice(0, 16)}Z`,
-      rows: this.suite.suites.map((project) => {
+      card: this.suite.allTests().flatMap((t) => t.results.flatMap((r) => r.annotations)).find((a) => a.type === 'card')?.description ?? '',
+      rows: this.suite.suites.filter((project) => project.title !== 'card').map((project) => {
         const tests = project.allTests();
         const count = (outcome: string) => tests.filter((t) => t.outcome() === outcome).length;
         return { project: project.title, passed: count('expected'), failed: count('unexpected'), skipped: count('skipped'), flaky: count('flaky') };
