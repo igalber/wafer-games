@@ -288,8 +288,8 @@ function up(e: PointerEvent) {
   else if (state === 'port') cell.tapAt(e);
 }
 function cancel() { swipe = null; }
-function key(k: string) {
-  if (k !== ' ' && k !== 'Enter') return;
+/** The next sensible step, for scripts: move a FOUP along, toss straight ahead, or start the next lot. */
+function autoStep() {
   if (state === 'port' && robot.loaded < 0) cell.step();
   else if (state === 'done') nextLot();
   else if (state === 'held' || state === 'port') toss(0.6 + Math.random() * 0.3, 0.3 + Math.random() * 0.4, 0);
@@ -340,10 +340,10 @@ function update(dt: number) {
 }
 
 export const olympics: Mode = {
-  root, hud: $('hud-olympics'), start, stop: clear, update, resize, down, move, up, cancel, key,
+  root, hud: $('hud-olympics'), start, stop: clear, update, resize, down, move, up, cancel,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, key, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
+    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }
