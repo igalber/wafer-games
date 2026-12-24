@@ -61,7 +61,7 @@ It must work with both touch and mouse.
 
 ## Code map
 
-- `src/boot.ts`: entry point: the loading screen (markup and captions in `index.html`), then loads `main.ts` and waits for its `ready`
+- `src/boot.ts`: entry point: the loading screen (markup and captions in `index.html`), then loads `main.ts` and waits for its `ready`; reloads a page left over from an earlier deployment
 - `src/main.ts`: shell: menu, pause, choosing the mode, passing input and time to it, render loop
 - `src/stage.ts`: renderer, scene, camera, the `Mode` interface, picking and swipe helpers
 - `src/cell.ts`: `Cell`, used by every mode: the robot with its load ports, `pick` and `toss`; its `reset()` applies the game-wide upgrades
@@ -130,6 +130,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Open TFS needs the secret `GITHUB_TOKEN` in Cloudflare Pages; it must never reach `src/`. The repository is public, and so are the issues made from reports; players are given only the issue number, not a link. The function accepts 30 reports a day in total, counted by the `player-report` label and, for those sent at the same moment, in the database. `npm run dev` does not run it.
 - Play statistics need the D1 binding `DB` and the secret `STATS_KEY` in Cloudflare Pages (see `README.md`). They are sent only from the `og:url` address, so not in development. What a player has reached goes with every event and overwrites the row in `players`, so achievements and upgrades have no events of their own. A new event name must also be added to `NAMES` in the function.
 - Every deployment stays online under its own address, with the functions as they were. They only write when called at `SITE`, so a new address of the game must be set there and in the `og:` tags.
+- At the game's address a deployment removes the files of the one before. A page that is still open or comes from the cache then cannot load `main-….js`; `outdated` in `boot.ts` notices and reloads it. Whatever else is ever loaded later than at the start needs the same.
 - The policy in `public/_headers` allows only the site itself. Anything new from outside (a font, a script, an API, Cloudflare Web Analytics) must be added there, or the browser blocks it on the site but not in `npm run dev`.
 - A day takes 15,000 events, so that a script cannot fill the database or use up the free plan. An event holds numbers, and text only under the names in `TEXTS`.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.

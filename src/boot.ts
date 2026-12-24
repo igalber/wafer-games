@@ -14,6 +14,19 @@ const drawn = new Promise<void>((done) => {
   setTimeout(done, 250);
 });
 
+/**
+ * Whether the site has another build than the one on this page. A deployment removes the files of the one before,
+ * so an older page, such as a tab that the browser brought back, finds no game to load.
+ */
+async function outdated() {
+  try {
+    const page = await fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    return page.ok && !(await page.text()).includes(new URL(import.meta.url).pathname.split('/').pop()!);
+  } catch {
+    return false; // No connection: a reload would only replace the message with the browser's own.
+  }
+}
+
 try {
   await drawn;
   await (await import('./main')).ready;
@@ -22,8 +35,11 @@ try {
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
 } catch (e) {
-  loading.classList.add('failed');
-  loading.querySelector('p')!.textContent = 'The game could not start. Check the connection and reload the page.';
-  trackError(e);
-  throw e;
+  if (await outdated()) location.reload();
+  else {
+    loading.classList.add('failed');
+    loading.querySelector('p')!.textContent = 'The game could not start. Check the connection and reload the page.';
+    trackError(e);
+    throw e;
+  }
 }

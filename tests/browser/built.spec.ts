@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { drawn, expect, open, test } from './game';
+import { test as plain } from '@playwright/test';
+import { drawn, expect, loaded, open, test } from './game';
 
 /** What Cloudflare Pages sends with every file; the server of the tests does not know this file. */
 const HEADERS = Object.fromEntries([...readFileSync('public/_headers', 'utf8').matchAll(/^ +([\w-]+): (.+)$/gm)].map(([, name, value]) => [name.toLowerCase(), value]));
@@ -62,4 +63,38 @@ test('the security headers allow the picture of a result, a report and the stati
     const sent = await fetch('https://example.com/').then(() => 'sent', () => 'blocked');
     return [(window as any).foreign, sent];
   })).toEqual([undefined, 'blocked']);
+});
+
+// Without the watch for errors, as the browser logs the missing file.
+plain('a page from before the last deployment reloads itself, once, and starts the game', async ({ page }) => {
+  let visits = 0;
+  // What such a page is left with: its own files from the cache, and the front page in place of those that are gone, as Cloudflare Pages answers.
+  await page.route((url) => url.pathname === '/', async (route) => {
+    const response = await route.fetch();
+    const old = route.request().isNavigationRequest() && ++visits === 1;
+    const body = await response.text();
+    await route.fulfill({ response, body: old ? body.replace(/index-[\w-]+\.js/, 'index-old.js') : body });
+  });
+  await page.route('**/assets/index-old.js', async (route) => {
+    const now = /assets\/index-[\w-]+\.js/.exec(await (await page.request.get('/')).text())![0];
+    const response = await page.request.get('/' + now);
+    await route.fulfill({ response, body: (await response.text()).replace(/main-[\w-]+\.js/g, 'main-old.js') });
+  });
+  let missing = 0;
+  await page.route('**/assets/main-old.js', async (route) => {
+    missing++;
+    await route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
+  });
+  await page.goto('/');
+  await loaded(page);
+  expect([missing, visits]).toEqual([1, 2]);
+});
+
+plain('a build that cannot start does not reload itself', async ({ page }) => {
+  let visits = 0;
+  page.on('request', (r) => { if (r.isNavigationRequest()) visits++; });
+  await page.route('**/assets/main-*.js', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#loading p')).toContainText('could not start');
+  expect(visits).toBe(1);
 });
