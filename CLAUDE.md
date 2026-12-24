@@ -98,11 +98,12 @@ It must work with both touch and mouse.
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it
 - `functions/shared.ts`: what all functions use: the public address (`SITE`), the tables, and the daily limits (`takePlace`)
+- `src/install.ts`: the Install button on the menu, and the `#install-how` dialog for iPhones; `src/worker.js`: the service worker, which `worker` in `vite.config.ts` writes to `/sw.js` with the list of files to keep; `public/manifest.webmanifest`: the name, colours and icons of the app
 - `public/_headers`: the security headers that Cloudflare Pages sends with every file
 - `src/diagnostics.ts`: play statistics: `track` sends one event, `count` and `clock` add to the next `time` event (wafers by type, zombies bonked, workers hit); `functions/api/diagnostics.ts` stores them in D1 (POST) and sums them up (GET); `stats.html` with `src/stats.ts` and `src/stats.css` is the owner's page, at `/stats`
 - `src/totals.ts`: the two counters on the menu, wafers shattered and zombies bonked by all players; `functions/api/totals.ts`: the public function that gives them, from the play statistics
 - `tests/unit/`: balance, flight, tweens, the list of achievements, the rules for names, putting saves together, the report, diagnostics, totals and save functions, the check of the proof, in Node; only for modules that do not touch the page when imported
-- `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `sync.spec.ts` plays on two devices (`other` is the second) with the real save function; `built.spec.ts` checks the production bundle, under the policy in `public/_headers`
+- `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `install.spec.ts` plays the browser's offer to install; `sync.spec.ts` plays on two devices (`other` is the second) with the real save function; `built.spec.ts` checks the production bundle, offline too, under the policy in `public/_headers`
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
@@ -156,8 +157,10 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - The owner chose the comic look (December 2026): yellow pages with halftone, ink outlines (`--ink`), stickers, speech bubbles, and blue rays behind the upgrades and the loading screen. Bangers (`--shout`) is for titles, numbers and buttons; it has only capitals, so whatever must be read or typed exactly, such as sentences and the address, is in Rubik.
 - `card.ts` repeats the colours and fonts of `style.css` for the shared picture; change both together.
+- The service worker is only in the build, not in `npm run dev`. Online the page always comes from the server, so a deployment reaches everyone at the next opening; the stored copy is for offline, or a server that does not answer in 5 seconds. Keep it so, or players get stuck on an old version. It must never touch `/api/` or the statistics page.
+- On iPhones the installed app has storage of its own and links open in the browser, so an installed app has a field in the options to paste a sync link (`#sync-paste`). Elsewhere the app shares the progress of the browser.
 - `index.html` preloads two of the fonts, so that the loading screen has them. Only the latin letters are in the files.
-- Everything in the game is procedural: no image, model or audio assets; the two fonts are the one exception. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
+- Everything in the game is procedural: no image, model or audio assets; the two fonts are the one exception. The images are the app icons in `public/` (`icon.svg` and the PNGs drawn from it; the maskable one and the one for Apple fill the square, with a smaller zombie), and `public/preview.jpg`, a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
