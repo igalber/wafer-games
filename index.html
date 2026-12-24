@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1118" />
     <title>Wafer Games</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content="Zombies in bunny suits have breached the fab. You are a robot armed with silicon wafers. How many waves can you survive?" />
     <!-- Link preview. Chat apps need absolute URLs; rename the image when it changes, because they cache it. -->
     <meta property="og:type" content="website" />
@@ -102,7 +105,11 @@
           <button id="play-practice" type="button"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 12h56v42H4z" fill="#e9eef0"/><path d="M4 12h56v11H4z" fill="#3f8fd8"/><path d="M50 15l5 5M55 15l-5 5" stroke="#fff" fill="none"/><circle cx="19" cy="37" r="9" fill="#ff4a4a"/><path d="M15 33l8 8M23 33l-8 8" stroke="#fff" fill="none"/><path d="M34 32h20M34 39h14" fill="none"/><path d="M38 45h17v6H38z" fill="#ffc93a"/></svg><b>Practice</b><em id="menu-streak"></em><span>Swat error messages. No way to lose.</span></button>
         </div>
         <div class="pair"><button id="open-scores" class="secondary" type="button">High scores</button><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
-        <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
+        <div id="spread" class="share">
+          <span>Share the game</span>
+          <div id="menu-share" role="group" aria-label="Share the game"></div>
+          <button id="install" type="button" title="Install the game" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.500-4.500M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Install</button>
+        </div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
         <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
       </section>
@@ -126,6 +133,10 @@
           <p>Play on your phone and your computer with the same progress, options and name. You get a secret link to open on the other device.</p>
           <button id="sync-on" class="secondary" type="button">Create sync link</button>
         </div>
+        <form id="sync-paste" hidden>
+          <label for="sync-link">Got a link?</label>
+          <div class="entry"><input id="sync-link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste it here" enterkeyhint="go" /><button class="corner" type="submit">Open</button></div>
+        </form>
         <div id="sync-linked" hidden>
           <p>Open this link on your other device. <b>Whoever has it can load and change your save</b>, so send it only to yourself. Without it, nobody can read the save, not even us.</p>
           <div id="sync-share" class="share" role="group" aria-label="Your sync link"></div>
@@ -167,6 +178,12 @@
         </div>
       </div>
       <p id="build"></p>
+    </dialog>
+    <dialog id="install-how" class="panel" aria-labelledby="install-title">
+      <header><h1 id="install-title">Install the game</h1><button id="install-close" class="corner" type="button">Close</button></header>
+      <ol><li>Tap the browser's Share button.</li><li>Choose <b>Add to Home Screen</b>.</li></ol>
+      <p>Not there? Open the game in Safari first.</p>
+      <p>The app starts with no progress. To bring yours, create a sync link in the Options here, copy it, and paste it in the Options of the app.</p>
     </dialog>
     <dialog id="join" class="panel" aria-labelledby="join-title">
       <h1 id="join-title"></h1>

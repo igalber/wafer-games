@@ -1,4 +1,5 @@
 import { achievements, adoptAchievements } from './achievements';
+import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
 import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
@@ -149,6 +150,7 @@ const say = (text: string) => { status.textContent = text; };
 function show() {
   $('sync-off').hidden = !!link;
   $('sync-linked').hidden = !link;
+  $('sync-paste').hidden = !!link || !installed;
   $('sync-ways').hidden = false;
   $('sync-sure').hidden = true;
   $('reset-synced').hidden = !link;
@@ -180,6 +182,15 @@ button('sync-on', async () => {
   } catch (e) {
     say(problem(e, 'The link could not be created. Check the connection and try again.'));
   }
+});
+// An installed app has no address bar, and on iPhones links open in the browser, which has its own progress.
+$('sync-paste').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const field = $('sync-link') as HTMLInputElement, key = keyIn(/#.*/.exec(field.value.trim())?.[0] ?? '');
+  if (!key) return say('This is not a sync link.');
+  field.value = '';
+  say('');
+  void open(key);
 });
 button('sync-leave', () => {
   forget();
