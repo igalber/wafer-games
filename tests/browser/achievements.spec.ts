@@ -58,9 +58,9 @@ async function begin(page: Page, saved = everything) {
 
 test('a first bonk shows a toast, and is kept in the list', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('0 of 34');
+  await expect(page.locator('#badge-count')).toHaveText('0 of 35');
   await page.click('#open-badges');
-  await expect(page.locator('#badge-list li')).toHaveCount(34);
+  await expect(page.locator('#badge-list li')).toHaveCount(35);
   await expect(page.locator('#badge-list li.done')).toHaveCount(0);
   await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(7);
   await expect(page.locator('#badge-list')).not.toContainText('Using a Fab to Kill a Fly');
@@ -88,14 +88,14 @@ test('what was reached before is granted without toasts', async ({ page }) => {
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
-  await expect(page.locator('#badge-count')).toHaveText('6 of 34');
+  await expect(page.locator('#badge-count')).toHaveText('6 of 35');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('1 of 34');
+  await expect(page.locator('#badge-count')).toHaveText('1 of 35');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {
@@ -324,6 +324,30 @@ test('Olympics', async ({ page }) => {
   expect((await earned(page)).sort()).toEqual(['die-shot', 'ehs', 'zero-defects']);
   await lot(8, 0.6);
   expect(await earned(page)).toContain('negative-yield');
+});
+
+test('Olympics: a wafer that hits the ceiling, but not one that stays just below', async ({ page }) => {
+  await open(page);
+  await page.click('#play-olympics');
+  await page.keyboard.press('Escape');
+  /** Throws once as fast as possible, with nobody in the way, and returns what the game says about it. */
+  const lob = (loft: number) => page.evaluate(async (loft) => {
+    const o = (window as any).olympics;
+    const { left } = o.state;
+    for (let i = 0; i < 3000 && !(o.state.left < left && o.state.state === 'landed'); i++) {
+      if (o.state.state === 'port' && i % 6 === 0) o.key(' ');
+      if (o.state.state === 'held') void o.toss(1, loft, 0);
+      for (const p of o.crew.working) p.root.position.x = 100;
+      o.update(1 / 30);
+      for (let k = 0; k < 8; k++) await null;
+    }
+    return document.querySelector('#result')!.textContent;
+  }, loft);
+  expect(await lob(0.75)).toContain('Shattered on the floor');
+  expect(await earned(page)).not.toContain('z-max');
+  expect(await lob(1)).toContain('Hit the ceiling');
+  expect(await earned(page)).toContain('z-max');
+  await expect(page.locator('.toast', { hasText: 'Target Above Z Max' })).toBeVisible({ timeout: 10_000 });
 });
 
 /** Restarts Practice and throws once for each entry: a number closes an error message of that kind, null misses. */

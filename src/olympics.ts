@@ -313,6 +313,7 @@ function fly(dt: number) {
     p.y = 0.03;
     void smash(new THREE.Vector3(0, 1, 0), 'Shattered on the floor');
   } else if (p.y >= CEILING - 0.1) {
+    award('z-max');
     void smash(new THREE.Vector3(0, -1, 0), 'Hit the ceiling. Try a shorter swipe');
   } else if (Math.abs(p.x) > HALF_WIDTH - WAFER_R && p.z < -9) {
     void smash(new THREE.Vector3(-Math.sign(p.x), 0, 0), 'Hit a tool. Swipe straighter');
