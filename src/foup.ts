@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMBER, BLACK, BLUE, DARK, solid, GREEN, GREY, inkOf, Kit, LIGHT, STEEL, steps, tinted, toon, WHITE, YELLOW } from './toon';
+import { AMBER, BLACK, BLUE, DARK, solid, GREEN, GREY, inkOf, Kit, LIGHT, overhead, STEEL, steps, tinted, WHITE, YELLOW } from './toon';
 import { lerp, tween } from './tween';
 import { Wafer, WAFER_R } from './wafer';
 
@@ -116,11 +116,11 @@ export function gripper(k = new Kit(true), y = 0) {
   for (const s of [-1, 1]) k.box([s * 0.49 - 0.05, s * 0.49 + 0.05], [y - 0.2, y + 0.04], [-0.2, 0.2], YELLOW);
   return k;
 }
-/** Rail for the vehicles, from one z to the other. */
-export function makeRail(z0: number, z1: number) {
+/** Rail for the vehicles, from one z to the other. One for the hoists fades when the camera is above it, see `seeThrough`. */
+export function makeRail(z0: number, z1: number, hoisted = false) {
   const k = new Kit(true), z: [number, number] = [z0, z1];
   k.box([-0.25, 0.25], [-0.125, 0.125], z, GREY, { bevel: 0.03 }).box([-0.32, 0.32], [-0.17, -0.1], z, LIGHT);
-  const rail = solid(k.flanks(0.256, [-0.03, 0.05], z, BLUE).build());
+  const rail = solid(k.flanks(0.256, [-0.03, 0.05], z, BLUE).build(), true, hoisted);
   rail.castShadow = false;
   return rail;
 }
@@ -195,14 +195,14 @@ export class Foup {
 export class Hoist {
   readonly root = new THREE.Group();
   private belts: THREE.Mesh[] = [];
-  private gripper = solid(gripperModel(0));
+  private gripper = solid(gripperModel(0), true, true);
 
   /** The vehicle keeps in line with its rail, which is turned by `heading` from the load port. */
   constructor(private pace: number, heading: number) {
-    const body = solid(vehicleModel(0));
+    const body = solid(vehicleModel(0), true, true);
     body.rotation.y = heading;
     for (const z of [-0.35, 0.35]) {
-      const b = new THREE.Mesh(beltGeo, toon);
+      const b = new THREE.Mesh(beltGeo, overhead);
       b.position.z = z;
       this.belts.push(b);
       this.root.add(b);

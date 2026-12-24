@@ -67,7 +67,7 @@ It must work with both touch and mouse.
 - `src/defense.ts`: Zombie attack: waves, zombies going down, HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
-- `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
+- `src/aim.ts`: camera position (also for Olympics), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
 - `src/toon.ts`: the cartoon style of everything: light in three steps (`steps`) and the ink outline (`outlineOf`, `inkOf`). For machines also `Kit`, which builds a model as one merged mesh plus its outline, `toon`, their material, and `solid`, which makes a mesh of a model
 - `src/figure.ts`: what zombies and people add to that style: materials that take dyes, and instanced batches (`makeBatch`, `fill`)
 - `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs, hood, eyes and joints; faces, forearms and hands are their own
@@ -132,7 +132,8 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A day takes 15,000 events, so that a script cannot fill the database or use up the free plan. An event holds numbers, and text only under the names in `TEXTS`.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
-- In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.

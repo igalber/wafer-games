@@ -227,10 +227,24 @@ export function tinted(g: THREE.BufferGeometry, tint: THREE.ColorRepresentation)
   return g;
 }
 
+/** The same two for the hoists and their rails, which hang between the corridor and a camera above them. */
+export const overhead = toon.clone(), overheadInk = inkOf(0.03);
+overhead.gradientMap = steps;
+overhead.onBeforeCompile = toon.onBeforeCompile;
+/** For a camera above the hoists: they fade, and lose the outline, which would show through as a dark block. */
+export function seeThrough(on: boolean) {
+  if (overhead.transparent === on) return;
+  overhead.transparent = on;
+  overhead.opacity = on ? 0.22 : 1;
+  overhead.depthWrite = !on;
+  overhead.needsUpdate = true;
+  overheadInk.visible = !on;
+}
+
 /** A mesh of a model that `build` made, with its outline. What hangs from the ceiling should cast no shadow. */
-export function solid({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }, shadow = true) {
-  const m = new THREE.Mesh(near, toon);
+export function solid({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }, shadow = true, hoisted = false) {
+  const m = new THREE.Mesh(near, hoisted ? overhead : toon);
   m.castShadow = m.receiveShadow = shadow;
-  m.add(new THREE.Mesh(outline, ink));
+  m.add(new THREE.Mesh(outline, hoisted ? overheadInk : ink));
   return m;
 }

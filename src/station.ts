@@ -5,7 +5,7 @@ import { wait } from './tween';
 import type { Lot } from './lots';
 
 /** Where the load ports stand around the robot, as robot theta angles, in the order they are bought. */
-const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
+export const ANGLES = [90, -90, 145, -145].map((d) => (d * Math.PI) / 180);
 export const MAX_STATIONS = ANGLES.length;
 const cueGeo = new THREE.ConeGeometry(0.32, 0.6, 4).rotateX(Math.PI);
 const cueMat = new THREE.MeshBasicMaterial({ color: 0xffc247 });
@@ -42,7 +42,7 @@ export class Station {
     this.root.add(makeLoadPort(), this.hoist.root, this.cue);
     this.along = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), -turn);
     const park = new THREE.Vector3(PARK_X, RAIL_Y, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
-    this.rail = makeRail(-210, 210);
+    this.rail = makeRail(-210, 210, true);
     this.rail.position.set(park.x, park.y, park.z - 209);
     this.refill();
   }

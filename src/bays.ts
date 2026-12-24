@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CEILING, FAB_LENGTH, HALF_WIDTH, SLOT, toolAt } from './fab';
+import { CEILING, FAB_LENGTH, HALF_WIDTH, LAMP, SLOT, toolAt } from './fab';
 import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, vehicle, W } from './foup';
 import { toon } from './toon';
 import { TOOL_DEPTH, type Tools } from './tools';
@@ -32,7 +32,7 @@ export class Bays {
   private m = new THREE.Matrix4();
 
   constructor(tools: Tools) {
-    const solid: Block[] = [], glowing: Block[] = [];
+    const solid: Block[] = [], glowing: Block[] = [], lamps: Block[] = [];
     const depth = BACK - FAR, middle = (BACK + FAR) / 2;
     for (const side of [-1, 1] as const) for (let bay = 1; bay <= PER_SIDE; bay++) {
       const centre = side * bay * PITCH;
@@ -40,7 +40,7 @@ export class Bays {
       const lamp = LAMPS[side][(bay - 1) % 3];
       const slot = near ? SLOT : SLOT * 2;
       for (const s of [-1, 1]) {
-        glowing.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 0.08, d: slot - 2.5, color: lamp })));
+        lamps.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 1, d: slot - 2.5, color: lamp })));
         // Darker than the main corridor, which should stand out.
         const shade = (n: number) => 0.34 + ((n * 3 + bay) % 4) * 0.05;
         const x = centre + s * (HALF_WIDTH + 0.1 + TOOL_DEPTH / 2);
@@ -64,7 +64,9 @@ export class Bays {
     }
     // Lambert and unlit: cheap, since they can fill much of a phone's screen.
     this.fill(solid, new THREE.MeshLambertMaterial());
-    this.fill(glowing, new THREE.MeshBasicMaterial());
+    const glow = new THREE.MeshBasicMaterial();
+    this.fill(glowing, glow);
+    this.fill(lamps, glow, LAMP);
 
     this.bodies = this.moving(vehicle().build().far, toon);
     this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), new THREE.MeshLambertMaterial());
@@ -79,8 +81,8 @@ export class Bays {
     for (let n = 0, z = front + (SLOT - slot) / 2; z > FAR; n++, z -= slot) out.push(make(z, n));
     return out;
   }
-  private fill(blocks: Block[], mat: THREE.Material) {
-    const mesh = new THREE.InstancedMesh(this.box, mat, blocks.length);
+  private fill(blocks: Block[], mat: THREE.Material, geo: THREE.BufferGeometry = this.box) {
+    const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
     const color = new THREE.Color();
     blocks.forEach((b, i) => {
       mesh.setMatrixAt(i, this.m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z));

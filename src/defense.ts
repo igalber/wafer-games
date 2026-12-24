@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AT, award, checkProgress, countBonk } from './achievements';
+import { lab } from './lab';
 import { frame, groundAt, headingOf, makeAimLine, MAX_YAW } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
@@ -13,7 +14,7 @@ import { Traffic } from './oht';
 import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
-import { $, aimSun, camera, canvas, castFrom, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { cancelTweens, updateTweens, wait } from './tween';
@@ -177,6 +178,7 @@ function reset() {
   tree.close();
   document.body.classList.remove('lost');
   cell.reset(); // After the lots, which the ports order from.
+  resize(isPortrait()); // For the ports and buttons bought since.
   refresh();
 }
 function openTree() {
@@ -185,6 +187,10 @@ function openTree() {
 }
 function startRun() {
   reset();
+  if (lab.full) {
+    wave = 12;
+    refresh();
+  }
   phase = 'ready';
 }
 /** Until the first RAM is earned there is nothing to buy, so a new player goes straight into a run. */
@@ -630,7 +636,9 @@ function key(k: string) {
 
 /* ---------- Loop ---------- */
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
-const resize = (portrait: boolean) => frame(eye, look, portrait);
+/** Pixels taken by the progress bar, the FOUP buttons and the row of weapons. */
+const resize = (portrait: boolean) => lab.frame(eye, look) || frame(eye, look, portrait, cell.stations.length || 1,
+  lots.choice ? 172 : 114, WEAPONS.some((w) => progress.level(w)) ? ui.hint.parentElement!.clientWidth > 520 ? 92 : 72 : 0);
 
 function update(dt: number) {
   updateTweens(dt);
@@ -648,6 +656,7 @@ function update(dt: number) {
   cell.update(dt);
   traffic.update(dt);
   shake = Math.max(0, shake - dt);
+  lab.follow(eye, look, dt, robot.loaded >= 0, cell.ready && (robot.free < 0 || !cell.has('open')));
   camera.position.copy(eye);
   if (shake > 0) camera.position.add(v3.randomDirection().multiplyScalar(shake * 0.5));
   camera.lookAt(look);

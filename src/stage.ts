@@ -48,6 +48,8 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 26, bottom: -22, f
 scene.add(sun, sun.target);
 
 export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+/** Upright, like a phone in the hand. `style.css` uses the same limit. */
+export const isPortrait = () => innerWidth / innerHeight < 0.8;
 /** The tools of all corridors, and the corridors to the left and right, seen in every mode. */
 export const tools = new Tools();
 export const bays = new Bays(tools);

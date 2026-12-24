@@ -11,7 +11,7 @@ import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
-import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 
@@ -76,6 +76,7 @@ function start() {
   kinds = MESSAGES.map(() => 0);
   best = readNumber(BEST_KEY);
   cell.reset();
+  resize(isPortrait()); // For the ports bought since.
   refresh();
 }
 
@@ -192,6 +193,7 @@ function key(k: string) {
 
 /* ---------- Loop ---------- */
 const eye = new THREE.Vector3(), look = new THREE.Vector3();
+const resize = (portrait: boolean) => frame(eye, look, portrait, cell.stations.length || 1);
 function update(dt: number) {
   updateTweens(dt);
   dialogs.update(dt, pace());
@@ -209,7 +211,7 @@ function update(dt: number) {
 }
 
 export const practice: Mode = {
-  root, hud: $('hud-practice'), start, stop: clear, update, resize: (portrait) => frame(eye, look, portrait), down, move, up, cancel, key,
+  root, hud: $('hud-practice'), start, stop: clear, update, resize, down, move, up, cancel, key,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {

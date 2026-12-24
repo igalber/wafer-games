@@ -25,6 +25,9 @@ const zoneAt = (z: number) => ZONES[Math.min(ZONES.length - 1, Math.max(0, Math.
 /** What stands at z; n tells the rows apart. */
 export const toolAt = (z: number, n: number) => zoneAt(z).tools[n % zoneAt(z).tools.length];
 
+/** Lamps are flat, so that they do not hide the corridor from a camera over the ceiling. */
+export const LAMP = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2);
+
 function floorTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -90,7 +93,7 @@ export function makeFab(width: number, tools: Tools) {
   g.add(floor, ceil);
 
   const n = Math.floor((FAB_LENGTH - 15) / SLOT) * 2;
-  const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.08, 6.5), new THREE.MeshBasicMaterial(), n);
+  const lights = new THREE.InstancedMesh(LAMP.clone().scale(0.7, 1, 6.5), new THREE.MeshBasicMaterial(), n);
   const at = new THREE.Matrix4(), color = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const s = i % 2 ? 1 : -1, slot = Math.floor(i / 2);

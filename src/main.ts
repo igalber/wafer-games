@@ -8,7 +8,7 @@ import { nodes, progress } from './progress';
 import { reportButton } from './report';
 import './looks';
 import { shareButtons } from './share';
-import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -113,7 +113,7 @@ addEventListener('keydown', (e) => {
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  const portrait = camera.aspect < 0.8;
+  const portrait = isPortrait();
   camera.fov = portrait ? 68 : 50;
   camera.updateProjectionMatrix();
   mode.resize(portrait);
