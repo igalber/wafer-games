@@ -10,6 +10,7 @@ import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
 import { endHint, startSync, takeOver } from './sync';
+import { showTotals } from './totals';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -30,6 +31,7 @@ function showRecords() {
 function openMenu() {
   mode.cancel();
   showRecords();
+  showTotals();
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;

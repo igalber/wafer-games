@@ -11,21 +11,21 @@ import { database } from './d1';
 const save = (part: Partial<Save> = {}) => clean({ era: 0, devices: {}, owned: [], done: [], score: 0, metres: 0, streak: 0, settings: {}, ...part });
 
 test('two saves are put together the same in any order, and doing it again changes nothing', () => {
-  const phone = save({ devices: { dphone: [300, 40, 90], dpc: [10, 1, 2] }, owned: ['servo1', 'port1'], done: ['first'], score: 900, metres: 20.5, settings: { volume: [0.5, 10], name: ['Dana', 30] } });
-  const pc = save({ devices: { dphone: [250, 30, 80], dpc: [70, 5, 9] }, owned: ['servo1', 'laser1'], done: ['edge'], score: 400, metres: 31, streak: 6, settings: { volume: [0.2, 20], name: ['', 0] } });
+  const phone = save({ devices: { dphone: [300, 40], dpc: [10, 1] }, owned: ['servo1', 'port1'], done: ['first'], score: 900, metres: 20.5, settings: { volume: [0.5, 10], name: ['Dana', 30] } });
+  const pc = save({ devices: { dphone: [250, 30], dpc: [70, 5] }, owned: ['servo1', 'laser1'], done: ['edge'], score: 400, metres: 31, streak: 6, settings: { volume: [0.2, 20], name: ['', 0] } });
   const both = merge(phone, pc);
   expect(both).toEqual(save({
-    devices: { dpc: [70, 5, 9], dphone: [300, 40, 90] }, owned: ['laser1', 'port1', 'servo1'], done: ['edge', 'first'],
+    devices: { dpc: [70, 5], dphone: [300, 40] }, owned: ['laser1', 'port1', 'servo1'], done: ['edge', 'first'],
     score: 900, metres: 31, streak: 6, settings: { name: ['Dana', 30], volume: [0.2, 20] },
   }));
-  expect(total(both.devices)).toEqual([370, 45, 99]);
+  expect(total(both.devices)).toEqual([370, 45]);
   expect(JSON.stringify(merge(pc, phone))).toBe(JSON.stringify(both));
   expect(merge(both, phone)).toEqual(both);
   expect(merge(merge(both, pc), both)).toEqual(both);
 });
 
 test('starting over wins against any progress from before, but not against the settings', () => {
-  const old = save({ devices: { dphone: [9000, 900, 900] }, owned: ['servo1'], done: ['first'], score: 9000, settings: { volume: [0.5, 20] } });
+  const old = save({ devices: { dphone: [9000, 900] }, owned: ['servo1'], done: ['first'], score: 9000, settings: { volume: [0.5, 20] } });
   const fresh = save({ era: 1, settings: { volume: [1, 10] } });
   expect(merge(old, fresh)).toEqual(save({ era: 1, settings: { volume: [0.5, 20] } }));
   expect(merge(fresh, old)).toEqual(merge(old, fresh));
@@ -34,9 +34,9 @@ test('starting over wins against any progress from before, but not against the s
 test('a save with anything in it becomes a valid one', () => {
   for (const odd of [null, 7, 'text', [], { devices: 3, owned: 'servo1', settings: [] }]) expect(clean(odd)).toEqual(save());
   expect(clean({
-    era: -1, devices: { dphone: [NaN, '7', 1e300], __proto__x: [1, 1, 1], dpc: null }, owned: ['servo1', 'servo1', '<b>', 7], done: { first: 1 },
+    era: -1, devices: { dphone: [NaN, 1e300, 3], d__proto__: [1, 1], dpc: null }, owned: ['servo1', 'servo1', '<b>', 7], done: { first: 1 },
     score: 1.5, metres: Infinity, streak: null, settings: { name: ['x'.repeat(65), 1], volume: [{}, 1], camera: ['auto', -5], 'a b': [1, 1] },
-  })).toEqual(save({ devices: { dpc: [0, 0, 0], dphone: [0, 0, 1e14] }, owned: ['servo1'], score: 1, metres: 1e14, settings: { camera: ['auto', 0] } }));
+  })).toEqual(save({ devices: { dpc: [0, 0], dphone: [0, 1e14] }, owned: ['servo1'], score: 1, metres: 1e14, settings: { camera: ['auto', 0] } }));
 });
 
 test('only the key in the link opens a save, and the id does not give it away', async () => {
@@ -137,7 +137,7 @@ test('a save with everything in it, from ten devices, fits', async () => {
   const { BADGES } = await import('../../src/badges');
   const all = (n: typeof WEB): string[] => [n.id, ...n.next.flatMap(all)];
   const full = save({
-    devices: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`dabcde${i}`, [123456, 123456, 123456]])),
+    devices: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`dabcde${i}`, [123456, 123456]])),
     owned: all(WEB), done: BADGES.map((b) => b.id), score: 1234567, metres: 123.456789, streak: 1234,
     settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12] },
   });

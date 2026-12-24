@@ -80,6 +80,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/report.ts`, `functions/api/report.ts` | The Open TFS dialog; the server side that opens the issue |
 | `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores and sums them up |
+| `src/totals.ts`, `functions/api/totals.ts` | The counters of all players on the menu; the server side that sums them up |
 | `functions/shared.ts` | The public address, the tables and the daily limits |
 | `public/_headers` | Security headers |
 | `stats.html`, `src/stats.ts` | The page that shows them |

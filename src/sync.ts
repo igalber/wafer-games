@@ -46,10 +46,10 @@ function cached(key: string) {
 
 /** What has been reached, as this device knows it. With IDKFA on, it is still what was really reached. */
 function collect(l: Link): Save {
-  const [ram, bonks, shattered] = total(l.others), here = achievements.counted;
+  const [ram, bonks] = total(l.others);
   return clean({
     era: l.era,
-    devices: { ...l.others, [l.device]: [progress.lifetime - ram, here.bonks - bonks, here.shattered - shattered] },
+    devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
     owned: progress.bought, done: achievements.earned,
     score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
     settings: settingsNow(),
@@ -59,9 +59,9 @@ function collect(l: Link): Save {
 export function takeOver() {
   if (!link || !known) return false;
   const before = collect(link), all = merge(before, known.save);
-  const [ram, bonks, shattered] = total(all.devices);
+  const [ram, bonks] = total(all.devices);
   progress.adopt(ram, all.owned);
-  adoptAchievements(all.done, { bonks, shattered });
+  adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   adoptSettings(all.settings);
   const { [link.device]: _, ...others } = all.devices;
@@ -217,7 +217,7 @@ const hint = $('sync-hint');
 function offerSync() {
   let hinted = true; // Without storage it would come back on every visit.
   try { hinted = localStorage.getItem(HINTED) !== null; } catch { /* storage may be blocked */ }
-  const reached = [progress.lifetime, achievements.earned.length, achievements.counted.shattered, ...Object.values(RECORDS).map(readNumber)];
+  const reached = [progress.lifetime, achievements.earned.length, ...Object.values(RECORDS).map(readNumber)];
   hint.hidden = hinted || !!link || settings.hideTips || !reached.some(Boolean);
 }
 /** Once the player has answered it, or has gone on without. */

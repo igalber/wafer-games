@@ -79,32 +79,6 @@ test('a first bonk shows a toast, and is kept in the list', async ({ page }) => 
   await page.click('#open-badges');
   await expect(page.locator('[data-id=first]')).toHaveClass('done');
   await expect(page.locator('[data-id=bonks]')).toContainText(`${kills} of 1000`);
-  await expect(page.locator('#menu-bonked')).toHaveText(String(kills));
-});
-
-test('the menu counts shattered wafers and bonked zombies over several runs, but not while cheating', async ({ page }) => {
-  await page.addInitScript(() => { localStorage['wafer-games.achievements'] ??= '{"done":["first"],"bonks":1233,"shattered":45677}'; });
-  await begin(page);
-  const shattered = page.locator('#menu-shattered'), bonked = page.locator('#menu-bonked');
-  await expect(shattered).toHaveText('45,677');
-  await expect(bonked).toHaveText('1,233');
-  await face(page, 2, 1);
-  await toss(page, null);
-  await page.reload();
-  await loaded(page);
-  await expect(shattered).toHaveText('45,678');
-  await expect(bonked).toHaveText('1,234');
-
-  await page.evaluate(() => { localStorage['wafer-games.cheat'] = '1'; });
-  await page.reload();
-  await loaded(page);
-  await face(page, 2, 1);
-  await toss(page, null);
-  expect(await page.evaluate(() => (window as any).game.state.kills)).toBe(1);
-  await page.reload();
-  await loaded(page);
-  await expect(shattered).toHaveText('45,678');
-  await expect(bonked).toHaveText('1,234');
 });
 
 test('what was reached before is granted without toasts', async ({ page }) => {
@@ -119,10 +93,9 @@ test('what was reached before is granted without toasts', async ({ page }) => {
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many","shattered":-3}'));
+  await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
   await expect(page.locator('#badge-count')).toHaveText('1 of 34');
-  for (const id of ['#menu-shattered', '#menu-bonked']) await expect(page.locator(id)).toHaveText('0');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {
@@ -351,7 +324,6 @@ test('Olympics', async ({ page }) => {
   expect((await earned(page)).sort()).toEqual(['die-shot', 'ehs', 'zero-defects']);
   await lot(8, 0.6);
   expect(await earned(page)).toContain('negative-yield');
-  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).shattered)).toBe(32);
 });
 
 /** Restarts Practice and throws once for each entry: a number closes an error message of that kind, null misses. */

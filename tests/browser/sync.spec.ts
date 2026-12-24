@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { SITE } from '../../functions/shared';
 import { database } from '../unit/d1';
-import { expect, loaded, state, test } from './game';
+import { atSite, expect, loaded, state, test } from './game';
 
 /* Two devices and the real function, with a database in memory. */
 
@@ -36,14 +36,14 @@ async function connect(page: Page) {
 /** What the browser logs for an answer such as 409 or 410 would fail the test. */
 const allowRefusals = (page: Page) => { page.removeAllListeners('console'); };
 
-type Reached = { ram?: number; owned?: string[]; done?: string[]; bonks?: number; shattered?: number; score?: number; metres?: number };
+type Reached = { ram?: number; owned?: string[]; done?: string[]; bonks?: number; score?: number; metres?: number };
 /** Opens a device on which this has been reached. */
-async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, shattered = 0, score = 0, metres = 0 }: Reached = {}, address = '/') {
+async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, score = 0, metres = 0 }: Reached = {}, address = '/') {
   await connect(page);
   await page.addInitScript((items) => {
     if (localStorage['wafer-games.progress']) return; // A reload keeps what the game saved.
     for (const [key, value] of Object.entries(items)) localStorage[`wafer-games.${key}`] = value;
-  }, { progress: JSON.stringify({ ram, owned }), achievements: JSON.stringify({ done, bonks, shattered }), 'best-score': String(score), best: String(metres) });
+  }, { progress: JSON.stringify({ ram, owned }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres) });
   await page.goto(address);
   await loaded(page);
 }
@@ -53,14 +53,16 @@ async function createLink(page: Page) {
   await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
   await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
   const link = await page.evaluate(() => (window as any).copied as string);
-  expect(link).toMatch(/^https:\/\/wafer-games\.pages\.dev\/#sync=[\w-]{22}$/);
+  expect(link).toMatch(/^[^#]+\/#sync=[\w-]{22}$/);
+  expect(link.split('#')[0]).toBe(await page.locator('meta[property="og:url"]').getAttribute('content'));
   await page.click('#options-close');
-  return link.replace(SITE, '');
+  return `/${new URL(link).hash}`;
 }
 const progress = (page: Page) => page.evaluate(() => {
   const p = (window as any).game.progress;
   return { ram: p.ram as number, owned: [...p.bought].sort() as string[] };
 });
+const bonks = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).bonks as number);
 const earn = (page: Page, gb: number) => page.evaluate((gb) => (window as any).game.progress.earn(gb), gb);
 /** As when the player goes to another app, and comes back after some minutes. */
 const hide = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
@@ -70,7 +72,7 @@ const hide = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
 }, hidden);
 
 test('a link brings progress, options and the name to another device, which adds what it had', async ({ page, other }) => {
-  await start(page, { ram: 100, owned: ['servo1', 'port1'], done: ['first'], bonks: 40, shattered: 90, score: 900, metres: 20 });
+  await start(page, { ram: 100, owned: ['servo1', 'port1'], done: ['first'], bonks: 40, score: 900, metres: 20 });
   await page.click('#open-options');
   await page.fill('#name', '  Dana   Levi ');
   await page.press('#name', 'Enter');
@@ -80,7 +82,7 @@ test('a link brings progress, options and the name to another device, which adds
   await expect(page.locator('#menu-name')).toHaveText('Dana Levi');
   const link = await createLink(page);
 
-  await start(other, { ram: 20, owned: ['servo1', 'laser1'], done: ['edge'], bonks: 5, shattered: 10, score: 300, metres: 41.5 }, link);
+  await start(other, { ram: 20, owned: ['servo1', 'laser1'], done: ['edge'], bonks: 5, score: 300, metres: 41.5 }, link);
   await expect(other.locator('#join-title')).toHaveText('Load this save?');
   await expect(other.locator('#join-saves tr').nth(1)).toHaveText('Player nameDana Levi–');
   await expect(other.locator('#join-saves tr').nth(2)).toHaveText('RAM earned132 GB92 GB');
@@ -91,7 +93,7 @@ test('a link brings progress, options and the name to another device, which adds
   await expect(other.locator('#menu-name')).toHaveText('Dana Levi');
   await expect(other.locator('#menu-score')).toHaveText('Best 900');
   await expect(other.locator('#menu-far')).toHaveText('Best 41.5 m');
-  await expect(other.locator('#menu-bonked')).toHaveText('40');
+  expect(await bonks(other)).toBe(40);
   await expect(other.locator('#badge-count')).toContainText('3 of'); // The long throw had earned one more.
   await other.click('#open-options');
   await expect(other.locator('#volume')).toHaveValue('40');
@@ -223,7 +225,7 @@ test('a link can be turned down, and a device can stop syncing and join again wi
     await other.evaluate((hash) => { location.hash = hash; }, link.slice(1));
     await other.click('#join-yes');
     expect((await progress(other)).ram).toBe(100);
-    await expect(other.locator('#menu-bonked')).toHaveText('7');
+    expect(await bonks(other)).toBe(7);
     await other.click('#open-options');
     await expect(other.locator('#sync-status')).toHaveText('Synced.');
     await other.click('#sync-leave');
@@ -315,6 +317,7 @@ test('the hint about the sync leaves alone who hides the tips, has a link or is 
 
 test('the name, the link and the question fit a small phone', async ({ page, other }) => {
   await page.setViewportSize({ width: 360, height: 640 });
+  await atSite(page, { shattered: 888_888, bonked: 888_888 }); // The counters are on the menu too.
   await page.addInitScript(() => { localStorage['wafer-games.options'] ??= JSON.stringify({ name: 'W'.repeat(16) }); });
   await start(page, { ram: 99_000, owned: ['servo1'], score: 148_200, metres: 161.4 });
   const sideways = (device: Page, id: string) => device.evaluate((id) => { const e = document.getElementById(id)!; return e.scrollWidth - e.clientWidth; }, id);
@@ -341,8 +344,8 @@ test('the link goes to the share sheet on a phone, and is never counted as shari
     const media = window.matchMedia.bind(window);
     window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: true } as MediaQueryList : media(q));
     Object.defineProperty(navigator, 'share', { value: async (what: { text: string }) => { (window as any).shared = what.text; } });
-    document.addEventListener('readystatechange', () => document.querySelector('meta[property="og:url"]')?.setAttribute('content', `${location.origin}/`), { once: true });
   });
+  await atSite(page);
   const events: string[] = [];
   await page.route('**/api/diagnostics', (route) => {
     events.push(route.request().postData()!);

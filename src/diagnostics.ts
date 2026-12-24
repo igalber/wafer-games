@@ -9,9 +9,10 @@ function read(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 const site = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-/** Only on the real site, so that development, tests and preview deployments do not count. Respects Global Privacy Control. */
-const on = !!site && location.origin === new URL(site.content).origin
-  && !(navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl && !read(STATS_KEY);
+/** Whether this is the real site: development, tests and preview deployments do not count. */
+export const real = !!site && location.origin === new URL(site.content).origin;
+/** Respects Global Privacy Control. */
+const on = real && !(navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl && !read(STATS_KEY);
 
 let player = '';
 function identify() {
@@ -39,8 +40,13 @@ export function track(name: Name, data: Record<string, string | number> = {}, mo
 /* ---------- Time played ---------- */
 let seconds = 0, frames = 0;
 let counts: Record<string, number> = {};
+/** The same since the page was opened, whether reported or not. */
+export const played: Record<string, number> = {};
 /** Adds up how often something happened, for the next report of the time played. */
-export function count(what: string) { counts[what] = (counts[what] ?? 0) + 1; }
+export function count(what: string) {
+  counts[what] = (counts[what] ?? 0) + 1;
+  played[what] = (played[what] ?? 0) + 1;
+}
 /** Called for every frame that is played, with the real seconds since the one before. */
 export function clock(gap: number) {
   if (gap <= 0 || gap > 1) return; // The page was hidden.

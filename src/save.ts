@@ -1,8 +1,8 @@
 /* What is synced between the devices of a player, how two copies of it are put together, and how it is encrypted.
    Touches neither the page nor the network; those are in sync.ts. */
 
-/** What one device has added to the counters: RAM in GB, zombies bonked, wafers shattered. */
-export type Share = [ram: number, bonks: number, shattered: number];
+/** What one device has added to the counters: RAM in GB, zombies bonked. */
+export type Share = [ram: number, bonks: number];
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
   era: number;
@@ -32,7 +32,7 @@ export function clean(v: unknown): Save {
     era: whole(s.era),
     devices: Object.fromEntries(entries(s.devices, /^d[a-z0-9]{1,12}$/).map(([id, n]) => {
       const of = Array.isArray(n) ? n : [];
-      return [id, [whole(of[0]), whole(of[1]), whole(of[2])] satisfies Share];
+      return [id, [whole(of[0]), whole(of[1])] satisfies Share];
     })),
     owned: ids(s.owned), done: ids(s.done),
     score: whole(s.score), metres: amount(s.metres), streak: whole(s.streak),
@@ -45,7 +45,7 @@ export function clean(v: unknown): Save {
 }
 
 /** All devices together. */
-export const total = (devices: Save['devices']) => Object.values(devices).reduce<Share>((sum, n) => [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]], [0, 0, 0]);
+export const total = (devices: Save['devices']) => Object.values(devices).reduce<Share>((sum, n) => [sum[0] + n[0], sum[1] + n[1]], [0, 0]);
 
 function union<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, y: T) => T) {
   const all = { ...a };

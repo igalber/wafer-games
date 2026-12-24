@@ -11,19 +11,15 @@ const KEY = 'wafer-games.achievements';
 const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
-/** Wafers broken in all runs and lots, since they are counted. */
-let shattered = 0;
 
 function load() {
-  let saved: { done?: unknown; bonks?: unknown; shattered?: unknown } = {};
+  let saved: { done?: unknown; bonks?: unknown } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
   if (Array.isArray(saved.done)) for (const { id } of BADGES) if (saved.done.includes(id)) done.add(id);
-  const whole = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.floor(v) : 0);
-  bonks = whole(saved.bonks);
-  shattered = whole(saved.shattered);
+  if (typeof saved.bonks === 'number' && saved.bonks > 0) bonks = Math.floor(saved.bonks);
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ done: [...done], bonks, shattered })); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ done: [...done], bonks })); } catch { /* storage may be blocked */ }
 }
 
 /** Does nothing if it has been earned before, or while cheating. A quiet one gets no toast. */
@@ -42,16 +38,11 @@ export function countBonk() {
   award('first');
   if (bonks >= AT.bonks) award('bonks');
 }
-export function countShattered() {
-  if (progress.cheating) return;
-  shattered++;
-  save();
-}
 /** Takes over what was reached on all devices together. */
-export function adoptAchievements(ids: string[], counted: { bonks: number; shattered: number }) {
+export function adoptAchievements(ids: string[], bonked: number) {
   done.clear();
   for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
-  ({ bonks, shattered } = counted);
+  bonks = bonked;
   save();
   checkProgress(true);
 }
@@ -120,13 +111,9 @@ function item(b: (typeof BADGES)[number]) {
 }
 export const achievements = {
   get earned() { return [...done]; },
-  get counted() { return { bonks, shattered }; },
-  /** Shows on the menu how many have been earned, and what was broken and bonked on the way. */
-  count() {
-    $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`;
-    $('menu-shattered').textContent = shattered.toLocaleString('en');
-    $('menu-bonked').textContent = bonks.toLocaleString('en');
-  },
+  get bonks() { return bonks; },
+  /** Shows on the menu how many have been earned. */
+  count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`; },
   open() {
     $('badges-locked').hidden = !progress.cheating;
     $('badge-list').replaceChildren(...[...new Set(BADGES.map((b) => b.group))].flatMap((group) => {
