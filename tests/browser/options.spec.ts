@@ -67,58 +67,73 @@ async function chooseCamera(page: Page, name: string) {
   await page.click('#resume');
 }
 
-for (const owned of [[], ['servo1', 'port1']]) {
-  test(`each camera keeps the ports in view on an upright screen, with ${owned.length ? 'upgrades' : 'no upgrades'}`, async ({ page }) => {
-    await practiseUpright(page, owned);
-    const seen = new Set<string>();
-    for (const name of ['Auto', 'Overview', 'Tactical', 'Shoulder', 'Dynamic']) {
-      await chooseCamera(page, name);
-      await pass(page, 'practice', 0.1);
-      const f = await framing(page, 'practice');
-      expect(f.left, name).toBeGreaterThanOrEqual(0);
-      expect(f.right, name).toBeLessThanOrEqual(390);
-      expect(f.low, name).toBeLessThan(844 - 60);
-      expect(f.far, name).toBeGreaterThan(60);
-      expect(f.far, name).toBeLessThan(170);
-      seen.add(JSON.stringify(f));
-    }
-    expect(seen.size).toBe(4); // Dynamic is the overview until a wafer is aimed.
-  });
-}
-
-test('the Dynamic camera dives in with the wafer, and comes back without it', async ({ page }) => {
-  await practiseUpright(page, ['servo1', 'port1']);
-  await chooseCamera(page, 'Dynamic');
-  await pass(page, 'practice', 0.1);
-  const height = () => page.evaluate(() => (window as any).practice.camera.position.y as number);
-  const above = await height();
-  const step = () => page.evaluate(() => (window as any).practice.key(' '));
-  for (let i = 0; i < 20 && await page.evaluate(() => (window as any).practice.state.loaded) < 0; i++) {
-    await step();
-    await pass(page, 'practice', 1);
-  }
-  await pass(page, 'practice', 2);
-  expect(await height()).toBeLessThan(above - 4);
+test('a computer is not offered the cameras for phones', async ({ page }) => {
+  await open(page);
+  await page.click('#open-options');
+  await expect(page.locator('#hide-tips')).toBeVisible();
+  await expect(page.locator('#options fieldset')).toBeHidden();
+  // Not even in a window as narrow as a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#hide-tips')).toBeVisible();
+  await expect(page.locator('#options fieldset')).toBeHidden();
 });
 
-test('the chosen camera holds in Zombie attack after a reload, and wide screens and Olympics have their own', async ({ page }) => {
-  await practiseUpright(page, ['servo1', 'port1']);
-  await chooseCamera(page, 'Dynamic');
-  await page.reload();
-  await loaded(page);
-  await page.click('#play-defense');
-  await expect(page.locator('body')).toHaveClass(/slim/);
-  const fov = () => page.evaluate(() => (window as any).game.camera.fov as number);
-  expect(await fov()).not.toBe(68);
-  await page.click('#pause');
-  await page.click('#play-olympics');
-  await expect(page.locator('body')).not.toHaveClass(/slim/);
-  expect(await fov()).toBe(68);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.click('#pause');
-  await page.click('#play-defense');
-  await expect(page.locator('body')).not.toHaveClass(/slim/);
-  expect(await fov()).toBe(50);
+test.describe('cameras on a touch device', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const owned of [[], ['servo1', 'port1']]) {
+    test(`each camera keeps the ports in view on an upright screen, with ${owned.length ? 'upgrades' : 'no upgrades'}`, async ({ page }) => {
+      await practiseUpright(page, owned);
+      const seen = new Set<string>();
+      for (const name of ['Auto', 'Overview', 'Tactical', 'Shoulder', 'Dynamic']) {
+        await chooseCamera(page, name);
+        await pass(page, 'practice', 0.1);
+        const f = await framing(page, 'practice');
+        expect(f.left, name).toBeGreaterThanOrEqual(0);
+        expect(f.right, name).toBeLessThanOrEqual(390);
+        expect(f.low, name).toBeLessThan(844 - 60);
+        expect(f.far, name).toBeGreaterThan(60);
+        expect(f.far, name).toBeLessThan(170);
+        seen.add(JSON.stringify(f));
+      }
+      expect(seen.size).toBe(4); // Dynamic is the overview until a wafer is aimed.
+    });
+  }
+
+  test('the Dynamic camera dives in with the wafer, and comes back without it', async ({ page }) => {
+    await practiseUpright(page, ['servo1', 'port1']);
+    await chooseCamera(page, 'Dynamic');
+    await pass(page, 'practice', 0.1);
+    const height = () => page.evaluate(() => (window as any).practice.camera.position.y as number);
+    const above = await height();
+    const step = () => page.evaluate(() => (window as any).practice.key(' '));
+    for (let i = 0; i < 20 && await page.evaluate(() => (window as any).practice.state.loaded) < 0; i++) {
+      await step();
+      await pass(page, 'practice', 1);
+    }
+    await pass(page, 'practice', 2);
+    expect(await height()).toBeLessThan(above - 4);
+  });
+
+  test('the chosen camera holds in Zombie attack after a reload, and wide screens and Olympics have their own', async ({ page }) => {
+    await practiseUpright(page, ['servo1', 'port1']);
+    await chooseCamera(page, 'Dynamic');
+    await page.reload();
+    await loaded(page);
+    await page.click('#play-defense');
+    await expect(page.locator('body')).toHaveClass(/slim/);
+    const fov = () => page.evaluate(() => (window as any).game.camera.fov as number);
+    expect(await fov()).not.toBe(68);
+    await page.click('#pause');
+    await page.click('#play-olympics');
+    await expect(page.locator('body')).not.toHaveClass(/slim/);
+    expect(await fov()).toBe(68);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.click('#pause');
+    await page.click('#play-defense');
+    await expect(page.locator('body')).not.toHaveClass(/slim/);
+    expect(await fov()).toBe(50);
+  });
 });
 
 test('IDKFA unlocks every upgrade, and nothing that is reached with it counts', async ({ page }) => {
