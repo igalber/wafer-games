@@ -87,6 +87,16 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #swipe { position: absolute; left: 50%; bottom: 190px; width: 4px; height: 24vh; margin-left: -2px; border-radius: 2px; background: #ffffff2e; }
 #swipe i { position: absolute; left: -11px; bottom: 0; width: 26px; height: 26px; border-radius: 50%; background: #ffc247; animation: swipe 1.5s ease-in infinite; }
 
+/* What the zombies behind the menu think. `--tail` is where the head is, from the left edge of the bubble. */
+#thoughts p { position: absolute; translate: 0 -100%; width: max-content; max-width: 190px; margin: 0; padding: 10px 16px; border: 4px solid var(--ink); border-radius: 26px; background: #fff; color: var(--ink); text-align: center; text-wrap: balance; font-size: 17px; font-weight: 700; line-height: 1.2; transform-origin: var(--tail) calc(100% + 34px); animation: think 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  &::before, &::after { content: ''; position: absolute; box-sizing: border-box; border: 4px solid var(--ink); border-radius: 50%; background: #fff; translate: -50%; }
+  &::before { left: var(--tail); top: calc(100% + 7px); width: 24px; height: 19px; }
+  &::after { left: calc(var(--tail) + 4px); top: calc(100% + 29px); width: 15px; height: 13px; }
+}
+#thoughts .gone { opacity: 0; transition: opacity 0.3s; }
+@keyframes think { from { opacity: 0; transform: scale(0.3); } }
+@media (prefers-reduced-motion: reduce) { #thoughts p { animation: none; } }
+
 /* ---------- Weapons: what they do on the button, and the name on its edge ---------- */
 
 .weapon { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); width: 76px; height: 76px; margin: 0 6px 6px; padding: 0; border: 4px solid var(--ink); border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px var(--ring, #fff), 0 0 0 7px var(--ink); color: #fff; font-size: 17px; pointer-events: auto; touch-action: manipulation; rotate: -5deg; }

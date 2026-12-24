@@ -67,6 +67,7 @@ It must work with both touch and mouse.
 - `src/cell.ts`: `Cell`, used by every mode: the robot with its load ports, `pick` and `toss`; its `reset()` applies the game-wide upgrades
 - `src/defense.ts`: Zombie attack: waves, zombies going down, HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
+- `src/stroll.ts`: `Strollers`, the zombies that wander behind the first menu, with their thoughts (`THOUGHTS`); drawn by the `Zombies` of `defense.ts`, run by `main.ts`
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position (`frame`, also for Olympics; `Rig` with the cameras to choose from), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
 - `src/options.ts`: the Options dialog: nickname, volume, tips, camera, cheat code, starting over, deleting all data, build number; `src/settings.ts`: what is set there, saved with the time of each change
@@ -146,6 +147,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
 - The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller.
+- Zombies stroll behind the menu only where there is room at its sides and a mouse (`ROOMY` in `stroll.ts`), and only before a game is started: a paused game stands still behind it. They are in `zombies.strolling`, not `walking`, so nothing in the game reacts to them.
 - Hide tips puts `no-tips` on `#hud`, which hides `#hint` and `#swipe`. The modes still write the hint, so scripts can wait for it. Never make the hint the only place for something the player must know.
 - With the code IDKFA `progress.cheating` is on: `level`, `owns` and `visible` answer as if every node was unlocked, while `ram`, `count`, `bought` and `lifetime` stay the real ones. Until it is turned off no RAM, record or achievement is saved, and no `run` or `lot` is reported. Whatever saves something new that was reached must check it, and `wipe` must erase it. Turning it on or off ends the paused game.
 - The key of a sync link is in the address after `#`, which browsers do not send. It must never reach a server, the statistics or an error message: the server gets only an id made from it, and a save encrypted with it. So the link is the only way in, nobody can recover a lost one, and saves cannot be read or repaired in the database.
