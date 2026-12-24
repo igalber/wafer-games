@@ -56,6 +56,8 @@ export function bendOf(path: readonly { x: number; y: number }[]) {
   if (Math.abs(bow) < STEADY) return 0;
   return Math.max(-MOST_BEND, Math.min(MOST_BEND, 2 * Math.atan(2 * bow)));
 }
+/** How far to the side an arc from the middle of the robot may go. The wafer leaves from the end of the arm, already turned to that side, so it gets up to 2.6 units farther out, and must still miss the tools at 10. */
+export const ARC_ROOM = 6.5;
 /** The same, but no more than keeps an arc from the robot to this target off the tools; `room` is how far to the side the wafer may get. */
 export function fitBend(bend: number, target: { x: number; z: number }, room: number) {
   const free = Math.max(0, room - Math.sign(bend) * (target.x / 2));

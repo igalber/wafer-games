@@ -3,12 +3,12 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, canSneak, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, sneakPlan, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
-import { aimAt, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
+import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
 import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { ICONS } from './icons';
@@ -70,6 +70,9 @@ type Phase = 'tree' | 'ready' | 'wave' | 'cleared' | 'over';
 let phase: Phase = 'tree';
 let wave = 1;
 let toSpawn = 0, spawnIn = 0;
+/** Seconds until the next one may come in behind the ionizer, and the ways that were used in this run. */
+let sneakIn = 0;
+const breached = new Set<Way>();
 let boss: Zombie | null = null;
 let score = 0, kills = 0;
 /** Zombies of this wave: dropped so far, and all of them, with the boss and those it calls in. */
@@ -179,6 +182,7 @@ function reset() {
   aim = bound = null;
   best = readNumber(BEST_KEY);
   score = earned = kills = lasted = toSpawn = bonked = horde = 0;
+  breached.clear();
   lots.reset();
   wave = 1;
   phase = 'tree';
@@ -208,13 +212,14 @@ function startWave() {
   toSpawn = horde = wavePlan(wave).count;
   bonked = 0;
   spawnIn = 0.5;
+  sneakIn = sneakPlan(wave).gap;
   newWave();
   if (wave >= AT.legacyWave && progress.count <= 1) award('legacy');
   guards.arm();
   if (isBossWave(wave)) {
     const plan = bossPlan(wave);
     horde++;
-    boss = zombies.spawnBoss(plan.speed, plan.hp);
+    boss = zombies.spawnBoss(plan.speed, plan.hp, plan.look);
     ui.bossName.textContent = plan.name;
     banner(`Boss: ${plan.name}`);
     sfx.roar();
@@ -222,10 +227,22 @@ function startWave() {
   sfx.alarm();
   refresh();
 }
+/** Brings one in through the floor or the ceiling. Returns false when the floor is full. */
+function sneak(speed: number, ways: Way[]) {
+  const way = ways[Math.floor(Math.random() * ways.length)], kind = kindFor(wave);
+  if (!zombies.spawn(speed, canSneak(kind) ? kind : 'walker', undefined, way)) return false;
+  sfx.hatch();
+  if (!breached.has(way)) banner(way === 'floor' ? 'Floor breach!' : 'Ceiling breach!');
+  breached.add(way);
+  return true;
+}
 function runWave(dt: number) {
-  const plan = wavePlan(wave);
+  const plan = wavePlan(wave), { ways, gap } = sneakPlan(wave);
   spawnIn -= dt;
-  if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(wave))) {
+  sneakIn -= dt;
+  const sneaks = ways.length > 0 && sneakIn <= 0;
+  if (toSpawn > 0 && spawnIn <= 0 && (sneaks ? sneak(plan.speed, ways) : zombies.spawn(plan.speed, kindFor(wave)))) {
+    if (sneaks) sneakIn = gap * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     toSpawn--;
     spawnIn = plan.interval * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     if (Math.random() < 0.4) sfx.groan();
@@ -332,8 +349,9 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
 /** Achievements for dropping this zombie. */
 function praise(z: Zombie, cause: Cause, big: boolean) {
   if (big) {
-    if (wave === 10) award('manager');
-    if (wave === 30) award('auditor');
+    const { name } = bossPlan(wave);
+    if (name === 'Shift Manager') award('manager');
+    if (name === 'The Auditor') award('auditor');
     if (!helped) award('wafers-only');
   }
   if (cause === 'headshot') award('headshot');
@@ -372,10 +390,12 @@ function enrage(z: Zombie) {
   sfx.roar();
   shake = 0.5;
   splats.burst(z.position, z.glow, 40, 1.7);
-  const { calls } = bossPlan(wave);
+  const { calls } = bossPlan(wave), { ways } = sneakPlan(wave), speed = wavePlan(wave).speed * 0.8;
   for (let i = 0; i < calls; i++) {
     const side = i % 2 ? 1 : -1;
-    if (zombies.spawn(wavePlan(wave).speed * 0.8, kindFor(wave), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5))) horde++;
+    if (ways.length && i % 3 === 0) {
+      if (sneak(speed, [ways[(i / 3) % ways.length]])) horde++; // Every way in turn.
+    } else if (zombies.spawn(speed, kindFor(wave), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5))) horde++;
   }
 }
 function flash(color: string) {
@@ -497,7 +517,7 @@ function assist(yaw: number) {
 }
 /* A TAIKO wafer flies a curve like that of the swipe, which ends where the finger does. */
 /** How near and how far away a curve may end, how far to the side it may go, and how far from its end it still finds a zombie. */
-const CURVE = { near: 12, far: 90, room: HALF_WIDTH - 1.5, catch: 15 };
+const CURVE = { near: 12, far: 90, room: ARC_ROOM, catch: 15 };
 const curving = () => robot.arms[robot.loaded]?.wafer?.kind === 'taiko';
 const reachOf = (x: number, y: number) => THREE.MathUtils.clamp(groundAt(x, y)?.length() ?? CURVE.far, CURVE.near, CURVE.far);
 const pointAt = (yaw: number, distance: number) => ({ x: Math.sin(yaw) * distance, z: -Math.cos(yaw) * distance });
@@ -752,7 +772,7 @@ export const defense: Mode = {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, strollers, progress, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, zombies, strollers, progress, tree,
       get boss() { return boss; },
       /** Whether the curve of a swipe is shown. */
       get curving() { return curve.line.visible; },
