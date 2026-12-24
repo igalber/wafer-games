@@ -63,7 +63,7 @@ test('events are summed up per player, mode and result', async () => {
   expect(s.runs).toEqual([{ runs: 1, seconds: 100, kills: 20 }]);
   expect(s.waves).toEqual([{ wave: 4, runs: 1 }]);
   expect(s.lots).toEqual([{ lots: 1, best: 30, injured: 1 }]);
-  expect(s.counts).toEqual([{ silicon: 20, explosive: 3, ricochet: null, sic: null, bonked: 9, injured: 2 }]);
+  expect(s.counts).toEqual([{ silicon: 20, explosive: 3, ricochet: null, sic: null, taiko: null, bonked: 9, injured: 2 }]);
   expect(s.practice).toEqual([{ thrown: 10, closed: 4 }]);
   expect(s.badges).toEqual(expect.arrayContaining([{ id: 'first', players: 2 }, { id: 'edge', players: 1 }]));
   expect(s.upgrades).toEqual([{ id: 'servo1', players: 1 }]);

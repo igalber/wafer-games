@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Vector3 } from 'three';
-import { TOSS_BOOST } from '../../src/balance';
-import { aimAt, FLAT, launch, LOFTED, stepFlight } from '../../src/flight';
+import { MASK, TOSS_BOOST } from '../../src/balance';
+import { aimAt, bendOf, curveTo, fitBend, FLAT, launch, LOFTED, stepFlight, veer } from '../../src/flight';
 import { HOME_Z } from '../../src/robot';
 
 const DT = 1 / 240;
@@ -50,4 +50,47 @@ test('a ricochet comes down on its target at chest height', () => {
   }
   expect(gap).toBeLessThan(0.5);
   expect(Math.abs(height - 3)).toBeLessThan(1);
+});
+
+test.describe('curves', () => {
+  const swipe = (bow: number) => Array.from({ length: 21 }, (_, i) => ({ x: 200 + Math.sin((i / 20) * Math.PI) * bow, y: 600 - i * 20 }));
+
+  test('a bowed swipe bends to its side, a deeper bow bends more, and a shaky straight one does not', () => {
+    expect(bendOf(swipe(0))).toBe(0);
+    expect(bendOf(swipe(8))).toBe(0);
+    expect(bendOf(swipe(60))).toBeGreaterThan(0.3);
+    expect(bendOf(swipe(-60))).toBeCloseTo(-bendOf(swipe(60)));
+    expect(bendOf(swipe(100))).toBeGreaterThan(bendOf(swipe(60)));
+    expect(bendOf([{ x: 1, y: 1 }])).toBe(0);
+  });
+
+  test('a curve comes back to its target, and stays off the tools', () => {
+    for (const bend of [0.9, -0.9, 0.3]) for (const target of [{ x: 0, z: -40 }, { x: 6, z: -70 }]) {
+      const fit = fitBend(bend, target, 8.5), p = new Vector3(0, HOME_Z, 0), v = new Vector3();
+      expect(Math.sign(fit)).toBe(Math.sign(bend));
+      launch(v, 1, 0.5, Math.atan2(target.x, -target.z) + fit, FLAT);
+      const curve = curveTo(p, v, target);
+      let miss = Infinity, side = 0;
+      for (let t = 0; t < 4 && p.y > 0 && p.z > target.z - 2; t += DT) {
+        veer(v, curve * Math.hypot(v.x, v.z) * DT);
+        stepFlight(p, v, DT);
+        miss = Math.min(miss, Math.hypot(p.x - target.x, p.z - target.z));
+        side = Math.max(side, Math.abs(p.x));
+      }
+      expect(miss, `bend ${bend} to ${target.x}, ${target.z}`).toBeLessThan(0.6);
+      expect(side).toBeLessThan(9.2);
+    }
+  });
+});
+
+test('a bounce off the floor stays below the heads, and flies on', () => {
+  for (const boost of TOSS_BOOST) {
+    const p = new Vector3(0, 0.03, 0), v = new Vector3();
+    launch(v, 1, 0, 0, FLAT, boost);
+    v.multiplyScalar(MASK.keep).setY(MASK.up);
+    let peak = 0;
+    for (let t = 0; p.y > 0 && t < 9; t += DT) { stepFlight(p, v, DT); peak = Math.max(peak, p.y); }
+    expect(peak, `boost ${boost}`).toBeLessThan(4.95);
+    expect(-p.z).toBeGreaterThan(20);
+  }
 });

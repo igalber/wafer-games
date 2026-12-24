@@ -328,6 +328,11 @@ export class Zombie {
     if (cause === 'xray' || cause === 'litho' || cause === 'guard' || cause === 'killall') this.flash = 0.5;
   }
 
+  /** How fast it comes nearer now, in units per second. */
+  get approach() {
+    const boss = this.kind === 'boss';
+    return this.speed * this.pace * (this.chill > 0 ? (boss ? CHILL.bossPace : CHILL.pace) : 1) * (this.ionized ? (boss ? IONIZER.bossPace : IONIZER.pace) : 1);
+  }
   walk(dt: number) {
     const p = this.position;
     this.flash = Math.max(0, this.flash - dt);

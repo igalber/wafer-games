@@ -30,6 +30,7 @@ test.describe('upgrade web', () => {
 
   test('a special wafer or weapon comes before its own improvements', () => {
     const anywhere: TrackId[] = ['port', 'hoist', 'auto', 'servo', 'toss', 'align', 'yield', 'blast'];
+    expect(before.get('taikomask1')).toContain('taiko1');
     for (const n of nodes) {
       if (!anywhere.includes(n.track) && n.id !== `${n.track}1`) expect(before.get(n.id), n.id).toContain(`${n.track}1`);
       if (n.track === 'blast') expect(before.get(n.id), n.id).toContain('explosive1');
@@ -39,7 +40,7 @@ test.describe('upgrade web', () => {
   test('every level has a value in the tables', () => {
     const tables: Partial<Record<TrackId, number[][]>> = {
       hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST, SWERVE], yield: [RAM_YIELD], blast: [BLAST_R],
-      explosive: [SPECIAL_LOT.explosive], ricochet: [SPECIAL_LOT.ricochet], sic: [SPECIAL_LOT.sic],
+      explosive: [SPECIAL_LOT.explosive], ricochet: [SPECIAL_LOT.ricochet], sic: [SPECIAL_LOT.sic], taiko: [SPECIAL_LOT.taiko],
       laser: [LASER.reload], xray: [XRAY.reload, XRAY.halfAngle], litho: [LITHO.reload, LITHO.each, LITHO.most],
       cryo: [CHILL.time, CHILL.reload], killall: [KILL_ALL.reload],
     };
@@ -59,7 +60,7 @@ test.describe('upgrade web', () => {
   test('keeps the ids that players have saved', () => {
     const saved = `servo1 port1 toss1 curtain1 bar1 mat1 hoist1 hoist2 auto1 port3 auto2 hoist3 port2 servo2 toss2 arm1 toss3 servo4 yield2 servo3
       explosive1 blast1 ricochet1 ricochet2 sic1 sic2 cryo1 yield3 cryo2 blast2 explosive3 explosive2 yield1
-      laser1 laser2 xray1 xray2 litho1 laser3 litho2 killall1 servo5 toss4 xray3 align2 align1 ionizer1 align3 hoist4`.split(/\s+/);
+      laser1 laser2 xray1 xray2 litho1 laser3 litho2 killall1 servo5 toss4 xray3 align2 align1 ionizer1 align3 hoist4 taiko1 taiko2 taikomask1 servo6 mask1 hoist5`.split(/\s+/);
     expect(nodes.map((n) => n.id)).toEqual(expect.arrayContaining(saved));
   });
 });

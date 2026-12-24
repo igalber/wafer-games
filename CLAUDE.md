@@ -20,7 +20,7 @@ Three modes, chosen from the menu:
    Each node is a new feature or an improvement of one. What it holds:
    - load ports: more ports (up to 4), faster hoist, automatic loading
    - robot: arm speed, toss speed, second arm, aim correction, more RAM per run
-   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces)
+   - special wafers: explosive (and a bigger blast), AlTiC (ricochets), silicon carbide (pierces), TAIKO (flies a curve like that of the swipe); reflective masks for silicon and for TAIKO (the wafer bounces off the floor once)
    - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run" button (kills everyone at once, with the slowest reload of all)
    - ionizer: slows every zombie that passes it
    - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
@@ -147,7 +147,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
 - On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
 - On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
-- The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller.
+- The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller. The options offer them on touch devices only (`pointer: coarse`).
 - Zombies stroll behind the menu only where there is room at its sides and a mouse (`ROOMY` in `stroll.ts`), and only before a game is started: a paused game stands still behind it. They are in `zombies.strolling`, not `walking`, so nothing in the game reacts to them.
 - Hide tips puts `no-tips` on `#hud`, which hides `#hint` and `#swipe`. The modes still write the hint, so scripts can wait for it. Never make the hint the only place for something the player must know.
 - With the code IDKFA `progress.cheating` is on: `level`, `owns` and `visible` answer as if every node was unlocked, while `ram`, `count`, `bought` and `lifetime` stay the real ones. Until it is turned off no RAM, record or achievement is saved, and no `run` or `lot` is reported. Whatever saves something new that was reached must check it, and `wipe` must erase it. Turning it on or off ends the paused game.
@@ -184,6 +184,8 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
 - People cost as much as zombies, so `Crew.draw` leaves out those behind the camera, and gives only the near ones an outline, a face (`NEAR`) and a shadow (`SHADED`).
 - People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
+- A TAIKO wafer flies an arc to the zombie nearest to where the swipe ends, in line with its start (`endOf` in `defense.ts`; `bendOf`, `curveTo` in `flight.ts`), as wide as the swipe is bowed, or less where the tools are in the way (`fitBend`). A straight swipe flies straight.
+- The reflective masks count in Zombie attack only: in Olympics a bounce would lengthen the throws beyond what the World board accepts.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
 - The owner wants the upgrades described in one short line each, without where they count.
