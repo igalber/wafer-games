@@ -92,7 +92,7 @@ test('the Dynamic camera dives in with the wafer, and comes back without it', as
   await pass(page, 'practice', 0.1);
   const height = () => page.evaluate(() => (window as any).practice.camera.position.y as number);
   const above = await height();
-  const step = () => page.evaluate(() => (window as any).practice.key(' '));
+  const step = () => page.evaluate(() => (window as any).practice.autoStep());
   for (let i = 0; i < 20 && await page.evaluate(() => (window as any).practice.state.loaded) < 0; i++) {
     await step();
     await pass(page, 'practice', 1);
@@ -196,7 +196,7 @@ test('records of Olympics and Practice are locked while cheating', async ({ page
   await page.evaluate(async () => {
     const o = (window as any).olympics;
     for (let i = 0; i < 6000 && o.state.state !== 'done'; i++) {
-      if (o.state.state === 'port' && i % 6 === 0) o.key(' ');
+      if (o.state.state === 'port' && i % 6 === 0) o.autoStep();
       if (o.state.state === 'held') void o.toss(0.6, 0.75, 0);
       o.crew.working.forEach((p: any) => { p.root.position.x = 100; });
       o.update(1 / 30);
@@ -207,7 +207,7 @@ test('records of Olympics and Practice are locked while cheating', async ({ page
   await page.click('#pause');
   await page.click('#play-practice');
   for (let i = 0; i < 14; i++) {
-    await page.evaluate(() => (window as any).practice.key(' '));
+    await page.evaluate(() => (window as any).practice.autoStep());
     await pass(page, 'practice', 1.5);
   }
   expect((await page.evaluate(() => (window as any).practice.state)).closed).toBeGreaterThan(0);

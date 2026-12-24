@@ -180,9 +180,8 @@ function up(e: PointerEvent) {
     toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy));
   }
 }
-/** The next sensible step: toss at the closest message, or move a FOUP along. */
-function key(k: string) {
-  if (k !== ' ' && k !== 'Enter') return;
+/** The next sensible step, for scripts: toss at the closest message, or move a FOUP along. */
+function autoStep() {
   if (robot.loaded < 0) {
     cell.step();
     return;
@@ -212,10 +211,10 @@ function update(dt: number) {
 }
 
 export const practice: Mode = {
-  root, hud: $('hud-practice'), start, stop: clear, update, resize, down, move, up, cancel, key,
+  root, hud: $('hud-practice'), start, stop: clear, update, resize, down, move, up, cancel,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    practice: { update, key, camera, dialogs, robot, get stations() { return cell.stations; }, get state() { return { thrown, closed, streak, best, busy: cell.busy, loaded: robot.loaded }; } },
+    practice: { update, autoStep, camera, dialogs, robot, get stations() { return cell.stations; }, get state() { return { thrown, closed, streak, best, busy: cell.busy, loaded: robot.loaded }; } },
   });
 }

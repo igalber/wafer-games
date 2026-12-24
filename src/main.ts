@@ -113,16 +113,12 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => { if (e.isPrimary && !paused()) mode.move(e); });
 canvas.addEventListener('pointerup', (e) => { if (e.isPrimary && !paused()) mode.up(e); });
 canvas.addEventListener('pointercancel', () => mode.cancel());
+// The only key of the game: it pauses, and goes on.
 addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.repeat) return;
   if (document.querySelector('dialog[open]')) return; // Escape closes the dialog only, even when the focus has left it.
-  if (e.key === 'Escape' && !e.repeat) {
-    if (!paused()) openMenu();
-    else if (playing) closeMenu();
-    return;
-  }
-  if (e.repeat || paused() || e.target instanceof HTMLButtonElement) return;
-  if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
-  mode.key(e.key);
+  if (!paused()) openMenu();
+  else if (playing) closeMenu();
 });
 
 /* ---------- Loop ---------- */

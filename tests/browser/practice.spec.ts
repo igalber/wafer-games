@@ -13,7 +13,7 @@ test('dummy wafers close error messages, and a miss ends the streak', { tag: '@c
   await page.evaluate(async () => {
     const g = (window as any).practice;
     for (let i = 0; i < 3000 && g.state.thrown < 4; i++) {
-      if (i % 10 === 0) g.key(' ');
+      if (i % 10 === 0) g.autoStep();
       g.update(1 / 30);
       for (let k = 0; k < 8; k++) await null;
     }
@@ -28,7 +28,7 @@ test('dummy wafers close error messages, and a miss ends the streak', { tag: '@c
     const g = (window as any).practice;
     const thrown = g.state.thrown;
     for (let i = 0; i < 1500 && g.state.thrown === thrown; i++) {
-      if (i % 10 === 0) g.key(' ');
+      if (i % 10 === 0) g.autoStep();
       g.update(1 / 30);
       for (const d of g.dialogs.open) d.struck = () => false;
       for (let k = 0; k < 8; k++) await null;

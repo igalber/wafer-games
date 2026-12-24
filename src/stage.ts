@@ -20,7 +20,6 @@ export interface Mode {
   up(e: PointerEvent): void;
   /** The pointer was lost, or the game is being paused. */
   cancel(): void;
-  key(key: string): void;
 }
 
 export const $ = (id: string) => document.getElementById(id)!;
