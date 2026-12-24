@@ -274,7 +274,7 @@ test('names of strangers are only text, and a broken answer does no harm', async
 test('the owner hides a player on the statistics page', async ({ page }) => {
   const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null };
   await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: {
-    totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], modes: [], days: [], waves: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
+    totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
   } }));
   await page.route('**/api/moderate', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer secret');
