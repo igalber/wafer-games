@@ -1,4 +1,4 @@
-/* /api/board, run by Cloudflare Pages: the public World board. GET gives the best of this week or of all time, POST puts a player's results on it, DELETE takes all of them off.
+/* /api/board, run by Cloudflare Pages: the public World board. GET gives the best of this week or of all time, POST puts a player's results on it, DELETE takes all of them off, or moves them to another key of the same player.
    Needs the D1 database bound as DB, whose tables create themselves, and the secret TICKET_KEY. Only players who have joined the board send anything.
    The key is made on the player's device, stored only as a hash, and never given to anyone. It has nothing to do with the id of the play statistics, so the two cannot be put together. */
 
@@ -10,8 +10,10 @@ import { BOARD_KEY, DAY, type Database, fromGame, readBody, readTicket, reply, r
 interface Context { request: Request; env: { DB?: Database; TICKET_KEY?: string } }
 
 const MAX_BODY = 500;
-/** Results accepted in a day, from everyone together. Each writes about 12 rows, with taking it off again; with the statistics and the saves that stays under the 100,000 of Cloudflare's free plan. */
-const DAILY = 800;
+/** Results accepted in a day, from everyone together. Each writes about 12 rows, with taking it off again; with the moves, the statistics and the saves that stays under the 100,000 of Cloudflare's free plan. */
+const DAILY = 700;
+/** Moves in a day, from everyone together. Each writes up to about 40 rows. */
+const MOVES = 30;
 /** Days that a player stays on the board after the last message; the game sends one a month to those who still play. */
 const KEPT = 365;
 /** How long a ticket is good for, in ms: a long run with pauses, or a result that could not be sent at once. */
@@ -87,17 +89,32 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   return new Response(null, { status: 204 });
 }
 
-/** Has no daily limit, so that leaving always works. It writes nothing for an unknown key, and what it erases was counted when it was sent. */
+/** Moves what `from` has to `into`, where the better one of two results stays. Whoever is hidden stays hidden. */
+const move = (db: Database, from: string, into: string) => [
+  db.prepare(`INSERT INTO board_players (id, name, country, hidden, day) SELECT ?2, name, country, hidden, day FROM board_players WHERE id = ?1
+    ON CONFLICT (id) DO UPDATE SET hidden = MAX(hidden, excluded.hidden), day = MAX(day, excluded.day)`).bind(from, into),
+  db.prepare(`INSERT INTO board (player, mode, week, value, wave, at) SELECT ?2, mode, week, value, wave, at FROM board WHERE player = ?1
+    ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at WHERE excluded.value > value`).bind(from, into),
+];
+/** Takes a player off the board. With `into`, another key, the results go there first: two devices that were on the board have been linked.
+    Leaving has no daily limit, so that it always works. It writes nothing for an unknown key, and what it erases was counted when it was sent. */
 export async function onRequestDelete({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   const { DB } = env;
   if (!DB) return reply(503, { error: 'not configured' });
   const body = await readBody(request, MAX_BODY);
   if (body instanceof Response) return body;
-  if (typeof body.key !== 'string' || !BOARD_KEY.test(body.key)) return reply(400, { error: 'bad request' });
+  const { key, into } = body;
+  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (into !== undefined && (typeof into !== 'string' || !BOARD_KEY.test(into) || into === key))) return reply(400, { error: 'bad request' });
   try {
-    const id = await boardId(body.key);
-    await run(DB, [DB.prepare('DELETE FROM board WHERE player = ?').bind(id), DB.prepare('DELETE FROM board_players WHERE id = ?').bind(id)]);
+    const id = await boardId(key), moves: ReturnType<typeof move> = [];
+    if (into !== undefined) {
+      const [known] = await run(DB, [DB.prepare('SELECT id FROM board_players WHERE id = ?').bind(id)]);
+      if (!known.results.length) return new Response(null, { status: 204 });
+      if (!await takePlace(DB, 'board-move', MOVES)) return reply(429, { error: 'daily limit' });
+      moves.push(...move(DB, id, await boardId(into)));
+    }
+    await run(DB, [...moves, DB.prepare('DELETE FROM board WHERE player = ?').bind(id), DB.prepare('DELETE FROM board_players WHERE id = ?').bind(id)]);
   } catch (e) {
     console.error('board', e);
     return reply(502, { error: 'database' });

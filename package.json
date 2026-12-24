@@ -7,9 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsc -p tests && playwright test",
-    "test:fast": "tsc -p tests && playwright test -c playwright.fast.config.ts",
-    "test:unit": "playwright test --project=unit"
+    "test": "tsc -p tests && node tests/run.ts",
+    "test:fast": "tsc -p tests && node tests/run.ts -c playwright.fast.config.ts",
+    "test:unit": "node tests/run.ts --project=unit"
   },
   "dependencies": {
     "three": "^0.188.0"

@@ -8,7 +8,7 @@ import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, weekOf 
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
-   Leaving, in the options or here, erases the player's lines there; so does starting over.
+   Leaving, in the options or here, erases the player's lines there; so does starting over. When the sync brings the lines of another device, those of this one are added to them.
    The game never waits for this: what could not be sent now goes the next time. */
 
 const KEY = 'wafer-games.board';
@@ -23,12 +23,14 @@ type Told = {
   sent: Partial<Record<BoardMode, [number, number]>>;
   /** Results that did not get through yet. */
   waiting: Partial<Record<BoardMode, Played>>;
+  /** The key that is to get the results of `key`, if any; see `carryOver`. */
+  into: string;
 };
-const nothing = (key = ''): Told => ({ key, profile: '', sent: {}, waiting: {} });
+const nothing = (key = ''): Told => ({ key, profile: '', sent: {}, waiting: {}, into: '' });
 let told = nothing();
 try {
-  const { key, profile, sent, waiting } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
-  if (typeof key === 'string') told = { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting) };
+  const { key, profile, sent, waiting, into } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
+  if (typeof key === 'string') told = { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting), into: typeof into === 'string' ? into : '' };
 } catch { /* blocked or damaged storage: the name is sent once more */ }
 function remember(next: Partial<Told>) {
   told = { ...told, ...next };
@@ -69,12 +71,32 @@ export function record(mode: BoardMode, entry: Entry) {
   }).catch(() => { /* the old lines could not be erased; the next run counts again */ });
 }
 
-/** Erases the lines of a key that is no longer used. */
+/** Sends a result, or only the name and the flag; returns whether it was accepted. */
+async function post(key: string, result: { mode: BoardMode } & Played | null) {
+  const { name, country } = settings, answer = await send('POST', { key, name, country, result });
+  // 400: it will not be accepted the next time either.
+  if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
+  return answer.ok;
+}
+/** To be called when the sync has brought another key than `was`: the results of this device are the same player's, so they go to the new lines. In every other case a key that is no longer used takes its results with it. */
+export function carryOver(was: string) {
+  const { board } = settings;
+  if (was && board && was !== board && was === (told.into || told.key)) remember({ into: board });
+}
+/** Erases the lines of a key that is no longer used, or moves them to the one that has taken its place. */
 async function forget() {
-  if (!told.key) return;
-  const answer = await send('DELETE', { key: told.key });
+  const { key } = told, moving = () => !!told.into && told.into === settings.board;
+  if (!key) return;
+  // Their tickets are for the old key.
+  if (moving()) for (const mode of BOARDS) {
+    const played = told.waiting[mode];
+    if (played) await post(key, { mode, ...played });
+  }
+  const into = moving() ? told.into : '';
+  const answer = await send('DELETE', into ? { key, into } : { key });
   if (!answer.ok) throw new Error(`board ${answer.status}`);
-  remember(nothing());
+  // Knows the new key at once, so that its lines are erased if the player has left meanwhile.
+  if (told.key === key) remember(nothing(into));
 }
 async function level() {
   await storing;
@@ -84,25 +106,20 @@ async function level() {
   // The month, so that the server hears once a month from those who still play, and keeps them.
   const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7)]);
   if (told.key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
-  const post = async (result: { mode: BoardMode } & Played | null) => {
-    const answer = await send('POST', { key, name, country, result });
-    if (settings.board !== key) return false;
-    // 400: it will not be accepted the next time either.
-    if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
-    if (answer.ok || !result) remember({ profile });
-    return answer.ok;
-  };
   for (const mode of BOARDS) {
     const played = told.waiting[mode];
     if (!played) continue;
-    const taken = await post({ mode, ...played });
+    const taken = await post(key, { mode, ...played });
     if (settings.board !== key) return;
+    if (taken) remember({ profile });
     // A better one may have come in meanwhile.
     const waiting = { ...told.waiting };
     if (waiting[mode] === played) delete waiting[mode];
     remember({ waiting, ...(taken && { sent: { ...told.sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
   }
-  if (told.profile !== profile) await post(null);
+  if (told.profile === profile) return;
+  await post(key, null);
+  if (settings.board === key) remember({ profile });
 }
 /** Puts the player on the board, or takes them off it; returns whether the server knows. */
 export function setBoard(on: boolean) {
