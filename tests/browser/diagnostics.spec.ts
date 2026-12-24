@@ -14,6 +14,18 @@ async function listen(page: Page, real = true) {
   return sent;
 }
 
+/** Time played is measured by the real clock, and less than a second is not sent. Waits for the frames that count (see `clock` in diagnostics.ts) and not for a fixed time, as the page may stand still after a game was played at full speed. */
+const playForReal = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let played = 0, last = 0;
+  requestAnimationFrame(function frame(now) {
+    const gap = last ? now - last : 0;
+    last = now;
+    if (gap <= 1000) played += gap;
+    if (played < 1300) requestAnimationFrame(frame);
+    else done();
+  });
+}));
+
 test('a visit, the mode, a finished run and the time played are reported', async ({ page }) => {
   const sent = await listen(page);
   const find = (name: string, mode?: string) => sent.find((e) => e.name === name && (!mode || e.mode === mode));
@@ -30,7 +42,7 @@ test('a visit, the mode, a finished run and the time played are reported', async
   expect(run.state).toMatchObject({ score: end.score, upgrades: [] });
   expect(run.state.badges).toContain('first');
 
-  await page.waitForTimeout(1500); // Time played is measured by the real clock.
+  await playForReal(page);
   await page.click('#pause');
   await page.click('#play-practice');
   await expect.poll(() => find('time', 'defense')?.data.seconds).toBeGreaterThan(0);
@@ -77,7 +89,7 @@ test('a finished lot, throws in Practice and errors are reported', async ({ page
   }
   const thrown = await page.evaluate(() => (window as any).practice.state.thrown);
   expect(thrown).toBeGreaterThan(0);
-  await page.waitForTimeout(1500);
+  await playForReal(page);
   await page.click('#pause');
   await page.click('#play-olympics');
   await expect.poll(() => sent.find((e) => e.name === 'time' && e.mode === 'practice')?.data.thrown).toBe(thrown);
@@ -109,7 +121,7 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
     }
     return tossed;
   });
-  await page.waitForTimeout(1500); // Time played is measured by the real clock.
+  await playForReal(page);
   await page.click('#pause');
   const { kills } = await page.evaluate(() => (window as any).game.state);
   expect(defense.explosive).toBeGreaterThan(0);
@@ -128,7 +140,7 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
       for (let k = 0; k < 8; k++) await null;
     }
   });
-  await page.waitForTimeout(1500);
+  await playForReal(page);
   await page.click('#pause');
   await page.click('#play-practice');
   await expect.poll(() => time('olympics')).toMatchObject({ silicon: 8, injured: 2 });
@@ -158,7 +170,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
       modes: [{ mode: 'defense', players: 35, plays: 80, seconds: 30000 }, { mode: 'olympics', players: 12, plays: 15, seconds: 4000 }],
       runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5 }, { wave: 4, runs: 40 }],
       lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: 50, closed: 20 }],
-      counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, bonked: 1540, injured: 4 }],
+      counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, taiko: 6, bonked: 1540, injured: 4 }],
       badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }],
       devices: [{ touch: 0, players: 10, slow: 0, fps: 60 }, { touch: 1, players: 30, slow: null, fps: null }],
       countries: [{ country: 'IL', players: 38 }, { country: '', players: 2 }], shares: [{ way: 'whatsapp', times: 6 }],

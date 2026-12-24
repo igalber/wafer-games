@@ -132,7 +132,7 @@ function drawRuns() {
 }
 
 const dialog = $('scores') as HTMLDialogElement;
-const tabs = [$('tab-best'), $('tab-runs')];
+const tabs = [$('tab-best'), $('tab-runs'), $('tab-world')];
 function show(tab: HTMLElement) {
   for (const t of tabs) {
     const on = t === tab;

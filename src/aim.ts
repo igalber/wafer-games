@@ -176,6 +176,28 @@ export function headingOf(dx: number, dy: number) {
   return p ? THREE.MathUtils.clamp(Math.atan2(p.x, -p.z), -MAX_YAW, MAX_YAW) : 0;
 }
 
+const LINE = 24;
+/** Like the line of `makeAimLine`, for a wafer that sets off at `bend` from the straight way to a target at this distance. */
+export function makeCurve() {
+  const geo = new THREE.PlaneGeometry(1, 1, 1, LINE);
+  const line = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x35c9f0, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  line.visible = line.frustumCulled = false;
+  const set = (bend: number, distance: number) => {
+    const at = geo.attributes.position;
+    for (let i = 0; i <= LINE; i++) {
+      const turned = 2 * bend * (i / LINE), radius = bend ? distance / (2 * Math.sin(bend)) : 0;
+      const way = bend - turned;
+      const x = bend ? radius * (Math.cos(way) - Math.cos(bend)) : 0, z = bend ? -radius * (Math.sin(bend) - Math.sin(way)) : -distance * (i / LINE);
+      for (const side of [0, 1]) {
+        const off = (side - 0.5) * 0.35;
+        at.setXYZ(i * 2 + side, x + Math.cos(way) * off, 0.05, z + Math.sin(way) * off);
+      }
+    }
+    at.needsUpdate = true;
+  };
+  return { line, set };
+}
+
 /** Shows where a swipe will send the wafer. */
 export function makeAimLine() {
   const line = new THREE.Mesh(

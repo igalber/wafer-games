@@ -10,7 +10,7 @@ const panel = $('tree'), web = $('web'), world = $('world'), links = $('links'),
 const buy = $('buy') as HTMLButtonElement;
 
 /** Tracks that bring something new to do or to throw, rather than better numbers. */
-const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
+const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'taiko', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
 const ROMAN = ['', '', ' II', ' III', ' IV'];
 
 /* ---------- Layout: rings around the first node, each branch getting room for what grows out of it ---------- */

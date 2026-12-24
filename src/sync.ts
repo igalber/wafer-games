@@ -1,4 +1,5 @@
 import { achievements, adoptAchievements } from './achievements';
+import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
 import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
@@ -149,9 +150,10 @@ const say = (text: string) => { status.textContent = text; };
 function show() {
   $('sync-off').hidden = !!link;
   $('sync-linked').hidden = !link;
+  $('sync-paste').hidden = !!link || !installed;
   $('sync-ways').hidden = false;
   $('sync-sure').hidden = true;
-  $('reset-synced').hidden = !link;
+  $('reset-synced').hidden = $('erase-synced').hidden = !link;
 }
 function forget() {
   setLink(null);
@@ -181,6 +183,15 @@ button('sync-on', async () => {
     say(problem(e, 'The link could not be created. Check the connection and try again.'));
   }
 });
+// An installed app has no address bar, and on iPhones links open in the browser, which has its own progress.
+$('sync-paste').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const field = $('sync-link') as HTMLInputElement, key = keyIn(/#.*/.exec(field.value.trim())?.[0] ?? '');
+  if (!key) return say('This is not a sync link.');
+  field.value = '';
+  say('');
+  void open(key);
+});
 button('sync-leave', () => {
   forget();
   say('This device no longer syncs. The link still works on the others.');
@@ -200,6 +211,15 @@ button('sync-erase', async () => {
     say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
   }
 });
+/** Erases the save on the server, if there is one; returns whether that worked. */
+export async function eraseLink() {
+  if (!link) return true;
+  try {
+    await ask('DELETE', { id: (await cached(link.key)).id });
+    forget();
+    return true;
+  } catch { return false; }
+}
 const address = () => linkTo(SITE_URL, link!.key);
 shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own devices:', async (text) => {
   // The share sheet of a phone hands the link to WhatsApp itself, and not to a web address on the way.
@@ -275,9 +295,9 @@ async function open(key: string) {
     const s = save.save;
     const row = (what: string, there: string | number, here: string | number): [string, string, string] => [what, String(there), String(here)];
     await question('Load this save?',
-      `This device will sync with it. The best of both is kept, with the options and name from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
+      `This device will sync with it. The best of both is kept, with the options and nickname from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
       ['', 'In the link', 'Here'],
-      row('Player name', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
+      row('Nickname', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
       row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),
       row('Upgrades', s.owned.length, progress.count),
       row('Achievements', s.done.length, achievements.earned.length),
@@ -295,7 +315,8 @@ $('join-yes').addEventListener('click', () => {
   if (!offer) return;
   const { key, version, save } = offer;
   dialog.close();
-  adoptSettings(save.settings);
+  // Whoever is on the World board stays there, unless the link brings other lines or was left later.
+  adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   // What the others have is counted as theirs; only what this device has on top of it is added.
   setLink({ key, device: newDevice(), era: save.era, others: save.devices });
   known = { version, save };

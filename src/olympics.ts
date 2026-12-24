@@ -3,6 +3,7 @@ import { AT, award } from './achievements';
 import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
+import { begin, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { Crew } from './crew';
 import { count, track } from './diagnostics';
@@ -145,6 +146,7 @@ function newLot() {
   total = lotBest = lotInjured = 0;
   left = LOT;
   lotRecord = false;
+  begin('olympics', true);
   refresh();
   next();
 }
@@ -221,6 +223,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   } else {
     lotBest = Math.max(lotBest, d);
     scores.addThrow(d);
+    recordForBoard('olympics', [Math.round(d * 100) / 100]);
     if (d > AT.metres) award('die-shot');
   }
   const record = !victim && d > best && !progress.cheating;
@@ -250,6 +253,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   }
   view('load');
   state = 'done';
+  void updateBoard();
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
   if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
@@ -315,6 +319,7 @@ function fly(dt: number) {
     p.y = 0.03;
     void smash(new THREE.Vector3(0, 1, 0), 'Shattered on the floor');
   } else if (p.y >= CEILING - 0.1) {
+    award('z-max');
     void smash(new THREE.Vector3(0, -1, 0), 'Hit the ceiling. Try a shorter swipe');
   } else if (Math.abs(p.x) > HALF_WIDTH - WAFER_R && p.z < -9) {
     void smash(new THREE.Vector3(-Math.sign(p.x), 0, 0), 'Hit a tool. Swipe straighter');

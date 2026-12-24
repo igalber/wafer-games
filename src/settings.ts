@@ -1,3 +1,4 @@
+import { acceptCountry } from './countries';
 import { acceptName } from './names';
 
 /* What the player sets in the options. Saved apart from the progress, so that a reset keeps it. */
@@ -14,6 +15,10 @@ export const settings = {
   camera: 'auto' as CameraId,
   /** Empty if the player gave none. Typed by a person, maybe by another one: only ever show it as text. The rules are in names.ts. */
   name: '',
+  /** The code of the flag, or empty; see countries.ts. */
+  country: '',
+  /** The key of the player's lines on the World board, empty for those who are not on it. Here, so that synced devices have the same lines. Whoever has it can change them, so it goes only to api/board. */
+  board: '',
 };
 type Settings = typeof settings;
 const KEYS = Object.keys(settings) as (keyof Settings)[];
@@ -22,11 +27,13 @@ let times: Partial<Record<keyof Settings, number>> = {};
 
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
-  const { volume, hideTips, camera, name } = saved;
+  const { volume, hideTips, camera, name, country, board } = saved;
   if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
   if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
   if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
   if (typeof name === 'string') settings.name = acceptName(name);
+  if (typeof country === 'string') settings.country = acceptCountry(country);
+  if (typeof board === 'string') settings.board = /^[\w-]{22}$/.test(board) ? board : '';
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ ...settings, times })); } catch { /* storage may be blocked */ }
@@ -38,6 +45,9 @@ export function change<K extends keyof Settings>(key: K, value: Settings[K]) {
   times[key] = Math.max(Date.now(), (times[key] ?? 0) + 1); // Later than before, whatever the clock says.
   save();
 }
+
+/** Whether the player has ever joined or left the World board. */
+export const boardChosen = () => !!times.board;
 
 /** All of them, each with the time it was changed, as the sync has them. */
 export const settingsNow = () => Object.fromEntries(KEYS.map((k) => [k, [settings[k], times[k] ?? 0] as [Settings[typeof k], number]]));

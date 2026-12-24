@@ -1,5 +1,7 @@
 /* A comic page: ink outlines, halftone, stickers and speech bubbles. Bangers shouts, Rubik is for everything to be read. */
 @font-face { font-family: Bangers; src: url(fonts/bangers.woff2) format('woff2'); font-display: swap; }
+/* Only the flags of countries, and only loaded once one is shown. */
+@font-face { font-family: Flags; src: url(fonts/flags.woff2) format('woff2'); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
 @font-face { font-family: Rubik; font-weight: 500; src: url(fonts/rubik-500.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Rubik; font-weight: 700; src: url(fonts/rubik-700.woff2) format('woff2'); font-display: swap; }
 :root {
@@ -41,7 +43,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
   & span { color: #fff; font-size: 14px; }
   & b { font-size: 27px; }
 }
-#top { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 62px); left: 12px; right: 12px; display: grid; justify-items: center; gap: 8px; }
+#top { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 62px); left: 12px; right: 12px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
 #bonks { position: relative; width: min(300px, 100%); height: 38px; border: 4px solid var(--ink); border-radius: 4px; background: #fff; transform: skewX(-12deg); box-shadow: 4px 4px 0 var(--ink); }
 #bonks div { position: absolute; inset: 0; overflow: hidden; }
 #bonks i { display: block; height: 100%; background: var(--dots), var(--yellow); border-right: 4px solid var(--ink); transform-origin: left; transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -51,13 +53,14 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #boss div { height: 22px; margin-top: 4px; border: 4px solid var(--ink); border-radius: 4px; background: #fff; overflow: hidden; transform: skewX(-12deg); }
 #boss i { display: block; height: 100%; background: var(--dots), var(--red); border-right: 4px solid var(--ink); transform-origin: left; transition: transform 0.15s; }
 /* Which FOUP comes next. */
-#lots { display: flex; gap: 8px; }
-#lots button { position: relative; width: 70px; height: 54px; padding: 0; overflow: hidden; border: 4px solid var(--ink); border-radius: 5px; background: var(--dots), var(--c); color: var(--ink); pointer-events: auto; touch-action: manipulation; }
+#lots { display: flex; gap: 8px; max-width: 100%; }
+#lots button { position: relative; flex: 0 1 auto; min-width: 0; width: 70px; height: 54px; padding: 0; overflow: hidden; border: 4px solid var(--ink); border-radius: 5px; background: var(--dots), var(--c); color: var(--ink); pointer-events: auto; touch-action: manipulation; }
 /* How soon the next one is in stock. */
 #lots i { position: absolute; inset: auto 0 0; height: 5px; background: var(--ink); transform-origin: left; transform: scaleX(var(--charge, 0)); }
 #lots :is(b, span) { position: relative; display: block; }
 #lots b { font: 400 23px/1 var(--shout); }
 #lots span { font-size: 13px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+#lots:not(:has([hidden])) span { font-size: min(13px, 3vw); }
 #lots button:disabled { cursor: default; background: #c6d0d6; }
 #lots [aria-pressed=true] { box-shadow: 0 0 0 4px var(--yellow); }
 /* A port is empty, and this is the best FOUP for it. */
@@ -86,6 +89,16 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #hint:empty, .no-tips :is(#hint, #swipe) { display: none; }
 #swipe { position: absolute; left: 50%; bottom: 190px; width: 4px; height: 24vh; margin-left: -2px; border-radius: 2px; background: #ffffff2e; }
 #swipe i { position: absolute; left: -11px; bottom: 0; width: 26px; height: 26px; border-radius: 50%; background: #ffc247; animation: swipe 1.5s ease-in infinite; }
+
+/* What the zombies behind the menu think. `--tail` is where the head is, from the left edge of the bubble. */
+#thoughts p { position: absolute; translate: 0 -100%; width: max-content; max-width: 190px; margin: 0; padding: 10px 16px; border: 4px solid var(--ink); border-radius: 26px; background: #fff; color: var(--ink); text-align: center; text-wrap: balance; font-size: 17px; font-weight: 700; line-height: 1.2; transform-origin: var(--tail) calc(100% + 34px); animation: think 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  &::before, &::after { content: ''; position: absolute; box-sizing: border-box; border: 4px solid var(--ink); border-radius: 50%; background: #fff; translate: -50%; }
+  &::before { left: var(--tail); top: calc(100% + 7px); width: 24px; height: 19px; }
+  &::after { left: calc(var(--tail) + 4px); top: calc(100% + 29px); width: 15px; height: 13px; }
+}
+#thoughts .gone { opacity: 0; transition: opacity 0.3s; }
+@keyframes think { from { opacity: 0; transform: scale(0.3); } }
+@media (prefers-reduced-motion: reduce) { #thoughts p { animation: none; } }
 
 /* ---------- Weapons: what they do on the button, and the name on its edge ---------- */
 
@@ -151,6 +164,10 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .share :is(button, a) { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 auto; min-height: 48px; padding: 0 8px; border: 4px solid var(--ink); border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; }
 .share svg { flex: none; width: 22px; height: 22px; }
 .share b { font-weight: inherit; }
+#menu-share { display: contents; }
+/* Installing is not sharing: a line stands between them. */
+#install { position: relative; margin-left: 14px; }
+#install::before { content: ''; position: absolute; left: -17px; top: -2px; bottom: -2px; width: 4px; border-radius: 2px; background: var(--ink); }
 #open-tfs { flex: none; }
 .panel #about { margin: 0; text-align: right; font-size: 13px; }
 .panel #privacy { margin: 10px 0 0; font-size: 12px; }
@@ -158,10 +175,14 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #share-picture { display: block; width: min(100%, 52vh); aspect-ratio: 1; margin: 14px auto; border: 4px solid var(--ink); border-radius: 6px; }
 #share-hint { margin: 0; font-size: 15px; }
 
+#install-how { width: min(440px, calc(100% - 24px)); }
+#install-how ol { margin: 18px 0; padding-left: 24px; font-size: 18px; line-height: 1.6; }
+#install-how p:last-child { margin-bottom: 0; }
+
 /* ---------- Achievements ---------- */
 
 #scores { width: min(640px, calc(100% - 24px)); }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
+.tabs { display: grid; grid-auto-flow: column; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
 .tabs button { min-height: 48px; border: 4px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #f0d79a; color: #3a2f14; font: 400 23px var(--shout); letter-spacing: 0.04em; }
 .tabs [aria-selected=true] { background: var(--red); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #scores h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
@@ -176,6 +197,19 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #scores-runs :is(th, td):first-child { text-align: left; }
 /* On phones the time goes under the date, and the RAM is left out. */
 @media (max-width: 480px) { .tabs button { padding: 0; font-size: 20px; } #scores-runs table { font-size: 15px; } #scores-runs :is(th, td) { padding: 7px 5px; } #scores-runs td:first-child { white-space: pre; } #scores-runs :is(th, td):nth-child(4) { display: none; } }
+#scores-world .picks { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+#scores-world .picks label { grid-column: auto; }
+#scores-world :is(th, td):first-child { width: 28px; text-align: left; }
+#scores-world :is(th, td):nth-child(2) { text-align: left; }
+#scores-world td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+#scores-world td:last-child { font-weight: 700; color: #b8121c; }
+#scores-world .me td { background: var(--yellow); }
+#world-out { padding-bottom: 18px; border-bottom: 4px solid var(--ink); }
+#world-in { margin-top: 18px; border-top: 4px solid var(--ink); }
+#scores #world-status { font-weight: 700; }
+#scores #world-status:empty { display: none; }
+.flag { margin-right: 6px; font-family: Flags, sans-serif; font-size: 1.25em; line-height: 1; }
+.panel a { color: inherit; font-weight: 700; }
 #badges { width: min(900px, calc(100% - 24px)); }
 #badges-locked { margin: 14px 0 0; font-weight: 700; }
 #badges h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
@@ -211,11 +245,11 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #volume::-moz-range-track { box-sizing: border-box; height: 14px; border: 4px solid var(--ink); border-radius: 5px; background: var(--track); }
 #volume::-webkit-slider-thumb { appearance: none; width: 28px; height: 34px; margin-top: -14px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
 #volume::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 34px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
-#hide-tips { appearance: none; position: relative; flex: none; width: 62px; height: 34px; margin: 0; border: 4px solid var(--ink); border-radius: 5px; background: #a9b7c0; cursor: pointer; }
-#hide-tips::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
-#hide-tips:checked { background: var(--red); }
-#hide-tips:checked::before { translate: 32px; }
-#options label[for=hide-tips] { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
+#options [role=switch] { appearance: none; position: relative; flex: none; width: 62px; height: 34px; margin: 0; border: 4px solid var(--ink); border-radius: 5px; background: #a9b7c0; cursor: pointer; }
+#options [role=switch]::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
+#options [role=switch]:checked { background: var(--red); }
+#options [role=switch]:checked::before { translate: 32px; }
+#options label:has(+ [role=switch]) { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
 .picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .picks label { position: relative; grid-column: span 2; cursor: pointer; }
 .picks label:nth-child(n + 4) { grid-column: span 3; }
@@ -223,11 +257,25 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .picks span { display: grid; place-items: center; min-height: 44px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; font: 400 20px/1 var(--shout); letter-spacing: 0.03em; }
 .picks :checked + span { background: var(--red); color: #fff; }
 .picks :focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Only for touch devices, as the cameras are for a phone held upright. */
+@media not all and (pointer: coarse) { #options fieldset { display: none; } }
 .entry { display: flex; gap: 8px; margin-top: 6px; }
 .entry .corner { flex: none; }
-#options :is(#code, #name) { flex: 1; width: 0; min-height: 44px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; }
+#options :is(#code, #name, #sync-link) { flex: 1; width: 0; min-height: 44px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; }
 #code { text-transform: uppercase; }
-#name::placeholder { color: #5b6872; font-weight: 500; }
+:is(#name, #sync-link)::placeholder { color: #5b6872; font-weight: 500; }
+/* The list lies unseen over the flag, as no system shows a flag in the closed list alike. */
+.country { position: relative; flex: none; width: 62px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
+.country span { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 15px; font-weight: 700; }
+.country .flag { font-size: 30px; }
+.country select { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; font-size: 16px; cursor: pointer; }
+.country:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+#options #name-seen { margin: 6px 0 0; font-size: 14px; }
+#options #on-world-about { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
+#options #world-told { flex-basis: 100%; margin: 6px 0 0; font-weight: 700; }
+#options #world-told:empty { display: none; }
+#options #erase-status { margin: 10px 0 0; font-weight: 700; }
+#options #erase-status:empty { display: none; }
 #options #code-status { min-height: 1.35em; margin: 6px 0 0; }
 #options .secondary { margin-top: 0; }
 #options .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -239,6 +287,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #options #sync-title { margin-bottom: 6px; }
 #sync-share { margin: 0 0 10px; }
+#sync-paste { margin-top: 14px; }
 #options :is(#sync-status, #name-status) { margin: 10px 0 0; font-weight: 700; }
 #options :is(#sync-status, #name-status):empty { display: none; }
 #options #name-status { margin-top: 6px; color: #a30f18; }
@@ -396,6 +445,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 @media (min-width: 701px) and (max-height: 520px) {
   #bonks, #boss { width: 220px; }
   #lots { gap: 4px; }
+  #lots:not(:has([hidden])) { display: grid; grid-template-columns: auto auto; }
   #lots button { height: 40px; }
   #lots b { font-size: 15px; }
   #lots span { font-size: 12px; }
@@ -406,7 +456,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
   #menu > header div { display: flex; flex-direction: row-reverse; align-items: center; }
   #menu-name { font-size: 14px; }
   .choices button { padding-block: 10px; }
-  #menu-share span { flex-basis: auto; align-self: center; margin-right: 6px; }
+  #spread span { flex-basis: auto; align-self: center; margin-right: 6px; }
 }
 @media (min-width: 701px) and (max-height: 640px) { #cryo { left: 112px; bottom: max(24px, env(safe-area-inset-bottom)); } }
 /* On its side too: the web on the left, the offer and the start button on the right. */

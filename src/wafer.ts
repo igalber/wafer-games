@@ -115,7 +115,8 @@ const DESIGNS: Design[] = [
   { name: 'Micro LED', die: microled, w: 76, h: 76, hue: 240 },
 ];
 
-function paint(d: Design, hue: number) {
+/** band: width of the bare ring around the dies, as a share of the radius. */
+function paint(d: Design, hue: number, band = 0) {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
   const g = c.getContext('2d')!;
@@ -135,12 +136,20 @@ function paint(d: Design, hue: number) {
   d.die(dg, d.w, d.h, hue);
 
   // Step and repeat; only dies that fit fully inside the edge exclusion are printed.
-  const pw = d.w + 5, ph = d.h + 5, rMax = mid - 16;
+  const pw = d.w + 5, ph = d.h + 5, rMax = mid * (1 - band) - 16;
   const nx = Math.ceil(mid / pw), ny = Math.ceil(mid / ph);
   for (let i = -nx; i < nx; i++) for (let j = -ny; j < ny; j++) {
     const x = i * pw, y = j * ph;
     const far = Math.hypot(Math.max(Math.abs(x), Math.abs(x + pw)), Math.max(Math.abs(y), Math.abs(y + ph)));
     if (far < rMax) g.drawImage(die, mid + x + 2.5, mid + y + 2.5);
+  }
+  if (band) { // The thick rim that is left when only the middle is ground thin, with its inner edge.
+    g.strokeStyle = hsl(hue, 30, 78);
+    g.lineWidth = mid * band;
+    g.beginPath(); g.arc(mid, mid, mid * (1 - band / 2), 0, 7); g.stroke();
+    g.strokeStyle = hsl(hue, 60, 16);
+    g.lineWidth = 12;
+    g.beginPath(); g.arc(mid, mid, mid * (1 - band), 0, 7); g.stroke();
   }
   g.strokeStyle = hsl(hue, 25, 70);
   g.lineWidth = 7;
@@ -237,20 +246,21 @@ function partsOf(d: Design) {
   if (!p) parts.set(d, p = [patternedMaterial(paint(d, d.hue + shift)), silicon]);
   return p;
 }
-export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic'] as const;
+export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic', 'taiko'] as const;
 export type SpecialKind = (typeof SPECIAL_KINDS)[number];
 /** glow is strong enough to tell the kinds apart at the flat angle they are seen from. */
-const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number }> = {
+const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number; band?: number }> = {
   explosive: { label: 'Explosive wafer: throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
   ricochet: { label: 'AlTiC wafer: bounces to two more', die: photonics, hue: 315, color: 0xff9ae0, glow: 0xb0208a },
   sic: { label: 'Silicon carbide wafer: cuts through a whole line', die: nand, hue: 130, color: 0xa8ffb0, glow: 0x138a3a },
+  taiko: { label: 'TAIKO wafer: swipe a curve, and it flies one', die: sensor, hue: 195, color: 0x9fe9ff, glow: 0x0b7fa8, band: 0.2 },
 };
 const specialParts = new Map<SpecialKind, THREE.Material[]>();
 function partsOfSpecial(kind: SpecialKind) {
   let p = specialParts.get(kind);
   if (!p) {
-    const { die, hue, color, glow } = SPECIALS[kind];
-    const face = patternedMaterial(paint({ name: '', die, w: 72, h: 72, hue }, hue));
+    const { die, hue, color, glow, band } = SPECIALS[kind];
+    const face = patternedMaterial(paint({ name: '', die, w: 72, h: 72, hue }, hue, band));
     face.color.set(color);
     face.emissive.set(glow);
     face.iridescence = 0;

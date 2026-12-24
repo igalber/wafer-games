@@ -15,6 +15,8 @@ export const real = !!site && location.origin === new URL(site.content).origin;
 const on = real && !(navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl && !read(STATS_KEY);
 
 let player = '';
+/** Once the player has asked to erase everything, nothing more is sent from this page. */
+let stopped = false;
 function identify() {
   player ||= read(ID) ?? '';
   if (player) return;
@@ -30,11 +32,29 @@ export function describe(how: () => State) { state = how; }
 type Name = 'visit' | 'play' | 'time' | 'run' | 'lot' | 'share' | 'error';
 export type ModeName = 'defense' | 'olympics' | 'practice';
 export function track(name: Name, data: Record<string, string | number> = {}, mode?: ModeName) {
-  if (!on) return;
+  if (!on || stopped) return;
   identify();
   const body = JSON.stringify({ player, name, mode, data, touch: matchMedia('(pointer: coarse)').matches, state: state?.() });
   // keepalive: also gets through while the page is being closed. The game goes on whether it arrives or not.
   fetch('api/diagnostics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+
+/** Erases on the server what this browser has sent; returns whether that worked. */
+export async function eraseStats() {
+  const id = player || read(ID);
+  if (!id) return true;
+  stopped = true;
+  try {
+    const answer = await fetch('api/diagnostics', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player: id }), signal: AbortSignal.timeout(20_000) });
+    stopped = answer.ok;
+  } catch { stopped = false; }
+  return stopped;
+}
+/** Everything that the game has saved in this browser, but the owner's key, without which the owner would count as a player. */
+export function forgetAll() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('wafer-games.') && key !== STATS_KEY) localStorage.removeItem(key);
+  } catch { /* storage may be blocked: then nothing was saved */ }
 }
 
 /* ---------- Time played ---------- */
