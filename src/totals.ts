@@ -14,7 +14,7 @@ let all: { shattered: number; bonked: number } | null = null;
 export function showTotals() {
   if (!all) return;
   const now = (...what: string[]) => what.reduce((sum, k) => sum + (played[k] ?? 0), 0);
-  $('menu-shattered').textContent = text(all.shattered + now('silicon', 'explosive', 'ricochet', 'sic'));
+  $('menu-shattered').textContent = text(all.shattered + now('silicon', 'explosive', 'ricochet', 'sic', 'taiko'));
   $('menu-bonked').textContent = text(all.bonked + now('bonked'));
   $('tally').hidden = false;
 }

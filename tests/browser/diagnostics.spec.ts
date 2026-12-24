@@ -170,7 +170,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
       modes: [{ mode: 'defense', players: 35, plays: 80, seconds: 30000 }, { mode: 'olympics', players: 12, plays: 15, seconds: 4000 }],
       runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5 }, { wave: 4, runs: 40 }],
       lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: 50, closed: 20 }],
-      counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, bonked: 1540, injured: 4 }],
+      counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, taiko: 6, bonked: 1540, injured: 4 }],
       badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }],
       devices: [{ touch: 0, players: 10, slow: 0, fps: 60 }, { touch: 1, players: 30, slow: null, fps: null }],
       countries: [{ country: 'IL', players: 38 }, { country: '', players: 2 }], shares: [{ way: 'whatsapp', times: 6 }],
@@ -184,10 +184,10 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('tr', { hasText: 'First Silicon' })).toContainText('34 · 85%');
   await expect(page.locator('tr', { hasText: 'Zombie attack' })).toContainText('35 · 80× · 8.3 h');
   const tile = (name: string) => page.locator('dl div', { hasText: name }).locator('dd');
-  await expect(tile('Wafers tossed')).toHaveText('1,500');
+  await expect(tile('Wafers tossed')).toHaveText('1,506');
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
-  await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '50 · 3%']);
+  await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
   await expect(page.locator('tr', { hasText: '<img' })).toBeVisible();
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');

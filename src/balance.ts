@@ -72,15 +72,15 @@ export const HEADSHOT = 2;
 export type GuardId = 'curtain' | 'bar' | 'mat';
 export type TrackId =
   | 'port' | 'hoist' | 'auto' | 'servo' | 'toss' | 'arm' | 'align' | 'yield'
-  | 'explosive' | 'blast' | 'ricochet' | 'sic'
+  | 'explosive' | 'blast' | 'ricochet' | 'sic' | 'taiko' | 'mask' | 'taikomask'
   | 'laser' | 'xray' | 'litho' | 'cryo' | 'killall'
   | 'ionizer' | GuardId;
 /** What can be upgraded. Every node of the web adds one level to a track; gives has one line per level. about says what a new thing does, and is shown with its first level only. */
 export const TRACKS: Record<TrackId, { name: string; about?: string; gives: string[] }> = {
   port: { name: 'Load port', gives: ['2 load ports', '3 load ports', '4 load ports'] },
-  hoist: { name: 'Fast hoist', gives: ['30% faster', '60% faster', '100% faster', '140% faster'] },
+  hoist: { name: 'Fast hoist', gives: ['30% faster', '60% faster', '100% faster', '140% faster', '180% faster'] },
   auto: { name: 'Auto load', gives: ['FOUPs dock themselves', 'FOUPs also open themselves'] },
-  servo: { name: 'Arm speed', gives: ['20% faster', '40% faster', '65% faster', '100% faster', '140% faster'] },
+  servo: { name: 'Arm speed', gives: ['20% faster', '40% faster', '65% faster', '100% faster', '140% faster', '180% faster'] },
   toss: { name: 'Toss speed', gives: ['15% faster', '30% faster', '45% faster', '60% faster'] },
   arm: { name: 'Second arm', gives: ['Holds a spare wafer'] },
   align: { name: 'Aligner', gives: ['Stronger aim correction', 'Even stronger aim correction', 'Strongest aim correction'] },
@@ -89,6 +89,9 @@ export const TRACKS: Record<TrackId, { name: string; about?: string; gives: stri
   blast: { name: 'Bigger blast', gives: ['20% wider', '45% wider'] },
   ricochet: { name: 'AlTiC wafer', about: 'Bounces on to two more zombies.', gives: ['4 in a FOUP', '6 in a FOUP'] },
   sic: { name: 'Silicon carbide', about: 'Cuts through everyone in its path.', gives: ['3 in a FOUP', '5 in a FOUP'] },
+  taiko: { name: 'TAIKO wafer', about: 'Flies a curve, like your swipe.', gives: ['6 in a FOUP', '9 in a FOUP'] },
+  mask: { name: 'Reflective mask', gives: ['Silicon bounces off the floor once'] },
+  taikomask: { name: 'Reflective mask', gives: ['TAIKO bounces off the floor once'] },
   laser: { name: 'Laser beam', about: 'Burns down three zombies.', gives: ['20 s reload', '15 s reload', '11 s reload'] },
   xray: { name: 'X-ray beam', about: 'Drops everyone in the beam.', gives: ['40 s reload', 'Wider, 32 s reload', 'Widest, 24 s reload'] },
   litho: { name: 'Litho scanner', about: 'Drops all zombies, one by one.', gives: ['60 s reload', 'Twice as fast, 45 s reload'] },
@@ -101,7 +104,7 @@ export const TRACKS: Record<TrackId, { name: string; about?: string; gives: stri
 };
 
 /** Tracks that count in Zombie attack only. The rest belong to the robot and its ports, and count in every mode. */
-export const ZOMBIES_ONLY: ReadonlySet<TrackId> = new Set<TrackId>(['yield', 'explosive', 'blast', 'ricochet', 'sic', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
+export const ZOMBIES_ONLY: ReadonlySet<TrackId> = new Set<TrackId>(['yield', 'explosive', 'blast', 'ricochet', 'sic', 'taiko', 'mask', 'taikomask', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
 
 /** track and number make the id that is saved, so keep them stable. price is in GB. */
 export type WebNode = { id: string; track: TrackId; price: number; next: WebNode[] };
@@ -122,7 +125,10 @@ export const WEB = node('servo1', 8,
       node('arm1', 128, node('toss3', 192), node('servo4', 384), node('yield2', 192)),
       node('servo3', 128))),
   node('explosive1', 32,
-    node('blast1', 64),
+    node('blast1', 64,
+      node('taiko1', 96, node('taiko2', 256), node('taikomask1', 192), node('servo6', 512)),
+      node('mask1', 192),
+      node('hoist5', 512)),
     node('ricochet1', 64,
       node('ricochet2', 160),
       node('sic1', 128,
@@ -140,8 +146,8 @@ export const WEB = node('servo1', 8,
     node('align1', 64, node('ionizer1', 160), node('align3', 256), node('hoist4', 448))));
 
 /* What the levels do. Index 0 is without the upgrade. */
-export const HOIST_PACE = [1, 1.3, 1.6, 2, 2.4];
-export const SERVO_PACE = [1, 1.2, 1.4, 1.65, 2, 2.4];
+export const HOIST_PACE = [1, 1.3, 1.6, 2, 2.4, 2.8];
+export const SERVO_PACE = [1, 1.2, 1.4, 1.65, 2, 2.4, 2.8];
 export const TOSS_BOOST = [1, 1.15, 1.3, 1.45, 1.6];
 /** Largest correction to a throw, in radians. */
 export const ASSIST = [0.07, 0.12, 0.18, 0.24];
@@ -162,9 +168,13 @@ export const IONIZER = { line: -40, pace: 0.65, bossPace: 0.85 };
 export const BOSS_HIT = { laser: 9, xray: 9, litho: 12, guard: 5 };
 export const BOSS_THROW = 14;
 /** Wafers in a special FOUP. */
-export const SPECIAL_LOT: Record<SpecialKind, number[]> = { explosive: [0, 3, 4, 5], ricochet: [0, 4, 6], sic: [0, 3, 5] };
+export const SPECIAL_LOT: Record<SpecialKind, number[]> = { explosive: [0, 3, 4, 5], ricochet: [0, 4, 6], sic: [0, 3, 5], taiko: [0, 6, 9] };
+/** Hits done by a TAIKO wafer, with its thick rim. */
+export const TAIKO_HITS = 2;
+/** A wafer with a reflective mask: how fast it leaves the floor, which must not take it over a head, and what is left of its speed along it. */
+export const MASK = { up: 7, keep: 0.9 };
 /** How many zombies must drop before the next FOUP of a kind is in stock. A run starts with one of each. */
-export const RESTOCK: Record<SpecialKind, number> = { explosive: 20, ricochet: 16, sic: 20 };
+export const RESTOCK: Record<SpecialKind, number> = { explosive: 20, ricochet: 16, sic: 20, taiko: 16 };
 /** Most FOUPs of a kind that are kept in stock. */
 export const STOCK_MOST = 2;
 export const BLAST_R = [9, 10.8, 13];
