@@ -52,24 +52,27 @@ test('the tips can be hidden in every mode, and stay hidden after a reload', asy
   await expect(hint).toBeVisible();
 });
 
-test('each camera keeps the ports in view on an upright screen, and wide screens and Olympics have their own', async ({ page }) => {
+// Practice on an upright phone.
+async function practiseUpright(page: Page, owned: string[]) {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
-  const choose = async (name: string) => {
-    await page.click('#pause');
-    await page.click('#open-options');
-    await page.locator('.picks label', { hasText: name }).click();
-    await page.click('#options-close');
-    await page.click('#resume');
-  };
-  for (const owned of [[], ['servo1', 'port1']]) {
-    await save(page, { progress: { ram: 0, owned } });
-    await page.reload();
-    await loaded(page);
-    await page.click('#play-practice');
+  await open(page, { ram: 0, owned });
+  await page.click('#play-practice');
+}
+
+async function chooseCamera(page: Page, name: string) {
+  await page.click('#pause');
+  await page.click('#open-options');
+  await page.locator('.picks label', { hasText: name }).click();
+  await page.click('#options-close');
+  await page.click('#resume');
+}
+
+for (const owned of [[], ['servo1', 'port1']]) {
+  test(`each camera keeps the ports in view on an upright screen, with ${owned.length ? 'upgrades' : 'no upgrades'}`, async ({ page }) => {
+    await practiseUpright(page, owned);
     const seen = new Set<string>();
     for (const name of ['Auto', 'Overview', 'Tactical', 'Shoulder', 'Dynamic']) {
-      await choose(name);
+      await chooseCamera(page, name);
       await pass(page, 'practice', 0.1);
       const f = await framing(page, 'practice');
       expect(f.left, name).toBeGreaterThanOrEqual(0);
@@ -80,9 +83,13 @@ test('each camera keeps the ports in view on an upright screen, and wide screens
       seen.add(JSON.stringify(f));
     }
     expect(seen.size).toBe(4); // Dynamic is the overview until a wafer is aimed.
-  }
+  });
+}
 
-  // Dives in with the wafer, and comes back without it.
+test('the Dynamic camera dives in with the wafer, and comes back without it', async ({ page }) => {
+  await practiseUpright(page, ['servo1', 'port1']);
+  await chooseCamera(page, 'Dynamic');
+  await pass(page, 'practice', 0.1);
   const height = () => page.evaluate(() => (window as any).practice.camera.position.y as number);
   const above = await height();
   const step = () => page.evaluate(() => (window as any).practice.key(' '));
@@ -92,8 +99,11 @@ test('each camera keeps the ports in view on an upright screen, and wide screens
   }
   await pass(page, 'practice', 2);
   expect(await height()).toBeLessThan(above - 4);
+});
 
-  // The choice holds in Zombie attack after a reload.
+test('the chosen camera holds in Zombie attack after a reload, and wide screens and Olympics have their own', async ({ page }) => {
+  await practiseUpright(page, ['servo1', 'port1']);
+  await chooseCamera(page, 'Dynamic');
   await page.reload();
   await loaded(page);
   await page.click('#play-defense');
