@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ADVICE_UNTIL, ASSIST, bestLot, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, type LotKind, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
@@ -15,6 +15,7 @@ import { lots } from './lots';
 import { gb, progress } from './progress';
 import { scores } from './scores';
 import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { settings } from './settings';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { cancelTweens, updateTweens, wait } from './tween';
@@ -119,6 +120,28 @@ function banner(text: string) {
 }
 /** Every port stands empty, and nothing is on order. */
 const needsOrder = () => !lots.ordered && cell.stations.every((s) => s.state === 'empty');
+/** The FOUP pointed out as the best, and what it was chosen for: it changes only when that does, not with every zombie. */
+let advice: LotKind | null = null, advisedFor = '';
+function advise() {
+  if (lots.ordered || !lots.choice || !cell.has('empty') || settings.hideTips || phase === 'tree' || phase === 'over') {
+    advisedFor = '';
+    return null;
+  }
+  const next = phase === 'cleared' ? wave + 1 : wave;
+  if (next > ADVICE_UNTIL) return null;
+  const { specials } = lots;
+  const now = [next, cell.stations.filter((s) => s.state === 'empty').length, ...Object.keys(specials)].join();
+  if (now === advisedFor) return advice;
+  advisedFor = now;
+  const loaded = { silicon: 0, explosive: 0, ricochet: 0, sic: 0 };
+  const wafers = [...robot.arms.map((a) => a.wafer), ...cell.stations.flatMap((s) => (s.state === 'empty' ? [] : s.foup.slots.map((o) => o.wafer)))];
+  for (const w of wafers) if (w) loaded[w.kind ?? 'silicon']++;
+  const field = phase === 'wave'
+    ? { wave, hp: zombies.walking.filter((z) => z !== boss).map((z) => z.hp), toSpawn, boss: boss?.hp ?? 0 }
+    : { wave: next, hp: [], toSpawn: wavePlan(next).count, boss: isBossWave(next) ? bossPlan(next).hp : 0 };
+  advice = bestLot(field, loaded, specials, progress.level('blast'));
+  return advice;
+}
 function hintText() {
   if (phase === 'tree' || phase === 'over') return '';
   if (aim) return aim.weapon === 'laser' ? 'Tap a zombie: the laser takes three' : 'Tap where to fire the X-ray';
@@ -663,7 +686,7 @@ function drawHud() {
     ui.bonkBar.style.transform = `scaleX(${bonked / horde})`;
     ui.bonks.classList.toggle('done', bonked >= horde);
   }
-  lots.draw(phase !== 'tree' && phase !== 'over', cell.has('empty'));
+  lots.draw(phase !== 'tree' && phase !== 'over', advise());
   ui.boss.hidden = !boss || phase !== 'wave';
   if (boss) ui.bossBar.style.transform = `scaleX(${boss.hp / boss.most})`;
   for (const which of WEAPONS) {
