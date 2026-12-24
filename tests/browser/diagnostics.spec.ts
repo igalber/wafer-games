@@ -17,6 +17,21 @@ async function listen(page: Page, real = true) {
   return sent;
 }
 
+/**
+ * Waits until enough time played has been counted to be reported, which takes a second. The game counts by its frames and leaves out those
+ * that come more than a second after the one before, as the first one does after a script that played fast. So a fixed wait may be too short.
+ */
+const played = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let last = 0, sum = 0;
+  const frame = (now: number) => {
+    if (last && now - last <= 1000) sum += now - last;
+    last = now;
+    if (sum >= 1200) done();
+    else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}));
+
 test('a visit, the mode, a finished run and the time played are reported', async ({ page }) => {
   const sent = await listen(page);
   const find = (name: string, mode?: string) => sent.find((e) => e.name === name && (!mode || e.mode === mode));
@@ -33,7 +48,7 @@ test('a visit, the mode, a finished run and the time played are reported', async
   expect(run.state).toMatchObject({ score: end.score, upgrades: [] });
   expect(run.state.badges).toContain('first');
 
-  await page.waitForTimeout(1500); // Time played is measured by the real clock.
+  await played(page);
   await page.click('#pause');
   await page.click('#play-practice');
   await expect.poll(() => find('time', 'defense')?.data.seconds).toBeGreaterThan(0);
@@ -80,7 +95,7 @@ test('a finished lot, throws in Practice and errors are reported', async ({ page
   }
   const thrown = await page.evaluate(() => (window as any).practice.state.thrown);
   expect(thrown).toBeGreaterThan(0);
-  await page.waitForTimeout(1500);
+  await played(page);
   await page.click('#pause');
   await page.click('#play-olympics');
   await expect.poll(() => sent.find((e) => e.name === 'time' && e.mode === 'practice')?.data.thrown).toBe(thrown);
@@ -112,7 +127,7 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
     }
     return tossed;
   });
-  await page.waitForTimeout(1500); // Time played is measured by the real clock.
+  await played(page);
   await page.click('#pause');
   const { kills } = await page.evaluate(() => (window as any).game.state);
   expect(defense.explosive).toBeGreaterThan(0);
@@ -131,7 +146,7 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
       for (let k = 0; k < 8; k++) await null;
     }
   });
-  await page.waitForTimeout(1500);
+  await played(page);
   await page.click('#pause');
   await page.click('#play-practice');
   await expect.poll(() => time('olympics')).toMatchObject({ silicon: 8, injured: 2 });
