@@ -303,9 +303,9 @@ test('Olympics', async ({ page }) => {
   const lot = (hurt: number, power: number) => page.evaluate(async ({ hurt, power }) => {
     const o = (window as any).olympics;
     let thrown = 0;
-    if (o.state.state === 'done') o.key(' ');
+    if (o.state.state === 'done') o.autoStep();
     for (let i = 0; i < 20000 && !(thrown && o.state.state === 'done'); i++) {
-      if (o.state.state === 'port' && i % 6 === 0) o.key(' ');
+      if (o.state.state === 'port' && i % 6 === 0) o.autoStep();
       if (o.state.state === 'held') {
         thrown++;
         void o.toss(power, 0.75, 0);
@@ -341,7 +341,7 @@ async function practise(page: Page, throws: (number | null)[]) {
         const { position } = d.mesh;
         d.struck = (_: unknown, at: any) => want !== null && at.z < position.z;
       }
-      if (i % 6 === 0) g.key(' ');
+      if (i % 6 === 0) g.autoStep();
       g.update(1 / 30);
       for (let k = 0; k < 8; k++) await null;
     }
