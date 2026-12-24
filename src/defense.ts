@@ -605,7 +605,7 @@ $('over-share').addEventListener('click', () => void shareResult({
   eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9),
 }, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`));
 
-/** The next sensible step: toss at the nearest zombie, or move a FOUP along. */
+/** The next sensible step, for scripts: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
   if (aim) {
     shoot();
@@ -619,15 +619,6 @@ function autoStep() {
   }
   if (cell.step()) return;
   if (!lots.ordered && cell.has('empty')) lots.orderAny();
-}
-function key(k: string) {
-  if (phase === 'over' || phase === 'tree') return;
-  if (k === '1') fire('laser');
-  else if (k === '2') fire('xray');
-  else if (k === '3') fire('litho');
-  else if (k === '4') fire('cryo');
-  else if (k === '5') fire('killall');
-  else if (k === ' ' || k === 'Enter') autoStep();
 }
 
 /* ---------- Loop ---------- */
@@ -683,7 +674,7 @@ function drawHud() {
 }
 
 export const defense: Mode = {
-  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel, key,
+  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel,
   between: () => phase === 'tree' || phase === 'over',
   renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
 };

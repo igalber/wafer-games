@@ -74,16 +74,15 @@ export async function loaded(page: Page) {
 }
 
 /**
- * Plays a mode faster than real time: presses the "next step" key every few frames until the given element shows, or the time is up.
+ * Plays a mode faster than real time: takes the next step every few frames until the given element shows, or the time is up.
  * Returns the seconds played.
  */
 export const play = (page: Page, mode: 'game' | 'olympics', until: string, seconds: number) => page.evaluate(async ({ mode, until, seconds }) => {
   const g = (window as any)[mode];
-  const step = () => (mode === 'game' ? g.autoStep() : g.key(' '));
   const shown = () => !document.querySelector<HTMLElement>(until)!.hidden;
   let t = 0;
   for (let i = 0; t < seconds && !shown(); i++, t += 1 / 30) {
-    if (i % 6 === 0) step();
+    if (i % 6 === 0) g.autoStep();
     g.update(1 / 30);
     for (let k = 0; k < 8; k++) await null; // Lets the sequences advance.
   }

@@ -72,7 +72,7 @@ test('a finished lot, throws in Practice and errors are reported', async ({ page
   await page.click('#pause');
   await page.click('#play-practice');
   for (let i = 0; i < 12; i++) {
-    await page.evaluate(() => (window as any).practice.key(' '));
+    await page.evaluate(() => (window as any).practice.autoStep());
     await pass(page, 'practice', 2);
   }
   const thrown = await page.evaluate(() => (window as any).practice.state.thrown);
@@ -121,7 +121,7 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
     const o = (window as any).olympics;
     // The first two wafers meet someone on their way; everyone else keeps clear.
     for (let i = 0; i < 20000 && o.state.state !== 'done'; i++) {
-      if (o.state.state === 'port' && i % 6 === 0) o.key(' ');
+      if (o.state.state === 'port' && i % 6 === 0) o.autoStep();
       if (o.state.state === 'held') void o.toss(0.6, 0.75, 0);
       o.crew.working.forEach((p: any, n: number) => { p.root.position.x = 100; if (!n && o.state.injured < 2) p.root.position.set(0, 0, -12); });
       o.update(1 / 30);
