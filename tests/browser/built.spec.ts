@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { drawn, expect, open, test } from './game';
+import type { Page } from '@playwright/test';
+import { drawn, expect, loaded, open, test } from './game';
 
 /** What Cloudflare Pages sends with every file; the server of the tests does not know this file. */
 const HEADERS = Object.fromEntries([...readFileSync('public/_headers', 'utf8').matchAll(/^ +([\w-]+): (.+)$/gm)].map(([, name, value]) => [name.toLowerCase(), value]));
@@ -67,4 +68,57 @@ test('the security headers allow the picture of a result, a report, a sync link 
     const sent = await fetch('https://example.com/').then(() => 'sent', () => 'blocked');
     return [(window as any).foreign, sent];
   })).toEqual([undefined, 'blocked']);
+});
+
+/** Waits until the service worker has stored the game. */
+const kept = (page: Page) => page.evaluate(async () => { await navigator.serviceWorker.ready; });
+
+test('the game can be played offline once it has been opened', async ({ page, context }) => {
+  await open(page);
+  await kept(page);
+  await context.setOffline(true);
+  page.removeAllListeners('console'); // The counters of all players cannot be loaded, which is logged as an error.
+  await page.goto('/?from=home');
+  await loaded(page);
+  expect(await page.evaluate(() => document.fonts.ready.then((all) => [...all].filter((f) => f.status === 'loaded').map((f) => f.family)))).toEqual(expect.arrayContaining(['Bangers', 'Rubik']));
+  await page.click('#play-defense');
+  await expect(page.locator('#wave')).toBeVisible();
+  await drawn(page);
+});
+
+test('the service worker never shows an old version while online, and leaves other pages alone', async ({ page, context }) => {
+  await open(page);
+  await kept(page);
+  const stored = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname)))).flat());
+  expect(stored).toContain('/');
+  expect(stored.filter((path) => path !== '/' && !path.startsWith('/assets/'))).toEqual([]);
+  expect(stored.filter((path) => path.includes('stats'))).toEqual([]);
+  // Requests of the worker only pass the routes of the context.
+  await page.unrouteAll();
+  await context.route((url) => url.pathname === '/', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Next version</title>' }));
+  await page.goto('/');
+  await expect(page).toHaveTitle('Next version');
+  await context.unrouteAll();
+  // A server in trouble is like none.
+  await context.route((url) => url.pathname === '/', (route) => route.fulfill({ status: 503, body: 'down' }));
+  page.removeAllListeners('console');
+  await page.goto('/');
+  await expect(page).toHaveTitle('Wafer Games');
+  await page.goto('/stats.html');
+  await expect(page).toHaveTitle('Wafer Games statistics');
+});
+
+test('the manifest is allowed by the policy, and its icons exist', async ({ page }) => {
+  await open(page);
+  const client = await page.context().newCDPSession(page);
+  const { data, errors } = await client.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+  const manifest = JSON.parse(data!) as { icons: { src: string; sizes: string }[] };
+  const sizes = await page.evaluate((icons) => Promise.all(icons.map(async ({ src }) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return `${image.naturalWidth}x${image.naturalHeight}`;
+  })), manifest.icons);
+  expect(sizes).toEqual(manifest.icons.map((i) => i.sizes));
 });

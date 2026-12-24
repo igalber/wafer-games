@@ -2,6 +2,7 @@
    Starting the game blocks the page, so the captions are CSS animations, which go on meanwhile. Keep this file free of heavy imports. */
 
 import { track, trackError } from './diagnostics';
+import { keepOffline } from './install';
 
 const loading = document.getElementById('loading')!, hud = document.getElementById('hud')!;
 
@@ -21,6 +22,7 @@ try {
   track('visit', { load: Math.round(performance.now() / 100) / 10 });
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
+  keepOffline();
 } catch (e) {
   loading.classList.add('failed');
   loading.querySelector('p')!.textContent = 'The game could not start. Check the connection and reload the page.';

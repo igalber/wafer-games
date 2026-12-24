@@ -18,6 +18,9 @@ When a run or a lot ends, **Share your result** makes a picture with your score,
 
 Play it at https://wafer-games.pages.dev/
 
+**Install the game** in the menu puts it on the home screen or the desktop as an app (a PWA), which also plays offline. The button shows where the browser can install: Chrome and Edge on Android and computers. On iPhones it explains how.
+Offline there are no counters, sync or reports.
+
     npm install
     npm run dev      # local development
     npm run build    # type-check and bundle to dist/
@@ -90,6 +93,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores and sums them up |
 | `src/totals.ts`, `functions/api/totals.ts` | The counters of all players on the menu; the server side that sums them up |
 | `functions/shared.ts` | The public address, the tables and the daily limits |
+| `src/install.ts`, `src/worker.js`, `public/manifest.webmanifest` | Installing the game as an app; the service worker that keeps it for playing offline; its name and icons |
 | `public/_headers` | Security headers |
 | `stats.html`, `src/stats.ts` | The page that shows them |
 | `src/oht.ts` | Overhead carriers running along the ceiling |
