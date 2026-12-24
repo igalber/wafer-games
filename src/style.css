@@ -60,6 +60,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #lots b { font: 400 23px/1 var(--shout); }
 #lots span { font-size: 13px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
 #lots:not(:has([hidden])) span { font-size: min(13px, 3vw); }
+/* The key that does the same, shown on computers. */
+#hud-defense kbd { display: none; position: absolute; left: 0; top: 0; padding: 1px 5px 2px; border-radius: 0 0 5px; background: var(--ink); color: #fff; font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.1; }
+#hud-defense .weapon kbd { left: -6px; top: -6px; padding: 3px 7px; border-radius: 5px; }
 #lots button:disabled { cursor: default; background: #c6d0d6; }
 #lots [aria-pressed=true] { box-shadow: 0 0 0 4px var(--yellow); }
 #lots.waiting button:not(:disabled) { animation: call 0.9s ease-in-out infinite alternate; }
@@ -429,6 +432,16 @@ button { color: inherit; font: inherit; cursor: pointer; }
 @media (min-width: 701px) {
   #top { top: max(16px, env(safe-area-inset-top)); }
   #lots { position: fixed; left: 16px; top: calc(max(16px, env(safe-area-inset-top)) + 64px); flex-direction: column; }
+}
+/* A computer: the FOUP buttons stand in a row before the robot, near all the ports, and the hint goes up under the numbers. */
+@media (min-width: 900px) and (min-height: 521px) and (min-aspect-ratio: 81/100) and (pointer: fine) {
+  #lots { left: 50%; top: auto; bottom: 24px; transform: translateX(-50%); flex-direction: row; gap: 10px; }
+  #lots button { width: 90px; height: 72px; cursor: pointer; }
+  #lots b { font-size: 31px; }
+  #lots span { font-size: 16px; }
+  #hud-defense kbd { display: block; }
+  #hud:has(#lots:not([hidden])) #hint { top: 72px; bottom: auto; &::before, &::after { display: none; } }
+  #hud:has(#lots:not([hidden])):has(#boss:not([hidden])) #hint { top: 128px; }
 }
 /* A phone on its side: the FOUP buttons must end above the laser. */
 @media (min-width: 701px) and (max-height: 520px) {

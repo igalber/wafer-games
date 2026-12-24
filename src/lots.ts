@@ -1,6 +1,6 @@
 import { RESTOCK, SPECIAL_LOT, STOCK_MOST } from './balance';
 import { progress } from './progress';
-import { $ } from './stage';
+import { $, markKey } from './stage';
 import { dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
 
 /** What a FOUP brings. */
@@ -15,6 +15,8 @@ const LOOKS: Record<LotKind, { name: string; color: number }> = {
   sic: { name: 'SiC', color: 0x3ddc6a },
   taiko: { name: 'TAIKO', color: 0x35c9f0 },
 };
+/** The keys that order each kind, by their place on the keyboard, so that they are the same in every language. */
+const KEYS: Record<LotKind, string> = { silicon: 'Q', explosive: 'W', ricochet: 'E', sic: 'R', taiko: 'T' };
 /** For Olympics: one of every design. */
 export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });
 /** For Practice: calibration wafers only. */
@@ -34,6 +36,7 @@ const buttons = (['silicon', ...SPECIAL_KINDS] as LotKind[]).map((kind) => {
   const left = document.createElement('b'), name = document.createElement('span');
   name.textContent = LOOKS[kind].name;
   button.append(document.createElement('i'), left, name);
+  markKey(button, KEYS[kind]);
   button.addEventListener('click', () => {
     lots.order(order === kind ? null : kind);
     button.blur(); // Or the space bar would press it again.
@@ -59,6 +62,11 @@ export const lots = {
   },
   /** The next free port gets this kind. Until then the order can be changed or taken back. */
   order(kind: LotKind | null) { if (!kind || inStock(kind)) order = kind; },
+  /** A key does what a click on its button does, when that can be seen. */
+  key(code: string) {
+    const pressed = buttons.find(({ kind }) => code === `Key${KEYS[kind]}`);
+    if (pressed && !bar.hidden && !pressed.button.hidden) pressed.button.click();
+  },
   /** The kind there is most of, or silicon. */
   orderAny() { this.order(unlocked().filter(inStock).sort((a, b) => stock[b] - stock[a])[0] ?? 'silicon'); },
   /** Called by a free port. Returns null while nothing is ordered. */

@@ -15,7 +15,7 @@ import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, castFrom, isPortrait, markKey, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -655,6 +655,12 @@ function move(e: PointerEvent) {
   if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
   canvas.style.cursor = cell.hover(e) ? 'pointer' : robot.loaded >= 0 ? 'grab' : 'default';
 }
+/** The FOUPs have letters and the weapons numbers, in the order of `WEAPONS`. */
+function key(code: string) {
+  lots.key(code);
+  const button = code.startsWith('Digit') && ui[WEAPONS[Number(code.slice(5)) - 1]];
+  if (button && !button.hidden) button.click();
+}
 function cancel() {
   endAim();
   swipe = null;
@@ -679,7 +685,8 @@ function up(e: PointerEvent) {
   if (dy > -TAP_PX) return;
   void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY));
 }
-for (const which of WEAPONS) {
+for (const [n, which] of WEAPONS.entries()) {
+  markKey(ui[which], String(n + 1));
   if (which !== 'killall') ui[which].querySelector('i')!.insertAdjacentHTML('afterend', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[which]}"/></svg>`);
   ui[which].addEventListener('click', () => {
     fire(which);
@@ -763,7 +770,7 @@ function drawHud() {
 }
 
 export const defense: Mode = {
-  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, cancel,
+  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, key, cancel,
   between: () => phase === 'tree' || phase === 'over',
   renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
 };

@@ -60,7 +60,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
-- Escape pauses, and goes on. There are no other keys.
+- Escape pauses, and goes on. In Zombie attack Q, W, E, R and T order the next FOUP, and 1 to 5 are the weapons: laser, X-ray, litho scanner, chill and Kill All. There are no other keys.
 - **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, starting over, deleting all data, and the build number.
 
 | File | What it holds |

@@ -120,10 +120,14 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => { if (e.isPrimary && !paused()) mode.move(e); });
 canvas.addEventListener('pointerup', (e) => { if (e.isPrimary && !paused()) mode.up(e); });
 canvas.addEventListener('pointercancel', () => mode.cancel());
-// The only key of the game: it pauses, and goes on.
+// Escape pauses, and goes on. The others are up to the mode; those of the browser, such as Ctrl+R, stay its own.
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || e.repeat) return;
+  if (e.repeat) return;
   if (document.querySelector('dialog[open]')) return; // Escape closes the dialog only, even when the focus has left it.
+  if (e.key !== 'Escape') {
+    if (!paused() && !e.ctrlKey && !e.altKey && !e.metaKey) mode.key?.(e.code);
+    return;
+  }
   if (!paused()) openMenu();
   else if (playing) closeMenu();
 });
