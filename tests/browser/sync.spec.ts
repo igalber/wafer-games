@@ -298,43 +298,42 @@ test('without a server the game goes on, and what was reached follows later', as
   expect(requests.at(-1)!.method).toBe('PUT');
 });
 
-test('a returning player is told about the sync, once', async ({ page }) => {
+test('the hint about the sync shows on the first returning visit of each day', async ({ page }) => {
   const hint = page.locator('#sync-hint');
   await connect(page);
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 9));
   await page.goto('/');
   await loaded(page);
-  await expect(hint).toBeHidden(); // Nothing to sync yet.
-  await earn(page, 10);
-  for (let i = 0; i < 2; i++) { // Not answered on the first of these visits.
+  await expect(hint).toBeHidden(); // The very first visit.
+  const visit = async (day: number, hour: number, shown: boolean) => {
+    await page.clock.setFixedTime(new Date(2026, 11, day, hour));
     await page.reload();
     await loaded(page);
-    await expect(hint).toBeVisible();
-  }
+    await expect(hint, `on day ${day} at ${hour}`).toBeVisible({ visible: shown });
+  };
+  await visit(24, 10, true); // Not answered.
+  await visit(24, 11, false);
+  await visit(24, 23, false);
+  await visit(25, 0, true);
+  await page.click('#sync-hint-close');
+  await expect(hint).toBeHidden();
+  await visit(25, 12, false);
+  await visit(27, 8, true);
   await page.click('#sync-hint-show');
   await expect(hint).toBeHidden();
   await expect(page.locator('#sync-on')).toBeFocused();
   await expect(page.locator('#sync-on')).toBeInViewport();
   await page.click('#options-close');
   await expect(hint).toBeHidden();
-  await page.reload();
-  await loaded(page);
-  await expect(hint).toBeHidden();
 });
 
-test('the hint about the sync ends when it is closed or a mode is started', async ({ page, other }) => {
+test('who played before there was a hint gets it at once, and starting a mode ends it', async ({ page }) => {
   await start(page, { score: 900 });
-  await page.click('#sync-hint-close');
-  await start(other, { ram: 5 });
-  await expect(other.locator('#sync-hint')).toBeVisible();
-  await other.click('#play-practice');
-  await other.click('#pause');
-  for (const device of [page, other]) {
-    await expect(device.locator('#menu')).toBeVisible();
-    await expect(device.locator('#sync-hint')).toBeHidden();
-    await device.reload();
-    await loaded(device);
-    await expect(device.locator('#sync-hint')).toBeHidden();
-  }
+  await expect(page.locator('#sync-hint')).toBeVisible();
+  await page.click('#play-practice');
+  await page.click('#pause');
+  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#sync-hint')).toBeHidden();
 });
 
 test('the hint about the sync leaves alone who hides the tips, has a link or is opening one', async ({ page, other }) => {

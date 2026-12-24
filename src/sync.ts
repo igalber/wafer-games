@@ -9,7 +9,7 @@ import { $, readNumber, saveNumber } from './stage';
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint';
+const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
 const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
@@ -36,7 +36,7 @@ function setLink(next: Link | null) {
   try {
     if (next) {
       localStorage.setItem(KEY, JSON.stringify(next));
-      localStorage.setItem(HINTED, '1'); // Whoever has a link needs no hint, also after leaving it.
+      localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
     } else localStorage.removeItem(KEY);
   } catch { /* storage may be blocked: synced until the page is closed */ }
 }
@@ -214,19 +214,20 @@ export function startOver() {
 /* ---------- The hint on the menu ---------- */
 
 const hint = $('sync-hint');
-/** Tells returning players once that there is a sync. Returning means that something is saved from before; without it there would be nothing to sync either. */
-function offerSync() {
-  let hinted = true; // Without storage it would come back on every visit.
-  try { hinted = localStorage.getItem(HINTED) !== null; } catch { /* storage may be blocked */ }
-  const reached = [progress.lifetime, achievements.earned.length, ...Object.values(RECORDS).map(readNumber)];
-  hint.hidden = hinted || !!link || settings.hideTips || !reached.some(Boolean);
+/** Tells returning players that there is a sync: never on the first visit, then on the first one of each day. A visit is the page being opened. */
+function offerSync(opening: boolean) {
+  const today = new Date().toDateString();
+  try {
+    // The day of the last hint, empty before the first one. Who played before there were hints has none, but something saved.
+    const last = localStorage.getItem(HINTED);
+    const returning = last !== null || [progress.lifetime, achievements.earned.length, ...Object.values(RECORDS).map(readNumber)].some(Boolean);
+    hint.hidden = !returning || last === today || last === NEVER || opening || !!link || settings.hideTips;
+    if (!hint.hidden) localStorage.setItem(HINTED, today);
+    else if (last === null) localStorage.setItem(HINTED, '');
+  } catch { hint.hidden = true; } // Without storage it would come back on every visit.
 }
 /** Once the player has answered it, or has gone on without. */
-export function endHint() {
-  if (hint.hidden) return;
-  hint.hidden = true;
-  try { localStorage.setItem(HINTED, '1'); } catch { /* storage may be blocked */ }
-}
+export function endHint() { hint.hidden = true; }
 $('open-options').addEventListener('click', endHint);
 $('sync-hint-close').addEventListener('click', endHint);
 $('sync-hint-show').addEventListener('click', () => {
@@ -317,7 +318,7 @@ function openAddress() {
 export function startSync(s: Shell) {
   shell = s;
   show();
-  if (!openAddress()) offerSync();
+  offerSync(openAddress());
   addEventListener('hashchange', openAddress);
   void sync();
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
