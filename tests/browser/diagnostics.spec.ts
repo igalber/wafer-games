@@ -187,7 +187,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(tile('Wafers tossed')).toHaveText('1,506');
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
-  await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '50 · 3%']);
+  await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
   await expect(page.locator('tr', { hasText: '<img' })).toBeVisible();
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');
