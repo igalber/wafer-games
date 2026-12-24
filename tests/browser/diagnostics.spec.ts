@@ -146,6 +146,48 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
   await expect.poll(() => time('olympics')).toMatchObject({ silicon: 8, injured: 2 });
 });
 
+test('each weapon that fires is counted, but not with a cheat', async ({ page }) => {
+  const sent = await listen(page);
+  const weapons = ['laser', 'xray', 'litho', 'cryo', 'killall'];
+  const fired = () => sent.filter((e) => e.name === 'time' && e.mode === 'defense').map((e) => weapons.map((w) => e.data[w] ?? 0));
+  /** Fires every weapon at a zombie of its own. The second try finds the weapon reloading. */
+  const fireAll = () => page.evaluate(async (weapons) => {
+    const g = (window as any).game;
+    g.startRun();
+    g.startWave();
+    weapons.forEach((w: string) => { g.weapons[w].level = 1; });
+    for (const w of weapons) {
+      for (let i = 0; i < 300 && !g.zombies.walking.some((z: any) => z.exposed && z.distance < 90); i++) {
+        g.update(1 / 30);
+        for (let k = 0; k < 8; k++) await null;
+      }
+      for (let i = 0; i < 2; i++) {
+        g.fire(w);
+        if (w === 'laser' || w === 'xray') g.autoStep(); // Shoots at the nearest one.
+      }
+    }
+  }, weapons);
+  await open(page, { ram: 0, owned: ['servo1'] });
+  await page.click('#play-defense');
+  await fireAll();
+  await playForReal(page);
+  await page.click('#pause');
+  await page.click('#play-practice');
+  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1]]);
+
+  await page.click('#pause');
+  await page.click('#open-options');
+  await page.fill('#code', 'IDKFA');
+  await page.press('#code', 'Enter');
+  await page.click('#options-close');
+  await page.click('#play-defense');
+  await fireAll();
+  await playForReal(page);
+  await page.click('#pause');
+  await page.click('#play-practice');
+  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1], [0, 0, 0, 0, 0]]);
+});
+
 test('nothing is sent from another address, or from the browser of the owner', async ({ page }) => {
   const sent = await listen(page, false);
   await open(page);
@@ -168,10 +210,13 @@ test('the statistics page asks for the key and shows the numbers as text', async
       totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
       days: [{ day: '2026-12-23', players: 25 }, { day: '2026-12-22', players: 15 }],
       modes: [{ mode: 'defense', players: 35, plays: 80, seconds: 30000 }, { mode: 'olympics', players: 12, plays: 15, seconds: 4000 }],
-      runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5 }, { wave: 4, runs: 40 }],
+      runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5, seconds: 45 }, { wave: 4, runs: 40, seconds: 150 }],
+      lengths: [{ minutes: 0, runs: 7 }, { minutes: 2, runs: 63 }],
+      progress: [{ wave5: 600, wave5_players: 9, wave10: null, wave10_players: 0, upgrades1: 120, upgrades1_players: 20 }],
+      weapons: [{ laser: 90, laser_players: 8, xray: null, xray_players: 0, litho: null, litho_players: 0, cryo: null, cryo_players: 0, killall: null, killall_players: 0 }],
       lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: 50, closed: 20 }],
       counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, taiko: 6, bonked: 1540, injured: 4 }],
-      badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }],
+      badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }, { id: 'laser1', players: 10 }],
       devices: [{ touch: 0, players: 10, slow: 0, fps: 60 }, { touch: 1, players: 30, slow: null, fps: null }],
       countries: [{ country: 'IL', players: 38 }, { country: '', players: 2 }], shares: [{ way: 'whatsapp', times: 6 }],
       errors: [{ message: '<img src=x onerror=alert(1)>', times: 3, players: 1, last: 1_797_000_000_000 }],
@@ -188,6 +233,11 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
   await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
+  const cells = (title: string) => page.locator('section', { has: page.getByRole('heading', { name: title }) }).locator('tr');
+  await expect(cells('where runs end')).toHaveText(['Wave 15 · 0.8 min', 'Wave 440 · 2.5 min']);
+  await expect(cells('length of a run')).toHaveText(['Under 1 min7 · 10%', 'From 2 min63 · 90%']);
+  await expect(cells('time to progress')).toHaveText(['Wave 510.0 min · 9', '1 upgrade2.0 min · 20']);
+  await expect(cells('weapons used').first()).toHaveText('Laser beam90× · 8 of 10');
   await expect(page.locator('tr', { hasText: '<img' })).toBeVisible();
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');
