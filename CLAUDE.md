@@ -35,20 +35,23 @@ It must work with both touch and mouse.
 
 - `npm run dev`: dev server (`.claude/launch.json` runs it on port 5173 as `wafer-games`)
 - `npm run build`: type-check, then bundle to `dist/`. Run it before calling a change done.
-- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU).
-- `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn (`playwright.fast.config.ts`).
+- `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn on the graphics card (Playwright; about a minute on the owner's PC). Without a card it stops before the browser tests.
+- `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn and no graphics card needed (`playwright.fast.config.ts`).
 - `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
 - `.github/workflows/test.yml` runs the fast suite on every pull request, and nothing on `main`. The full suite never runs on GitHub Actions.
+- These three run one at a time on a computer, through `tests/run.ts`: a second run says which folder it waits for, and starts when that one has ended. Do not call `playwright test` directly, which skips the line.
 - There is no linter.
 
 ## Tests and pull requests
 
+- **Each session works in its own worktree**, under `.claude/worktrees/` and on its own branch from the latest `main`, never in the main folder: sessions that share a folder switch each other's branch, and their uncommitted edits spoil the proof. Run `npm ci` in it first.
+- Work is done on the owner's PC, which has a graphics card. A session in the cloud has none and cannot make the proof.
 - A pull request that changes behaviour adds or updates tests for it.
 - Every new flow test (a browser test that plays through something) belongs to the full suite. That is the default: put it in `tests/browser/` without a tag.
 - Tag a test `@critical` only if its failure means the game cannot be played: a mode does not start, wafers cannot be loaded or tossed, a run cannot end. The fast suite must stay fast; when in doubt, leave the tag out.
-- **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description.
+- **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description. Create the pull request with `gh pr create`, and replace the result with `gh pr edit`, both with `--body-file`.
 - Nothing tests `main` after a merge. If `main` has moved since the branch started, merge it into the branch before running the full suite, and again before merging the pull request.
-- The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, or not for the last commit.
+- The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, not for the last commit, or made without a graphics card.
 - `main` only takes pull requests whose `test` and `proof` checks are green. A ruleset on GitHub enforces it, with no bypass, and blocks direct pushes, force pushes and deletion. The checks are required by job name, so renaming either job blocks every merge until the ruleset is changed too.
 - Never write or edit that result by hand. If the full suite fails, fix the cause before creating the pull request.
 
@@ -107,6 +110,7 @@ It must work with both touch and mouse.
 - `src/totals.ts`: the two counters on the menu, wafers shattered and zombies bonked by all players; `functions/api/totals.ts`: the public function that gives them, from the play statistics
 - `tests/unit/`: balance, the World board, flight, tweens, the list of achievements, the rules for names, putting saves together, the report, diagnostics, totals and save functions, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `install.spec.ts` plays the browser's offer to install; `sync.spec.ts` plays on two devices (`other` is the second) with the real save function; `built.spec.ts` checks the production bundle, offline too, under the policy in `public/_headers`
+- `tests/run.ts`: starts Playwright when no other run is under way; `tests/card.setup.ts`: stops the full suite when the 3D is not drawn on a graphics card
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
 
