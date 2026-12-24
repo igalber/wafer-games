@@ -4,7 +4,7 @@ import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim
 import { Beacons } from './alarm';
 import { sfx } from './audio';
 import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, canSneak, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, sneakPlan, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type Way, type ZombieKind } from './balance';
-import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
+import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
@@ -32,7 +32,7 @@ const ui = {
   laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement, cryo: $('cryo') as HTMLButtonElement, killall: $('killall') as HTMLButtonElement,
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'),
-  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), again: $('again'),
+  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overBoard: $('over-board'), again: $('again'),
 };
 
 const zombies = new Zombies();
@@ -294,7 +294,7 @@ function gameOver() {
   }
   scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   recordForBoard('defense', [score, wave, kills]);
-  void updateBoard();
+  void reportResult('defense', ui.overBoard);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
   ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');

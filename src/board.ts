@@ -45,30 +45,57 @@ const send = (method: 'POST' | 'DELETE', body: object, to = 'board') =>
 
 /** The ticket of what is being played now: signed by the server, with the time when it was asked for. Only results with one are accepted, so those from before joining are not. */
 const tickets: Partial<Record<BoardMode, { key: string; ticket: Promise<string | null> }>> = {};
+const UNREACHED = 'The World board could not be reached, so this result does not count there.';
+const JOINED_LATER = 'You joined the World board after this began, so it does not count there. The next one will.';
+const REFUSED = 'The World board did not accept this result.';
+const LATER = 'Not on the World board yet. The game will try again.';
+/** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, and why a result is lost for the board. */
+const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
 /** To be called when a run or lot begins, with `fresh`; and in between, to try again if there is no ticket yet. */
 export function begin(mode: BoardMode, fresh: boolean) {
-  if (fresh) delete tickets[mode];
+  if (fresh) {
+    delete tickets[mode];
+    now[mode] = { without: '', lost: '' };
+  }
   const key = settings.board;
   if (!key || progress.cheating || tickets[mode]?.key === key) return;
   const mine = tickets[mode] = { key, ticket: send('POST', { key, mode }, 'ticket').then(async (answer) => {
     const { ticket } = answer.ok ? await answer.json() : {};
     return typeof ticket === 'string' ? ticket : null;
   }).catch(() => null) };
-  void mine.ticket.then((t) => { if (!t && tickets[mode] === mine) delete tickets[mode]; });
+  void mine.ticket.then((t) => {
+    if (t || tickets[mode] !== mine) return;
+    delete tickets[mode];
+    now[mode].without = key;
+  });
 }
 let storing = Promise.resolve();
 /** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has. */
 export function record(mode: BoardMode, entry: Entry) {
-  const mine = tickets[mode];
-  if (!mine || progress.cheating) return;
-  storing = storing.then(async () => {
-    const ticket = await mine.ticket;
-    if (!ticket || mine.key !== settings.board) return;
-    if (told.key !== mine.key) await forget();
+  const mine = tickets[mode], state = now[mode];
+  if (!settings.board || progress.cheating || entry[0] <= 0) return;
+  const better = (at: number) => {
     const [week, value] = told.sent[mode] ?? [0, 0];
-    if (week === weekOf(parseInt(ticket)) && entry[0] <= value || entry[0] <= (told.waiting[mode]?.entry[0] ?? 0)) return;
-    remember({ key: mine.key, waiting: { ...told.waiting, [mode]: { ticket, entry } } });
-  }).catch(() => { /* the old lines could not be erased; the next run counts again */ });
+    return !(week === weekOf(at) && entry[0] <= value || entry[0] <= (told.waiting[mode]?.entry[0] ?? 0));
+  };
+  storing = storing.then(async () => {
+    const ticket = await mine?.ticket, key = settings.board;
+    if (!key) return;
+    if (!ticket || mine?.key !== key) {
+      if (better(Date.now())) state.lost = !ticket && (mine?.key ?? state.without) === key ? UNREACHED : JOINED_LATER;
+      return;
+    }
+    if (told.key !== key) await forget();
+    if (better(parseInt(ticket))) remember({ key, waiting: { ...told.waiting, [mode]: { ticket, entry } } });
+  }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
+}
+/** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there. */
+export async function reportResult(mode: BoardMode, place: HTMLElement) {
+  const state = now[mode];
+  place.textContent = '';
+  await updateBoard();
+  if (state !== now[mode] || !settings.board || progress.cheating) return;
+  place.textContent = state.lost || (told.waiting[mode] ? LATER : '');
 }
 
 /** Sends a result, or only the name and the flag; returns whether it was accepted. */
@@ -109,9 +136,10 @@ async function level() {
   for (const mode of BOARDS) {
     const played = told.waiting[mode];
     if (!played) continue;
-    const taken = await post(key, { mode, ...played });
+    const state = now[mode], taken = await post(key, { mode, ...played });
     if (settings.board !== key) return;
     if (taken) remember({ profile });
+    else state.lost = REFUSED;
     // A better one may have come in meanwhile.
     const waiting = { ...told.waiting };
     if (waiting[mode] === played) delete waiting[mode];

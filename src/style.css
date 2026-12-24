@@ -130,6 +130,8 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
 /* The long ones keep the title and Close in view. */
 :is(#badges, #options, #scores) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
+.board-note { font-weight: 700; }
+.board-note:empty { display: none; }
 #over-ram { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 #menu > header { align-items: flex-start; }
