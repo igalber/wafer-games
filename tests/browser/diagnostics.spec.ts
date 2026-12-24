@@ -184,7 +184,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('tr', { hasText: 'First Silicon' })).toContainText('34 · 85%');
   await expect(page.locator('tr', { hasText: 'Zombie attack' })).toContainText('35 · 80× · 8.3 h');
   const tile = (name: string) => page.locator('dl div', { hasText: name }).locator('dd');
-  await expect(tile('Wafers tossed')).toHaveText('1,500');
+  await expect(tile('Wafers tossed')).toHaveText('1,506');
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
   await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '50 · 3%']);

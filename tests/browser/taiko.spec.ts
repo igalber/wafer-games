@@ -100,3 +100,25 @@ for (const [name, saved, kind, bounces] of [
     expect(seen).toEqual({ bounces, broken: true });
   });
 }
+
+for (const [kind, wafer, stands] of [['frozen', 'taiko', 0], ['plasma', 'taiko', 1], ['frozen', null, 1]] as const) {
+  test(`${wafer ?? 'silicon'} ${stands ? 'does not drop' : 'drops'} a ${kind} zombie in one hit`, async ({ page }) => {
+    await open(page, START);
+    await page.click('#play-defense');
+    await page.keyboard.press('Escape');
+    await face(page, wafer);
+    await page.evaluate((kind) => {
+      const g = (window as any).game;
+      g.zombies.clear();
+      g.zombies.spawn(4, kind, g.camera.position.clone().set(0, 0, -30));
+      (window as any).target = g.zombies.walking[0];
+      void g.toss(0.9, 0.5, 0);
+    }, kind);
+    await pass(page, 'game', 1);
+    const seen = await page.evaluate(() => {
+      const { hp, most } = (window as any).target;
+      return { hit: hp < most, stands: Number(hp > 0) };
+    });
+    expect(seen).toEqual({ hit: true, stands });
+  });
+}

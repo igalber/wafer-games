@@ -169,6 +169,8 @@ export const BOSS_HIT = { laser: 9, xray: 9, litho: 12, guard: 5 };
 export const BOSS_THROW = 14;
 /** Wafers in a special FOUP. */
 export const SPECIAL_LOT: Record<SpecialKind, number[]> = { explosive: [0, 3, 4, 5], ricochet: [0, 4, 6], sic: [0, 3, 5], taiko: [0, 6, 9] };
+/** Hits done by a TAIKO wafer, with its thick rim. */
+export const TAIKO_HITS = 2;
 /** A wafer with a reflective mask: how fast it leaves the floor, which must not take it over a head, and what is left of its speed along it. */
 export const MASK = { up: 7, keep: 0.9 };
 /** How many zombies must drop before the next FOUP of a kind is in stock. A run starts with one of each. */
