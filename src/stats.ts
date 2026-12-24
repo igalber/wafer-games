@@ -78,13 +78,44 @@ function draw(s: Record<string, Row[]>) {
   );
 }
 
+/** The players on the World board, each with a button to hide it. */
+async function loadWorld(saved: string) {
+  const headers = { Authorization: `Bearer ${saved}` }, say = (text: string) => { $('world-message').textContent = text; };
+  const answer = await fetch('api/moderate', { headers });
+  if (!answer.ok) throw new Error(`The World board answered ${answer.status}.`);
+  const { players } = await answer.json() as { players: Row[] };
+  $('world').hidden = false;
+  $('world').querySelector('table')!.replaceChildren(...players.map((p) => {
+    const tr = element('tr'), cell = element('td'), button = element('button', p.hidden ? 'Show' : 'Hide') as HTMLButtonElement;
+    tr.className = p.hidden ? 'off' : '';
+    button.setAttribute('aria-label', `${button.textContent} ${p.name}`);
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const done = await fetch('api/moderate', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, hidden: !p.hidden }) });
+        if (!done.ok) throw new Error();
+        say(`${p.name} is ${p.hidden ? 'shown again' : 'hidden'}.`);
+        await loadWorld(saved);
+      } catch {
+        say('That did not work. Please try again.');
+        button.disabled = false;
+      }
+    });
+    cell.append(button);
+    tr.append(element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`), element('td', p.score === null ? '–' : whole(p.score)), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
+    return tr;
+  }));
+}
 /** Counts the requests, so that a slow answer does not replace a newer one. */
 let asked = 0;
 async function load() {
   const saved = localStorage.getItem(STATS_KEY);
   login.hidden = !!saved;
   $('period').hidden = !saved;
-  if (!saved) return;
+  if (!saved) {
+    $('world').hidden = true;
+    return;
+  }
   const mine = ++asked;
   message.textContent = 'Loading…';
   try {
@@ -101,6 +132,7 @@ async function load() {
     const result = await answer.json();
     if (mine !== asked) return;
     draw(result);
+    void loadWorld(saved).catch((e) => { $('world').hidden = false; $('world-message').textContent = String(e.message); });
     message.textContent = 'Games played in this browser are not counted while the key is saved in it.';
   } catch (e) {
     if (mine === asked) message.textContent = `The statistics could not be loaded. ${e instanceof Error ? e.message : ''}`;

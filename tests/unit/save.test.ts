@@ -155,7 +155,7 @@ test('a save with everything in it, from ten devices, fits', async () => {
     owned: all(WEB), done: BADGES.map((b) => b.id), score: 1234567, metres: 123.456789, streak: 1234,
     runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 40]),
     throws: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123.45678901234567 - i]), streaks: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 1234 - i]),
-    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12] },
+    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12] },
   });
   expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(4_800);
 });

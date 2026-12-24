@@ -9,6 +9,21 @@ export const reply = (status: number, body: object) => Response.json(body, { sta
 
 export const DAY = 86_400_000;
 
+/** The JSON object that was sent, or the answer to give when it is longer than `most` or no JSON. */
+export async function readBody(request: Request, most: number): Promise<Record<string, unknown> | Response> {
+  if (Number(request.headers.get('Content-Length')) > most) return reply(413, { error: 'too long' });
+  try {
+    const raw = await request.text();
+    return raw.length > most ? reply(413, { error: 'too long' }) : Object(JSON.parse(raw));
+  } catch {
+    return reply(400, { error: 'bad request' });
+  }
+}
+
+const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).join();
+/** Whether the request has the owner's key. Compares hashes, so that the time it takes tells nothing about the key. */
+export const isOwner = async (request: Request, key: string) => await hash(request.headers.get('Authorization') ?? '') === await hash(`Bearer ${key}`);
+
 /* ---------- The D1 database ---------- */
 
 interface Statement { bind(...values: unknown[]): Statement }
@@ -30,6 +45,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID',
   // Encrypted saves; see api/save.ts. day is when it was last stored.
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
+  // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner.
+  'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER) WITHOUT ROWID',
+  // The best of a player in a week, and with week 0 the best of all time. value is the score or the metres.
+  'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',
 ];
 
 /** Runs the statements, and creates the tables first if they are not there yet. */

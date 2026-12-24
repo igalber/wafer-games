@@ -44,6 +44,11 @@ test('nothing in the menu and the dialogs is wider than a small phone', async ({
     if (id === 'scores') {
       await page.click('#tab-runs');
       expect(await sideways(id), 'zombie runs').toBe(0);
+      const long = { name: 'WWWWWWWWWWWWWWWW', country: 'IL', wave: 30 };
+      await page.route('**/api/board?*', (route) => route.fulfill({ json: { defense: [{ ...long, value: 148200 }], olympics: [{ ...long, value: 89.3 }] } }));
+      await page.click('#tab-world');
+      await expect(page.locator('#world-lists table')).toHaveCount(2);
+      expect(await sideways(id), 'world').toBe(0);
     }
     await page.click(`#${id}-close`);
   }

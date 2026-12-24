@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { UNITS_PER_M } from './balance';
 import { TOOL_DEPTH, type ToolKind, type Tools } from './tools';
 
 /** World units per metre: a 300 mm wafer is 1.5 units wide. */
-export const UNITS_PER_M = 5;
+export { UNITS_PER_M };
 export const HALF_WIDTH = 10;
 export const CEILING = 11;
 export const FAB_LENGTH = 90 * UNITS_PER_M;

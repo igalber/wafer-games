@@ -18,7 +18,7 @@ const worker: Plugin = {
   apply: 'build',
   enforce: 'post', // After the pages have been made.
   generateBundle(_, bundle) {
-    const files = Object.values(bundle).filter((f) => !/(^|\/)stats[.-]/.test(f.fileName)).sort((a, b) => (a.fileName < b.fileName ? -1 : 1));
+    const files = Object.values(bundle).filter((f) => !/(^|\/)(stats|privacy)[.-]/.test(f.fileName)).sort((a, b) => (a.fileName < b.fileName ? -1 : 1));
     const version = createHash('sha256');
     for (const f of files) version.update(f.fileName).update(f.type === 'chunk' ? f.code : f.source);
     const values = { files: files.map((f) => (f.fileName === 'index.html' ? './' : f.fileName)), version: version.digest('hex').slice(0, 12) };
@@ -35,5 +35,5 @@ export default defineConfig({
   plugins: [worker],
   define: { __BUILD__: JSON.stringify(build()) },
   // stats.html is the owner's page with the play statistics.
-  build: { rolldownOptions: { input: ['index.html', 'stats.html'] } },
+  build: { rolldownOptions: { input: ['index.html', 'stats.html', 'privacy.html'] } },
 });
