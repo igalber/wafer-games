@@ -13,6 +13,7 @@ const LOOKS: Record<LotKind, { name: string; color: number }> = {
   explosive: { name: 'Explosive', color: 0xff9a1f },
   ricochet: { name: 'AlTiC', color: 0xff5fc8 },
   sic: { name: 'SiC', color: 0x3ddc6a },
+  taiko: { name: 'TAIKO', color: 0x35c9f0 },
 };
 /** For Olympics: one of every design. */
 export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });

@@ -13,7 +13,7 @@ const MOST = 2_000;
 const sum = (keys: string[]) => `COALESCE(SUM(MIN(${MOST}, MAX(0, ${keys.map((k) => `COALESCE(CAST(json_extract(data, '$.${k}') AS INTEGER), 0)`).join(' + ')}))) FILTER (WHERE name = 'time'), 0)`;
 /** Adds the events since the last time, and reads only those, as D1 charges for every row. One statement, so that two requests at once cannot add the same events twice. */
 const UPDATE = `INSERT INTO totals (id, at, upto, shattered, bonked)
-  SELECT 1, ?1, COALESCE(MAX(rowid), 0), ${sum(['silicon', 'explosive', 'ricochet', 'sic'])}, ${sum(['bonked'])}
+  SELECT 1, ?1, COALESCE(MAX(rowid), 0), ${sum(['silicon', 'explosive', 'ricochet', 'sic', 'taiko'])}, ${sum(['bonked'])}
     FROM events WHERE rowid > COALESCE((SELECT upto FROM totals), 0)
   ON CONFLICT (id) DO UPDATE SET at = excluded.at, upto = MAX(upto, excluded.upto),
     shattered = shattered + excluded.shattered, bonked = bonked + excluded.bonked

@@ -1,7 +1,7 @@
 import { test as plain } from '@playwright/test';
 import { expect, loaded, test } from './game';
 
-const CAPTIONS = ['Aligning wafer', 'Carrier mapping in progress', 'Waiting for 200 ms delay', 'Loading error database', 'Connecting to host', 'Analyzing results'];
+const CAPTIONS = ['Aligning wafer', 'Carrier mapping in progress', 'Waiting for 200 ms delay', 'Loading error database', 'Connecting to host', 'Waiting for analysis'];
 
 test('the loading screen covers the menu until the game is ready', async ({ page }) => {
   let release = () => {};
