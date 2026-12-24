@@ -88,3 +88,25 @@ test('the robot, its port, the carriers and the people stay cheap, and leave not
   expect(seen.midway.triangles).toBeLessThan(200_000);
   expect(seen.later.geometries).toBeLessThanOrEqual(seen.first.geometries + 12); // Broken wafers and the like, but no new FOUPs.
 });
+
+test('the weapons and the safety devices stay cheap', async ({ page }) => {
+  await open(page);
+  await page.locator('#play-defense').click();
+  const cost = await page.evaluate(async () => {
+    const { renderer, scene, camera } = await import(/* @vite-ignore */ String('/src/stage.ts'));
+    const g = (window as any).game;
+    renderer.setAnimationLoop(null);
+    g.weapons.reset(1, 1, 1, 1, 1);
+    g.guards.reset(() => true);
+    camera.position.set(0, 8.2, 9);
+    camera.lookAt(0, 2, -14);
+    const count = () => { renderer.render(scene, camera); return { calls: renderer.info.render.calls as number, triangles: renderer.info.render.triangles as number }; };
+    const all = count();
+    g.weapons.root.visible = g.guards.root.visible = false;
+    const without = count();
+    return { calls: all.calls - without.calls, triangles: all.triangles - without.triangles };
+  });
+  expect(cost.calls).toBeGreaterThan(10); // They are there.
+  expect(cost.calls).toBeLessThan(45);
+  expect(cost.triangles).toBeLessThan(25_000);
+});

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * For machines, a `Kit` collects the parts of a model and merges them, so that a whole machine is one mesh and its outline another. */
 
 export const WHITE = 0xe9eef0, LIGHT = 0xc6d0d6, GREY = 0x8b98a3, STEEL = 0x66747f, DARK = 0x2b343d, BLACK = 0x10161c, GLASS = 0x18303f;
-export const YELLOW = 0xffc93a, COPPER = 0xd98245, BLUE = 0x3f8fd8, RED = 0xff4a4a, AMBER = 0xffb52e, GREEN = 0x5dff9b;
+export const YELLOW = 0xffc93a, COPPER = 0xd98245, BLUE = 0x3f8fd8, VIOLET = 0xb48cff, RED = 0xff4a4a, AMBER = 0xffb52e, GREEN = 0x5dff9b;
 
 export type Span = [from: number, to: number];
 export type Look = {
@@ -25,6 +25,16 @@ function block([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, underside: boolea
   const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   if (!underside) g.setIndex(Array.from(g.index!.array).filter((_, i) => Math.floor(i / 6) !== 3));
   return g;
+}
+
+/** Slanted bars for black and yellow stripes, side by side along X and facing +Z. */
+export function slashes(width: number, height: number, n: number) {
+  const w = width / n / 2;
+  return mergeGeometries(Array.from({ length: n }, (_, i) => {
+    const g = new THREE.PlaneGeometry(w, height), p = g.attributes.position;
+    for (let k = 0; k < 4; k++) p.setX(k, p.getX(k) + (p.getY(k) > 0 ? w / 2 : -w / 2));
+    return g.translate(w * (1 + i * 2) - width / 2, 0, 0);
+  }));
 }
 
 /** Collects the parts of a model. */
@@ -93,6 +103,10 @@ export class Kit {
     this.add(raw(at), color, { ...look, on: 'near', ink: false });
     return this.add(raw(edges), new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6).getHex(), { ...look, on: 'near', ink: false });
   }
+  /** Flat, facing +Z: toward the player, for what stands in the corridor. */
+  face(z: number, [x0, x1]: Span, [y0, y1]: Span, color: number, look: Look = {}) {
+    return this.add(new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, z), color, look);
+  }
   /** Flat, on the front. */
   front(x: number, [y0, y1]: Span, [z0, z1]: Span, color: number, look: Look = {}) {
     return this.add(new THREE.PlaneGeometry(z1 - z0, y1 - y0).rotateY(Math.PI / 2).translate(x, (y0 + y1) / 2, (z0 + z1) / 2), color, look);
@@ -133,14 +147,7 @@ export class Kit {
   /** Black and yellow stripes. */
   hazard(x: number, [y0, y1]: Span, [z0, z1]: Span, n: number) {
     this.front(x, [y0, y1], [z0, z1], YELLOW, { on: 'both' });
-    const w = (z1 - z0) / n / 2;
-    for (let i = 0; i < n; i++) {
-      const g = new THREE.PlaneGeometry(w, y1 - y0);
-      const p = g.attributes.position;
-      for (let k = 0; k < 4; k++) p.setX(k, p.getX(k) + (p.getY(k) > 0 ? w / 2 : -w / 2));
-      this.add(g.rotateY(Math.PI / 2).translate(x + 0.01, (y0 + y1) / 2, z0 + w * (1 + i * 2)), BLACK);
-    }
-    return this;
+    return this.add(slashes(z1 - z0, y1 - y0, n).rotateY(Math.PI / 2).translate(x + 0.01, (y0 + y1) / 2, (z0 + z1) / 2), BLACK);
   }
 
   /** Any of the three is empty when nothing was meant for it. */
@@ -207,7 +214,7 @@ export function inkOf(width: number, fade?: Span) {
   return ink;
 }
 /** For what stands or hangs close to the camera. */
-const ink = inkOf(0.03);
+export const ink = inkOf(0.03);
 
 /** Gives the parts marked `accent` their colour for good. */
 export function tinted(g: THREE.BufferGeometry, tint: THREE.ColorRepresentation) {
@@ -220,10 +227,10 @@ export function tinted(g: THREE.BufferGeometry, tint: THREE.ColorRepresentation)
   return g;
 }
 
-/** A mesh of a model that `build` made, with its outline. */
-export function solid({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }) {
+/** A mesh of a model that `build` made, with its outline. What hangs from the ceiling should cast no shadow. */
+export function solid({ near, ink: outline }: { near: THREE.BufferGeometry; ink: THREE.BufferGeometry }, shadow = true) {
   const m = new THREE.Mesh(near, toon);
-  m.castShadow = m.receiveShadow = true;
+  m.castShadow = m.receiveShadow = shadow;
   m.add(new THREE.Mesh(outline, ink));
   return m;
 }
