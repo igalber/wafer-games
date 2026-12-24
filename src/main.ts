@@ -9,7 +9,7 @@ import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
-import { startSync, takeOver } from './sync';
+import { endHint, startSync, takeOver } from './sync';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -37,6 +37,7 @@ function openMenu() {
   mode.hud.hidden = shared.hint.hidden = true;
 }
 function closeMenu() {
+  endHint();
   menu.hidden = true;
   pause.hidden = mode.hud.hidden = shared.hint.hidden = false;
 }

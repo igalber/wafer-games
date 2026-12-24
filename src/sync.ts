@@ -8,7 +8,7 @@ import { $, readNumber, saveNumber } from './stage';
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync';
+const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint';
 const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
@@ -33,8 +33,10 @@ function readLink(): Link | null {
 function setLink(next: Link | null) {
   link = next;
   try {
-    if (next) localStorage.setItem(KEY, JSON.stringify(next));
-    else localStorage.removeItem(KEY);
+    if (next) {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(HINTED, '1'); // Whoever has a link needs no hint, also after leaving it.
+    } else localStorage.removeItem(KEY);
   } catch { /* storage may be blocked: synced until the page is closed */ }
 }
 function cached(key: string) {
@@ -208,6 +210,30 @@ export function startOver() {
   link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
 }
 
+/* ---------- The hint on the menu ---------- */
+
+const hint = $('sync-hint');
+/** Tells returning players once that there is a sync. Returning means that something is saved from before; without it there would be nothing to sync either. */
+function offerSync() {
+  let hinted = true; // Without storage it would come back on every visit.
+  try { hinted = localStorage.getItem(HINTED) !== null; } catch { /* storage may be blocked */ }
+  const reached = [progress.lifetime, achievements.earned.length, achievements.counted.shattered, ...Object.values(RECORDS).map(readNumber)];
+  hint.hidden = hinted || !!link || settings.hideTips || !reached.some(Boolean);
+}
+/** Once the player has answered it, or has gone on without. */
+export function endHint() {
+  if (hint.hidden) return;
+  hint.hidden = true;
+  try { localStorage.setItem(HINTED, '1'); } catch { /* storage may be blocked */ }
+}
+$('open-options').addEventListener('click', endHint);
+$('sync-hint-close').addEventListener('click', endHint);
+$('sync-hint-show').addEventListener('click', () => {
+  $('open-options').click();
+  $('sync-title').scrollIntoView({ block: 'center' });
+  $('sync-on').focus({ preventScroll: true });
+});
+
 /* ---------- Opening a link ---------- */
 
 const dialog = $('join') as HTMLDialogElement;
@@ -216,6 +242,7 @@ let offer: { key: string; version: number; save: Save } | null = null;
 
 async function question(title: string, text: string, rows: [string, string, string][] = []) {
   await shell.ready; // It would show above the loading screen.
+  hint.hidden = true;
   shell.pause();
   $('join-title').textContent = title;
   $('join-text').textContent = text;
@@ -277,17 +304,19 @@ $('join-no').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => { offer = null; });
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.
 
+/** Returns whether the address is a link. */
 function openAddress() {
   const key = keyIn(location.hash);
-  if (!key) return;
+  if (!key) return false;
   history.replaceState(null, '', location.pathname + location.search); // So that the secret does not stay in the address bar.
   void open(key);
+  return true;
 }
 
 export function startSync(s: Shell) {
   shell = s;
   show();
-  openAddress();
+  if (!openAddress()) offerSync();
   addEventListener('hashchange', openAddress);
   void sync();
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
