@@ -79,3 +79,48 @@ test('Escape pauses and goes on in every mode, and no other key does anything', 
   }
   await escape();
 });
+
+test('zombies stroll and think beside the menu, until a game is started', async ({ page }) => {
+  await open(page);
+  /** Runs them for a while, and tells where they were and which bubbles did not fit beside the menu. */
+  const seen = await page.evaluate(() => {
+    const { strollers, zombies, update } = (window as any).game;
+    const menu = document.getElementById('menu')!.getBoundingClientRect();
+    const thoughts = new Set<string>(), misplaced: string[] = [];
+    let blocked = 0, moved = 0;
+    const from = zombies.strolling.map((z: any) => z.position.x);
+    for (let i = 0; i < 60 * 30; i++) {
+      strollers.update(1 / 30);
+      update(1 / 30);
+      for (const { position: { x, z } } of zombies.strolling) if ((Math.abs(x) < 7 && z > -6) || z < -8) blocked++;
+      if (i % 10) continue;
+      for (const p of document.querySelectorAll('#thoughts p')) {
+        // Not its rectangle, which is still growing.
+        const left = parseFloat((p as HTMLElement).style.left), right = left + (p as HTMLElement).offsetWidth;
+        thoughts.add(p.textContent!);
+        if (left < 0 || right > innerWidth || (right > menu.left && left < menu.right)) misplaced.push(p.textContent!);
+      }
+    }
+    zombies.strolling.forEach((z: any, i: number) => { if (Math.abs(z.position.x - from[i]) > 0.5) moved++; });
+    return { count: zombies.strolling.length, moved, blocked, thoughts: thoughts.size, misplaced };
+  });
+  expect(seen).toMatchObject({ count: 4, blocked: 0, misplaced: [] });
+  expect(seen.moved).toBeGreaterThan(0);
+  expect(seen.thoughts).toBeGreaterThan(3);
+  expect(await state(page)).toMatchObject({ walking: 0 }); // They are not part of the game.
+
+  const strolling = () => page.evaluate(() => (window as any).game.zombies.strolling.length as number);
+  await page.click('#play-defense');
+  expect(await strolling()).toBe(0);
+  await expect(page.locator('#thoughts p')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  expect(await strolling()).toBe(0);
+});
+
+test('nobody strolls behind the menu where it fills the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).game.zombies.strolling.length)).toBe(0);
+});

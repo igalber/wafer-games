@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { DatabaseSync } from 'node:sqlite';
-import { onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
+import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
+import { onRequestGet as readTotals } from '../../functions/api/totals';
 import { SITE } from '../../functions/shared';
 import { BADGES } from '../../src/badges';
 import { WEB, type WebNode } from '../../src/balance';
@@ -21,6 +22,27 @@ const ask = (query = '', key = 'secret', env: object = { DB, STATS_KEY: 'secret'
   env, request: new Request(`${SITE}/api/diagnostics${query}`, { headers: { Authorization: `Bearer ${key}` } }),
 });
 const read = async (query = '') => await (await ask(query)).json() as Record<string, Record<string, unknown>[]>;
+
+test('a player is erased with all events, and the totals on the menu go on', async () => {
+  const erase = async (player: unknown, origin = SITE) => (await onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/diagnostics`, { method: 'DELETE', headers: { Origin: origin }, body: JSON.stringify({ player }) }) })).status;
+  const totals = async () => (await readTotals({ env: { DB }, request: new Request(`${SITE}/api/totals`) })).json();
+  const count = (table: string) => sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n;
+  await send({ player: BOB, name: 'visit', state: nothing });
+  for (let i = 0; i < 3; i++) await send({ player: ANN, name: 'time', data: { silicon: 5, bonked: 2 }, state: nothing });
+  expect(await totals()).toEqual({ shattered: 15, bonked: 6 });
+  expect(await erase(ANN, 'https://evil.example')).toBe(403);
+  for (const odd of ['', '%', 7, null]) expect(await erase(odd)).toBe(400);
+  expect(count('events')).toBe(4);
+  expect(await erase(ANN)).toBe(204);
+  expect(await erase(ANN)).toBe(204);
+  expect([count('events'), count('players')]).toEqual([1, 1]);
+  await send({ player: BOB, name: 'time', data: { silicon: 1, bonked: 1 }, state: nothing });
+  sqlite.exec('UPDATE totals SET at = at - 61000');
+  expect(await totals()).toEqual({ shattered: 16, bonked: 7 });
+  sqlite.exec("UPDATE limits SET n = 20 WHERE name = 'erase'");
+  expect(await erase(BOB)).toBe(429);
+  expect(count('players')).toBe(1);
+});
 
 test('events are summed up per player, mode and result', async () => {
   expect(await send({ player: ANN, name: 'visit', data: { load: 2 }, state: nothing })).toBe(204);
@@ -100,7 +122,7 @@ test('huge numbers do not break the statistics', async () => {
 test('a day takes only so many events, and the next day starts afresh', async () => {
   const visit = () => send({ player: ANN, name: 'visit', state: nothing });
   expect(await visit()).toBe(204);
-  sqlite.exec('UPDATE limits SET n = 14999');
+  sqlite.exec('UPDATE limits SET n = 13999');
   expect(await visit()).toBe(204);
   expect(await visit()).toBe(429);
   expect((await read()).totals[0].visits).toBe(2);

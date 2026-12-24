@@ -34,12 +34,22 @@ for (const [width, height] of [[1280, 720], [390, 844], [360, 640]]) test(`the c
 
 test('nothing in the menu and the dialogs is wider than a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
+  await page.addInitScript(() => localStorage.setItem('wafer-games.scores', JSON.stringify({ runs: [{ at: Date.UTC(2026, 11, 28, 12), score: 148200, wave: 30, kills: 1234, ram: 9999, upgrades: 40 }] })));
   await open(page);
   const sideways = (id: string) => page.evaluate((id) => { const e = document.getElementById(id)!; return e.scrollWidth - e.clientWidth; }, id);
   expect(await sideways('menu')).toBe(0);
-  for (const id of ['badges', 'options', 'tfs']) {
+  for (const id of ['badges', 'scores', 'options', 'tfs']) {
     await page.click(`#open-${id}`);
     expect(await sideways(id), id).toBe(0);
+    if (id === 'scores') {
+      await page.click('#tab-runs');
+      expect(await sideways(id), 'zombie runs').toBe(0);
+      const long = { name: 'WWWWWWWWWWWWWWWW', country: 'IL', wave: 30 };
+      await page.route('**/api/board?*', (route) => route.fulfill({ json: { defense: [{ ...long, value: 148200 }], olympics: [{ ...long, value: 89.3 }] } }));
+      await page.click('#tab-world');
+      await expect(page.locator('#world-lists table')).toHaveCount(2);
+      expect(await sideways(id), 'world').toBe(0);
+    }
     await page.click(`#${id}-close`);
   }
 });

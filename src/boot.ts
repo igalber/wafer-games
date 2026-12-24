@@ -2,6 +2,7 @@
    Starting the game blocks the page, so the captions are CSS animations, which go on meanwhile. Keep this file free of heavy imports. */
 
 import { track, trackError } from './diagnostics';
+import { keepOffline } from './install';
 
 const loading = document.getElementById('loading')!, hud = document.getElementById('hud')!;
 
@@ -20,7 +21,8 @@ const drawn = new Promise<void>((done) => {
  */
 async function outdated() {
   try {
-    const page = await fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    // Less than PATIENCE in worker.js: on a slower connection a reload would bring the stored copy, which may be this very page.
+    const page = await fetch(location.href, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
     return page.ok && !(await page.text()).includes(new URL(import.meta.url).pathname.split('/').pop()!);
   } catch {
     return false; // No connection: a reload would only replace the message with the browser's own.
@@ -34,6 +36,7 @@ try {
   track('visit', { load: Math.round(performance.now() / 100) / 10 });
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
+  keepOffline();
 } catch (e) {
   if (await outdated()) location.reload();
   else {

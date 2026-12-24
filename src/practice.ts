@@ -11,6 +11,7 @@ import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
+import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
@@ -37,6 +38,8 @@ const MAX_SPENT = 12;
 let thrown = 0, closed = 0, streak = 0;
 const BEST_KEY = 'wafer-games.best-streak';
 let best = 0;
+/** The entry of the current streak in the high scores. */
+let kept: ReturnType<typeof scores.keepStreak> = null;
 /** For the achievements: misses in a row, and how many messages of each kind have been closed. */
 let misses = 0;
 let kinds: number[] = [];
@@ -73,6 +76,7 @@ function start() {
   clear();
   setMood(false);
   thrown = closed = streak = misses = 0;
+  kept = null;
   kinds = MESSAGES.map(() => 0);
   best = readNumber(BEST_KEY);
   cell.reset();
@@ -118,6 +122,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     count('closed');
     streak++;
     if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
+    kept = scores.keepStreak(streak, kept);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
@@ -125,6 +130,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     misses = 0;
   } else {
     streak = 0;
+    kept = null;
     if (++misses >= AT.misses) award('no-repro');
   }
   refresh();

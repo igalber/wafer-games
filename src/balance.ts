@@ -1,7 +1,9 @@
-import { UNITS_PER_M } from './fab';
 import type { SpecialKind } from './wafer';
 
 /* Difficulty of Zombie attack, and the upgrades, which count in every mode. */
+
+/** World units in a metre. Here and not in fab.ts, as the server uses this file too, which must not load Three.js. */
+export const UNITS_PER_M = 5;
 
 /** What the fab did to them. */
 export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'boss';
@@ -48,6 +50,10 @@ export const wavePlan = (n: number) => {
     speed: 4.5 + 0.17 * (n - 1) + LATE.speed * late,
   };
 };
+/** The time between two zombies is the interval times something from the first to the second of these. */
+export const SPREAD = [0.6, 1.4];
+/** Seconds between two waves. */
+export const PAUSE = 3;
 /** calls: how many zombies it calls in each time it loses a third of its health. */
 export const bossPlan = (n: number) => {
   const nth = n / BOSS_EVERY;

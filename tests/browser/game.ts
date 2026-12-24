@@ -2,32 +2,46 @@ import { expect, type Page, test as base } from '@playwright/test';
 
 /* The dev build exposes `window.game` (Zombie attack), `window.olympics` and `window.practice`; see the end of their files. */
 
+/** Makes randomness repeatable and drawing cheap, and returns the errors that the page reports from now on. */
+async function prepare(page: Page, graphics: boolean) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  if (!graphics) await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
+  });
+  await page.addInitScript(() => {
+    // WebGL is drawn on the CPU here, and its cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
+    let s = 12345;
+    Math.random = () => { // mulberry32
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+  });
+  return errors;
+}
+
 /** `test` with repeatable randomness, which fails when the page reports an error (a shader that does not compile included). */
-export const test = base.extend<{ watch: void; graphics: boolean }>({
+export const test = base.extend<{ watch: void; graphics: boolean; other: Page }>({
   /** Off in the fast suite: everything runs, shaders are compiled too, but nothing is drawn. */
   graphics: [true, { option: true }],
   watch: [async ({ page, graphics }, use) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    if (!graphics) await page.addInitScript(() => {
-      const gl = WebGL2RenderingContext.prototype;
-      for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
-    });
-    await page.addInitScript(() => {
-      // WebGL is drawn on the CPU here, and its cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
-      Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
-      let s = 12345;
-      Math.random = () => { // mulberry32
-        s = (s + 0x6d2b79f5) | 0;
-        let t = Math.imul(s ^ (s >>> 15), 1 | s);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-      };
-    });
+    const errors = await prepare(page, graphics);
     await use();
     expect(errors, 'errors on the page').toEqual([]);
   }, { auto: true }],
+  /** A page on another device, which shares nothing with `page`. */
+  other: async ({ browser, baseURL, viewport, graphics }, use) => {
+    const context = await browser.newContext({ baseURL, viewport });
+    const page = await context.newPage(), errors = await prepare(page, graphics);
+    await use(page);
+    await context.close();
+    expect(errors, 'errors on the other device').toEqual([]);
+  },
 });
 export { expect };
 

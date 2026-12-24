@@ -17,15 +17,17 @@ let ram = 0;
 /** Every upgrade counts as unlocked, and nothing that is reached is kept: no RAM, achievements or records. What was saved stays as it is. */
 let cheating = false;
 
+/** Parents come first in nodes, so nothing is owned without what leads to it. */
+function own(ids: unknown[]) {
+  for (const n of nodes) if (ids.includes(n.id) && (n === WEB || owned.has(parents.get(n)!))) owned.add(n);
+}
 function load() {
   let saved: { ram?: unknown; owned?: unknown; levels?: Record<string, unknown> } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
   const whole = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.floor(v) : 0);
   ram = whole(saved.ram);
-  // Parents come first in nodes, so nothing is owned without what leads to it.
-  if (Array.isArray(saved.owned)) {
-    for (const n of nodes) if (saved.owned.includes(n.id) && (n === WEB || owned.has(parents.get(n)!))) owned.add(n);
-  } else if (saved.levels) {
+  if (Array.isArray(saved.owned)) own(saved.owned);
+  else if (saved.levels) {
     // Saved by the earlier tree, which had levels: give the RAM back to spend again.
     for (const track of Object.keys(TRACKS)) {
       for (const n of nodes.filter((o) => o.track === track).slice(0, whole(saved.levels[track]))) ram += n.price;
@@ -41,7 +43,7 @@ try { cheating = localStorage.getItem(CHEAT) !== null; } catch { /* storage may 
 
 /** Everything the player has reached. The options and the id for the statistics stay. The page must be reloaded after it. */
 export function wipe() {
-  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak']) {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores']) {
     try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
   }
 }
@@ -69,6 +71,14 @@ export const progress = {
   earn(gb: number) {
     if (cheating) return;
     ram += gb;
+    save();
+  },
+  /** Takes over what was reached on all devices together: the RAM ever earned, and the unlocked nodes. Two devices may have spent the same RAM; that is let go. */
+  adopt(lifetime: number, ids: string[]) {
+    owned.clear();
+    own(ids);
+    ram = 0;
+    ram = Math.max(0, lifetime - this.lifetime);
     save();
   },
   canBuy(n: WebNode) { return !this.owns(n) && this.visible(n) && n.price <= ram; },
