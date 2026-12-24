@@ -81,7 +81,7 @@ It must work with both touch and mouse.
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: models of the FOUP, the overhead vehicle (used by the hoist, `Traffic` and `Bays`), its rail and the load port
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of `FACES`, `EXTRAS` (plain walkers only) and hazard `GEAR`
-- `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
+- `src/alarm.ts`: red beacons, all lamps in one mesh; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
@@ -138,7 +138,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
-- Geometry of the robot, FOUPs, ports and vehicles is shared as well: never dispose of it, and add parts to a `Kit` rather than as meshes, since each mesh costs up to three draw calls.
+- Geometry of the robot, FOUPs, ports and vehicles is shared as well: never dispose of it, and add parts to a `Kit` rather than as meshes, since each mesh costs up to three draw calls. The same goes for weapons, guards, the ionizer and the beacons; only what moves, fades or changes colour is a mesh of its own.
 - A tool's front must stay behind x = 10 (`HALF_WIDTH`), where wafers bounce off. `tools.focus(camera)` must run before a render from another camera, as it leaves out the tools that the camera cannot see. `tests/browser/fab.spec.ts` holds the limits on draw calls and triangles.
 - The wafer, machine, ink and figure shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
