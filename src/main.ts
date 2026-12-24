@@ -9,6 +9,7 @@ import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { showTotals } from './totals';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -25,6 +26,7 @@ function openMenu() {
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
   $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   achievements.count();
+  showTotals();
   menu.hidden = false;
   resume.hidden = !playing;
   pause.hidden = true;

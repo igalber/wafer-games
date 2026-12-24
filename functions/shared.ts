@@ -24,6 +24,8 @@ const SCHEMA = [
     badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL)`,
   // data is a JSON object, with what src/diagnostics.ts sends for that name.
   'CREATE TABLE IF NOT EXISTS events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT)',
+  // What events up to that rowid add up to, for totals.ts; a single row. Delete it to have everything counted again.
+  'CREATE TABLE IF NOT EXISTS totals (id INTEGER PRIMARY KEY, at INTEGER, upto INTEGER, shattered INTEGER, bonked INTEGER)',
   // How much of something was accepted on a day (in UTC), from everyone together.
   'CREATE TABLE IF NOT EXISTS limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID',
 ];
