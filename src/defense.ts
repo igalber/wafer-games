@@ -8,7 +8,7 @@ import { begin as beginForBoard, record as recordForBoard, updateBoard } from '.
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
-import { aimAt, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
+import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
 import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { ICONS } from './icons';
@@ -506,7 +506,7 @@ function assist(yaw: number) {
 }
 /* A TAIKO wafer flies a curve like that of the swipe, which ends where the finger does. */
 /** How near and how far away a curve may end, how far to the side it may go, and how far from its end it still finds a zombie. */
-const CURVE = { near: 12, far: 90, room: HALF_WIDTH - 1.5, catch: 15 };
+const CURVE = { near: 12, far: 90, room: ARC_ROOM, catch: 15 };
 const curving = () => robot.arms[robot.loaded]?.wafer?.kind === 'taiko';
 const reachOf = (x: number, y: number) => THREE.MathUtils.clamp(groundAt(x, y)?.length() ?? CURVE.far, CURVE.near, CURVE.far);
 const pointAt = (yaw: number, distance: number) => ({ x: Math.sin(yaw) * distance, z: -Math.cos(yaw) * distance });

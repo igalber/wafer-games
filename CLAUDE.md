@@ -118,7 +118,7 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result.
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
-A script that also uses every weapon, with all upgrades, ended in wave 25 to 31 (28 to 30 before the ambushes and the extra bosses). From wave 30 on (`STEADY`) the crowd hardly grows. No scripted run from wave 1 has got past wave 31, so how the later waves play for people is not known.
+A script that also uses every weapon, with all upgrades, ended in wave 21 to 26, as it did without the ambushes and the extra bosses. Before there were TAIKO wafers, which it throws straight, it got to wave 25 to 31. From wave 30 on (`STEADY`) the crowd hardly grows. No scripted run from wave 1 has got past wave 31, so how the later waves play for people is not known.
 Every achievement has been earned in a test, but in staged scenes: how hard they are for real people is not known.
 A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.
