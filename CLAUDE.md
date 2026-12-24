@@ -38,7 +38,7 @@ It must work with both touch and mouse.
 - `npm test`: the full suite: type-checks the tests, then runs all of them with the 3D drawn (Playwright; takes minutes, as WebGL is drawn on the CPU).
 - `npm run test:fast`: the suite for pull requests: the unit tests and the browser tests tagged `@critical`, with nothing drawn (`playwright.fast.config.ts`).
 - `npm run test:unit`: only the ones without a browser, in seconds, though it still starts both servers.
-- `.github/workflows/test.yml` runs the fast suite on every pull request and the full one on `main`.
+- `.github/workflows/test.yml` runs the fast suite on every pull request, and nothing on `main`. The full suite never runs on GitHub Actions.
 - There is no linter.
 
 ## Tests and pull requests
@@ -47,6 +47,7 @@ It must work with both touch and mouse.
 - Every new flow test (a browser test that plays through something) belongs to the full suite. That is the default: put it in `tests/browser/` without a tag.
 - Tag a test `@critical` only if its failure means the game cannot be played: a mode does not start, wafers cannot be loaded or tossed, a run cannot end. The fast suite must stay fast; when in doubt, leave the tag out.
 - **Every pull request carries proof of the full suite.** Before creating one: commit, run `npm test` without filters, and paste the result it prints (also in `test-results/full-suite.md`) unchanged under "Full test suite" in the description.
+- Nothing tests `main` after a merge. If `main` has moved since the branch started, merge it into the branch before running the full suite, and again before merging the pull request.
 - The result names the commit. After every further push, run `npm test` again and replace it; `.github/workflows/proof.yml` fails when it is missing, failed, or not for the last commit.
 - `main` only takes pull requests whose `test` and `proof` checks are green. A ruleset on GitHub enforces it, with no bypass, and blocks direct pushes, force pushes and deletion. The checks are required by job name, so renaming either job blocks every merge until the ruleset is changed too.
 - Never write or edit that result by hand. If the full suite fails, fix the cause before creating the pull request.
