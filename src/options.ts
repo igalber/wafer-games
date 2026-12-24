@@ -1,6 +1,7 @@
 import { setVolume, sfx } from './audio';
+import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
-import { type CameraId, CAMERAS, change, NAME_LENGTH, settings, tidyName } from './settings';
+import { type CameraId, CAMERAS, change, settings } from './settings';
 import { $ } from './stage';
 import { startOver } from './sync';
 
@@ -13,7 +14,7 @@ export const BUILD = __BUILD__;
 const CODE = 'IDKFA';
 const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
-const name = $('name') as HTMLInputElement;
+const name = $('name') as HTMLInputElement, nameStatus = $('name-status');
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
@@ -31,8 +32,13 @@ export function applySettings() {
   $('menu-name').textContent = settings.name;
   $('menu-name').hidden = !settings.name;
 }
+function judgeName(problem: string) {
+  nameStatus.textContent = problem;
+  name.setAttribute('aria-invalid', String(!!problem));
+}
 function showSettings() {
   name.value = settings.name;
+  judgeName('');
   showVolume();
   tips.checked = settings.hideTips;
   for (const c of cameras) c.checked = c.value === settings.camera;
@@ -91,8 +97,11 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
 
 name.maxLength = NAME_LENGTH;
 name.addEventListener('change', () => {
-  change('name', tidyName(name.value));
-  name.value = settings.name;
+  const typed = tidyName(name.value), problem = nameProblem(typed);
+  judgeName(problem);
+  if (problem) return; // What was typed stays there to be corrected, and the name stays as it was.
+  change('name', typed);
+  name.value = typed;
   applySettings();
 });
 name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); }); // Which also puts the keyboard of a phone away.

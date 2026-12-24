@@ -221,8 +221,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #options #sync-title { margin-bottom: 6px; }
 #sync-share { margin: 0 0 10px; }
-#options #sync-status { margin: 10px 0 0; font-weight: 700; }
-#options #sync-status:empty { display: none; }
+#options :is(#sync-status, #name-status) { margin: 10px 0 0; font-weight: 700; }
+#options :is(#sync-status, #name-status):empty { display: none; }
+#options #name-status { margin-top: 6px; color: #a30f18; }
 /* The hint on the menu. At the bottom of the screen, as on small ones the menu is longer than that; the modes stay free. */
 #sync-hint { --focus: var(--ink); position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50%; display: flex; align-items: center; gap: 8px; width: min(530px, calc(100% - 36px)); padding: 10px 12px;
   border: 4px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink); box-shadow: 5px 5px 0 var(--ink); pointer-events: auto; animation: hint 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }

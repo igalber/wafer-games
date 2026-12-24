@@ -90,7 +90,7 @@
       <p id="hint" role="status"></p>
       <button id="pause" class="corner" type="button" hidden>Menu</button>
       <section id="menu" class="panel" aria-labelledby="menu-title">
-        <header><h1 id="menu-title">Wafer Games</h1><div><button id="mute" class="corner" type="button" aria-pressed="false">Mute</button><b id="menu-name" dir="auto" hidden></b></div></header>
+        <header><h1 id="menu-title">Wafer Games</h1><div><button id="mute" class="corner" type="button" aria-pressed="false">Mute</button><b id="menu-name" hidden></b></div></header>
         <button id="resume" class="primary" type="button" hidden>Resume</button>
         <div id="tally" role="group" aria-label="By all players" title="By all players" hidden>
           <div><svg viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="3"><path d="M29 6A26 26 0 0 0 8 46l18-13-4-11z" fill="#b48ad8"/><path d="M36 5a26 26 0 0 1 23 26l-23-1-6-10z" fill="#5fb7d6"/><path d="M59 38a26 26 0 0 1-22 21l-5-22z" fill="#e6cf7a"/><path d="M12 51a26 26 0 0 0 18 9l-3-22z" fill="#8fd6a8"/></g><path d="M15 21l8 4M13 32l12-1M40 13l3 16M50 15l-1 15M42 38l5 17M35 48l18-4M20 45l3 13" fill="none" stroke-width="1.500"/></svg><b id="menu-shattered"></b><span>Wafers shattered</span></div>
@@ -107,7 +107,7 @@
         <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
       </section>
       <aside id="sync-hint" aria-labelledby="sync-hint-title" hidden>
-        <div><b id="sync-hint-title">Playing on another device too?</b><p>Sync them, and your progress comes along.</p></div>
+        <div><b id="sync-hint-title">Got another device?</b><p>Sync it, and your progress comes along.</p></div>
         <button id="sync-hint-show" class="corner" type="button">Show me</button><button id="sync-hint-close" class="corner" type="button" aria-label="Close this hint">&#x2715;</button>
       </aside>
       <div id="toasts" role="status"></div>
@@ -119,7 +119,7 @@
     </dialog>
     <dialog id="options" class="panel" aria-labelledby="options-title">
       <header><h1 id="options-title">Options</h1><button id="options-close" class="corner" type="button">Close</button></header>
-      <div class="option"><label for="name">Player name</label><div class="entry"><input id="name" dir="auto" autocomplete="nickname" spellcheck="false" placeholder="Optional" enterkeyhint="done" /></div></div>
+      <div class="option"><label for="name">Player name</label><div class="entry"><input id="name" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Optional" enterkeyhint="done" aria-describedby="name-status" /></div><p id="name-status" role="status"></p></div>
       <div class="option" role="group" aria-labelledby="sync-title">
         <h2 id="sync-title">Sync devices</h2>
         <div id="sync-off">

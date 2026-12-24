@@ -111,6 +111,43 @@ test('a link brings progress, options and the name to another device, which adds
   for (const secret of [link.slice(-22), 'Dana', 'servo1']) expect(seen).not.toContain(secret);
 });
 
+test('a name against the rules is refused where it is typed, and dropped when it comes with a link', async ({ page, other }) => {
+  await start(page, { ram: 5 });
+  await page.click('#open-options');
+  const name = page.locator('#name'), status = page.locator('#name-status');
+  await name.fill('Dana');
+  await name.press('Enter');
+  for (const [typed, answer] of [['דנה', 'English letters'], ['sh1t happens', 'did not pass inspection']]) {
+    await name.fill(typed);
+    await name.press('Enter');
+    await expect(status).toContainText(answer);
+    await expect(name).toHaveValue(typed); // Left there to be corrected.
+    await expect(page.locator('#menu-name')).toHaveText('Dana');
+  }
+  await page.click('#options-close');
+  await page.click('#open-options');
+  await expect(name).toHaveValue('Dana');
+  await expect(status).toBeEmpty();
+  await page.click('#options-close');
+
+  // Someone changed the game to send it anyway.
+  const link = await createLink(page);
+  await page.evaluate(async (hash) => {
+    const { keyIn, keysOf, seal, unseal } = await import('/src/save.ts' as string);
+    const keys = await keysOf(keyIn(hash));
+    const send = async (method: string, body: object) => (await fetch('api/save', { method, body: JSON.stringify({ id: keys.id, ...body }) })).json();
+    const { version, data } = await send('POST', {}), save = await unseal(keys, data);
+    save.settings.name[0] = 'Mr Shit';
+    await send('PUT', { version, data: await seal(keys, save) });
+  }, link.slice(1));
+  await start(other, {}, link);
+  await expect(other.locator('#join-saves tr').nth(1)).toHaveText('Player name––');
+  await other.click('#join-yes');
+  await expect(other.locator('#menu-name')).toBeHidden();
+  await other.click('#open-options');
+  await expect(other.locator('#name')).toHaveValue('');
+});
+
 test('what two devices earn at the same time is added up, once', async ({ page, other }) => {
   allowRefusals(page);
   allowRefusals(other);

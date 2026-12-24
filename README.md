@@ -33,7 +33,7 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 3. Under Variables and Secrets, add the secret `STATS_KEY`: a long random password, which `/stats` asks for.
 4. Deploy again, as bindings only count from the next deployment.
 
-**Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and player name.
+**Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and player name (English letters, without slurs and curses).
 `functions/api/save.ts` keeps the saves in the same database, so the binding `DB` is all it needs. They are encrypted on the device with the key in the link, which is never sent to the server:
 without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan.
 

@@ -1,3 +1,5 @@
+import { acceptName } from './names';
+
 /* What the player sets in the options. Saved apart from the progress, so that a reset keeps it. */
 
 const KEY = 'wafer-games.options';
@@ -10,7 +12,7 @@ export const settings = {
   volume: 1,
   hideTips: false,
   camera: 'auto' as CameraId,
-  /** Empty if the player gave none. Typed by a person, maybe by another one: only ever show it as text. */
+  /** Empty if the player gave none. Typed by a person, maybe by another one: only ever show it as text. The rules are in names.ts. */
   name: '',
 };
 type Settings = typeof settings;
@@ -18,17 +20,13 @@ const KEYS = Object.keys(settings) as (keyof Settings)[];
 /** When each was changed, for the sync; those never changed are missing. */
 let times: Partial<Record<keyof Settings, number>> = {};
 
-export const NAME_LENGTH = 16;
-/** One line, without control and invisible characters. */
-export const tidyName = (s: string) => [...s.replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
-
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
   const { volume, hideTips, camera, name } = saved;
   if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
   if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
   if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
-  if (typeof name === 'string') settings.name = tidyName(name);
+  if (typeof name === 'string') settings.name = acceptName(name);
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ ...settings, times })); } catch { /* storage may be blocked */ }

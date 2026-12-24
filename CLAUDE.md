@@ -70,6 +70,7 @@ It must work with both touch and mouse.
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position (`frame`, also for Olympics; `Rig` with the cameras to choose from), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
 - `src/options.ts`: the Options dialog: player name, volume, tips, camera, cheat code, starting over, build number; `src/settings.ts`: what is set there, saved with the time of each change
+- `src/names.ts`: the rules for a player name, with the words that are refused
 - `src/sync.ts`: syncing devices with a secret link: its part of the Options, the `#join` dialog that a link opens, and when saves are loaded and stored; `src/save.ts`: what is in a save, how two are put together (`merge`) and encrypted, without page or network; `functions/api/save.ts`: the Cloudflare Pages function that keeps them in D1
 - `src/toon.ts`: the cartoon style of everything: light in three steps (`steps`) and the ink outline (`outlineOf`, `inkOf`); `seeThrough` fades what is drawn in `overhead`, the hoists and their rails. For machines also `Kit`, which builds a model as one merged mesh plus its outline, `toon`, their material, and `solid`, which makes a mesh of a model
 - `src/figure.ts`: what zombies and people add to that style: materials that take dyes, and instanced batches (`makeBatch`, `fill`)
@@ -98,7 +99,7 @@ It must work with both touch and mouse.
 - `public/_headers`: the security headers that Cloudflare Pages sends with every file
 - `src/diagnostics.ts`: play statistics: `track` sends one event, `count` and `clock` add to the next `time` event (wafers by type, zombies bonked, workers hit); `functions/api/diagnostics.ts` stores them in D1 (POST) and sums them up (GET); `stats.html` with `src/stats.ts` and `src/stats.css` is the owner's page, at `/stats`
 - `src/totals.ts`: the two counters on the menu, wafers shattered and zombies bonked by all players; `functions/api/totals.ts`: the public function that gives them, from the play statistics
-- `tests/unit/`: balance, flight, tweens, the list of achievements, putting saves together, the report, diagnostics, totals and save functions, the check of the proof, in Node; only for modules that do not touch the page when imported
+- `tests/unit/`: balance, flight, tweens, the list of achievements, the rules for names, putting saves together, the report, diagnostics, totals and save functions, the check of the proof, in Node; only for modules that do not touch the page when imported
 - `tests/browser/`: the real game, played through `window.game`, `window.olympics` and `window.practice`; `game.ts` has the helpers and fails a test on any page error; `input.spec.ts` also runs as a phone with touch; `sync.spec.ts` plays on two devices (`other` is the second) with the real save function; `built.spec.ts` checks the production bundle, under the policy in `public/_headers`
 - `tests/summary.ts`: the reporter that writes the full suite's result for the pull request; `tests/proof.ts`: its format, and the check of it
 - `src/tween.ts`, `src/audio.ts`: awaitable tweens; synthesized sound (no audio files)
@@ -147,7 +148,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Whatever new is saved about a player must also go into `Save`, `collect` and `takeOver`, or it does not reach the other devices. An old version left open in a tab drops a field it does not know; a device that knows it puts it back from what it has saved itself.
 - Progress from another device is only taken over between runs (`between` and `renew` of a `Mode`), or when the next mode is started.
 - The hint about the sync (`#sync-hint`) shows on the menu once: when the page opens with something already saved, no link, and tips not hidden. It is over when the player closes it, opens the options or starts a mode; until then it comes back on the next visit.
-- The name of a player is typed by someone, maybe by another person who sent the link: show it only with `textContent`. It is never sent with the statistics or a report.
+- The name of a player is typed by someone, maybe by another person who sent the link: show it only with `textContent`. The owner wants English letters only and no slurs or curses: `src/names.ts` has the rules, checked when it is typed and again when it arrives in a save (`acceptName`), as the server only sees encrypted saves. It is never sent with the statistics or a report.
 - The build number is the time (UTC) and id of the commit, taken from git by `vite.config.ts`; it goes with every report too. Never write one by hand.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
 - The owner chose the comic look (December 2026): yellow pages with halftone, ink outlines (`--ink`), stickers, speech bubbles, and blue rays behind the upgrades and the loading screen. Bangers (`--shout`) is for titles, numbers and buttons; it has only capitals, so whatever must be read or typed exactly, such as sentences and the address, is in Rubik.

@@ -1,7 +1,8 @@
 import { achievements, adoptAchievements } from './achievements';
+import { acceptName } from './names';
 import { gb, progress } from './progress';
 import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
-import { adoptSettings, settings, settingsNow, tidyName } from './settings';
+import { adoptSettings, settings, settingsNow } from './settings';
 import { openWhatsApp, shareButtons, SITE_URL } from './share';
 import { $, readNumber, saveNumber } from './stage';
 
@@ -267,12 +268,12 @@ async function open(key: string) {
   }
   try {
     const k = await keysOf(key), save = await read(await ask('POST', { id: k.id }), k);
-    const s = save.save, name = String(s.settings.name?.[0] ?? '');
+    const s = save.save;
     const row = (what: string, there: string | number, here: string | number): [string, string, string] => [what, String(there), String(here)];
     await question('Load this save?',
       `This device will sync with it. The best of both is kept, with the options and name from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
       ['', 'In the link', 'Here'],
-      row('Player name', tidyName(name) || '–', settings.name || '–'),
+      row('Player name', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
       row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),
       row('Upgrades', s.owned.length, progress.count),
       row('Achievements', s.done.length, achievements.earned.length),
