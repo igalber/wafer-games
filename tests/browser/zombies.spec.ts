@@ -195,3 +195,83 @@ test('a wafer to the head scores double, says so, and earns its achievement', as
   expect(body.text).not.toContain('HEADSHOT');
   expect(head).toEqual({ score: 44, ram: 1, text: 'HEADSHOT!+44', marked: true });
 });
+
+test('those who come through the floor or the ceiling cannot be hit before they show, and the ionizer never slows them', async ({ page }) => {
+  await open(page, { ram: 0, owned: [] });
+  await page.click('#play-defense');
+  const seen = await page.evaluate(() => {
+    const { zombies, ionizer, eye } = (window as any).game;
+    ionizer.reset(true);
+    const watch = (way: string | null) => {
+      zombies.clear();
+      zombies.spawn(5, 'walker', way ? undefined : eye.clone().set(0, 0, -36), way);
+      const [z] = zombies.walking, start = z.position.z;
+      const at = eye.clone().set(z.position.x, 2, z.position.z);
+      const hidden = !zombies.touching(at, new Set());
+      let highest = -99, lowest = 99, waited = 0;
+      for (let t = 0; t < 3; t += 1 / 30) {
+        zombies.update(1 / 30);
+        ionizer.update(1 / 30, zombies);
+        if (z.entering) waited = t;
+        highest = Math.max(highest, z.position.y);
+        lowest = Math.min(lowest, z.position.y);
+      }
+      at.set(z.position.x, 2, z.position.z);
+      return { hidden, hit: zombies.touching(at, new Set()) === z, ionized: z.ionized, waited, highest, lowest, feet: z.position.y, came: z.position.z - start, tall: z.root.scale.y };
+    };
+    const seen = { plain: watch(null), floor: watch('floor'), ceiling: watch('ceiling') };
+    zombies.clear();
+    return seen;
+  });
+  expect(seen.plain).toMatchObject({ hidden: false, hit: true, ionized: true, waited: 0 });
+  for (const one of [seen.floor, seen.ceiling]) {
+    expect(one).toMatchObject({ hidden: true, hit: true, ionized: false });
+    expect(one.waited).toBeGreaterThan(1); // Time to notice them.
+    expect(one.came).toBeGreaterThan(2);
+    expect(one.feet).toBeLessThan(0.5);
+    expect(one.tall).toBeGreaterThan(0.85); // Not left squashed.
+  }
+  expect(seen.floor.lowest).toBeLessThan(-3);
+  expect(seen.ceiling.highest).toBeGreaterThan(9);
+});
+
+test('some come through the floor from wave 25 on and the ceiling from wave 35 on, also those whom a boss calls in', async ({ page }) => {
+  await open(page, { ram: 0, owned: [] });
+  await page.click('#play-defense');
+  const seen = await page.evaluate(async () => {
+    const g = (window as any).game;
+    /** The ways taken in this wave, with everybody gone as soon as they walk. */
+    const ways = async (wave: number, seconds: number) => {
+      g.startRun();
+      g.wave = wave;
+      g.startWave();
+      const seen = new Set<string>();
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        g.update(1 / 30);
+        for (const z of g.zombies.walking) if (z.way) seen.add(z.way);
+        g.zombies.walking = g.zombies.walking.filter((z: any) => z.entering);
+        for (let k = 0; k < 8; k++) await null;
+      }
+      return [...seen].sort();
+    };
+    const early = await ways(24, 15), floor = await ways(26, 25), both = await ways(36, 40);
+    // Only what the boss calls in: its wave's own have all come.
+    const called: Record<string, string[]> = {};
+    for (const wave of [20, 25, 30, 35, 40]) {
+      g.startRun();
+      g.wave = wave;
+      g.startWave();
+      g.zombies.walking = [g.boss];
+      const name = document.querySelector('#boss-name')!.textContent!, { horde } = g.state;
+      g.weapons.hit(g.boss, g.boss.hp / 2, 'laser');
+      called[name] = [...new Set<string>(g.zombies.walking.map((z: any) => z.way).filter(Boolean))].sort();
+      if (g.state.horde - horde !== g.zombies.walking.length - 1) called[name].push('not counted');
+    }
+    g.openTree();
+    return { early, floor, both, called };
+  });
+  expect(seen.early).toEqual([]);
+  expect(seen.floor).toEqual(['floor']);
+  expect(seen.both).toEqual(['ceiling', 'floor']);
+  expect(seen.called).toEqual({ 'Shift Manager': [], 'Line Manager': ['floor'], 'Fab Manager': ['floor'], 'Fab Director': ['ceiling', 'floor'], 'The Auditor': ['ceiling', 'floor'] });
+});

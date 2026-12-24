@@ -175,7 +175,7 @@ export class Ionizer {
     p.needsUpdate = true;
     let any = false;
     for (const z of zombies.walking) {
-      if (z.ionized || z.position.z < IONIZER.line) continue;
+      if (z.ionized || z.way || z.position.z < IONIZER.line) continue;
       z.ionized = any = true;
     }
     return any;

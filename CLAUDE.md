@@ -24,7 +24,7 @@ Three modes, chosen from the menu:
    - weapons: laser (the player aims it; kills 3 zombies near the target), X-ray (the player aims it; kills everyone inside the beam), lithography scanner (kills all the zombies that have spawned, one after another), chill (cools the whole corridor and slows all the zombies that have spawned), and a blue "Kill All / Run" button (kills everyone at once, with the slowest reload of all)
    - ionizer: slows every zombie that passes it
    - safety devices in front of the robot, one behind the other: light curtain, protective bar, safety mat. Each kills a single zombie when it reaches its line
-4. Every 10th wave is a boss fight. The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
+4. Every 10th wave is a boss fight, and every 5th from wave 20 on. From wave 25 on some zombies climb out of the floor, and from wave 35 on some jump from the ceiling, both behind the ionizer, so that it does not slow them. The bosses come by rank: Tool Owner (10), Shift Manager (20), Line Manager (25), Fab Manager (30), Fab Director (35), The Auditor (40). The zombies are cartoonish and differ by fab hazard: toxic (chemicals), radiated, frozen, plasma, shocked.
 5. The wafers must have beautiful patterns.
 6. OHT carriers run back and forth overhead for atmosphere, and rotating beacons throw red light around the fab in Zombie attack. Low-detail tool corridors on both sides make the fab look huge.
 7. Achievements for skill and progress, with smirking semiconductor titles. The plain condition always stands under the title, except for the hidden ones.
@@ -90,6 +90,7 @@ It must work with both touch and mouse.
 - `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: models of the FOUP, the overhead vehicle (used by the hoist, `Traffic` and `Bays`), its rail and the load port
 - `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of `FACES`, `EXTRAS` (plain walkers only) and hazard `GEAR`
 - `src/alarm.ts`: red beacons, all lamps in one mesh; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
+- `src/hatch.ts`: `Hatches`, the tiles that flip open for zombies who come in through the floor or the ceiling, drawn by `Zombies`; when and where they come is in `ENTRY` and `sneakPlan` in `balance.ts`
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
 - `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
@@ -117,6 +118,7 @@ An `empty` port keeps asking its `supply` for a lot. In Zombie attack that is `l
 
 All three modes, menu and pause. Checked in headless Chromium at 1280x720 and 390x844: load, open, pick, mouse and touch swipes, kills, tree, all upgrades, game over, restart, switching modes, pause and resume, sharing a result.
 Scripted players who buy the cheapest upgrade first go from about wave 4 in the first run to wave 20-26 with the full tree, which took 8 or 9 runs in the latest check. Before `LATE` in `balance.ts` hardened the waves from 15 on, a full tree always ran into the boss of wave 30.
+A script that also uses every weapon, with all upgrades, ended in wave 25 to 31 (28 to 30 before the ambushes and the extra bosses). From wave 30 on (`STEADY`) the crowd hardly grows. No scripted run from wave 1 has got past wave 31, so how the later waves play for people is not known.
 Every achievement has been earned in a test, but in staged scenes: how hard they are for real people is not known.
 A first run lasts 1 to 3 minutes, the longest ones about 23.
 Olympics and Practice were checked with no upgrades, with the second arm, and with all of them.

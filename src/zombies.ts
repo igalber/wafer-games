@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CHILL, IONIZER, KINDS, type ZombieKind } from './balance';
-import { HALF_WIDTH } from './fab';
+import { CHILL, ENTRY, IONIZER, KINDS, type Way, type ZombieKind } from './balance';
+import { CEILING, HALF_WIDTH } from './fab';
+import { Hatches } from './hatch';
 import { ARM, ball, bead, BLACK, eye, HEIGHT, HIP, hood, joint, LEG, makeSuit, part, pill, SHOULDER, turn } from './suit';
 import { dyedLit, dyedToon, fill, FOLD, makeBatch, SKIN, SORE, SUIT, WHITE } from './figure';
 
@@ -98,8 +99,18 @@ function crystal(color: number, r: number, h: number, x: number, y: number, z: n
 const bolt = (x: number, y: number, z: number) => [0, 1, 2].map((i) =>
   part(new THREE.BoxGeometry(0.08, 0.4, 0.06).rotateZ(i % 2 ? -0.9 : 0.6), 0xe8fbff, x + (i % 2 ? 0.05 : -0.03), y - i * 0.27, z));
 const wedge = (a: number) => part(new THREE.CircleGeometry(0.25, 10, a, Math.PI / 3), BLACK, 0, 3.15, 0.5);
-/** What each hazard puts on them. Glowing pieces ignore the light in the fab. */
-const GEAR: { kind: ZombieKind; on: 'head' | 'torso'; geo: THREE.BufferGeometry; glows: boolean }[] = [
+const hardHat = (color: number, ridge: number) => [
+  part(new THREE.SphereGeometry(0.76, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), color, 0, 0.94, -0.05),
+  part(new THREE.CylinderGeometry(0.86, 0.92, 0.09, 26), color, 0, 0.96, 0.02),
+  part(new THREE.BoxGeometry(0.16, 0.14, 1.3), ridge, 0, 1.66, -0.05),
+];
+const tie = (color: number) => [
+  part(new THREE.BoxGeometry(0.2, 0.16, 0.1), color, 0, 3.72, 0.44),
+  part(new THREE.ConeGeometry(0.2, 1.1, 4).rotateY(Math.PI / 4), color, 0, 3.15, 0.46, 1, 1, 0.3),
+];
+const badge = (color: number) => [part(new THREE.BoxGeometry(0.28, 0.36, 0.05), 0xffffff, 0.4, 3.1, 0.42), part(new THREE.BoxGeometry(0.2, 0.12, 0.05), color, 0.4, 3.18, 0.45)];
+/** What each hazard puts on them. Glowing pieces ignore the light in the fab. looks: only for the bosses at these places in BOSSES. */
+const GEAR: { kind: ZombieKind; looks?: number[]; on: 'head' | 'torso'; geo: THREE.BufferGeometry; glows: boolean }[] = [
   // Slime over the head and shoulders, and bubbles.
   { kind: 'toxic', on: 'head', glows: true, geo: mergeGeometries([
     part(new THREE.SphereGeometry(0.72, 18, 8, 0, Math.PI * 2, 0, 1.15), 0x74ff2e, 0, 0.58, -0.05),
@@ -143,15 +154,45 @@ const GEAR: { kind: ZombieKind; on: 'head' | 'torso'; geo: THREE.BufferGeometry;
     cone(i % 2 ? 0x3ad0ff : 0xe8fbff, 0.12, 0.75 + (i % 3) * 0.15, -Math.sin(a) * 0.45, 0.62 + Math.cos(a) * 0.42, -0.05, a))) },
   { kind: 'shocked', on: 'torso', glows: true, geo: mergeGeometries([...bolt(-1, 3.9, 0.25), ...bolt(1, 3.5, 0.25)]) },
   // Management.
-  { kind: 'boss', on: 'head', glows: false, geo: mergeGeometries([
-    part(new THREE.SphereGeometry(0.76, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xffc21f, 0, 0.94, -0.05),
-    part(new THREE.CylinderGeometry(0.86, 0.92, 0.09, 26), 0xffc21f, 0, 0.96, 0.02),
-    part(new THREE.BoxGeometry(0.16, 0.14, 1.3), 0xe09a00, 0, 1.66, -0.05),
+  { kind: 'boss', looks: [1, 4, 5], on: 'head', glows: false, geo: mergeGeometries(hardHat(0xffc21f, 0xe09a00)) },
+  { kind: 'boss', looks: [1, 4, 5], on: 'torso', glows: false, geo: mergeGeometries([...tie(0xd01830), ...badge(0x2f7fd0)]) },
+  // The Tool Owner: a blue hard hat with a lamp, a tool belt, and a wrench over the shoulder.
+  { kind: 'boss', looks: [0], on: 'head', glows: false, geo: mergeGeometries([
+    ...hardHat(0x2f7fd0, 0x1c5590),
+    part(new THREE.CylinderGeometry(0.2, 0.24, 0.2, 14).rotateX(Math.PI / 2), 0x2b343d, 0, 1.24, 0.72), part(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 14).rotateX(Math.PI / 2), 0xfff3b0, 0, 1.24, 0.83),
   ]) },
-  { kind: 'boss', on: 'torso', glows: false, geo: mergeGeometries([
-    part(new THREE.BoxGeometry(0.2, 0.16, 0.1), 0xd01830, 0, 3.72, 0.44),
-    part(new THREE.ConeGeometry(0.2, 1.1, 4).rotateY(Math.PI / 4), 0xd01830, 0, 3.15, 0.46, 1, 1, 0.3),
-    part(new THREE.BoxGeometry(0.28, 0.36, 0.05), 0xffffff, 0.4, 3.1, 0.42), part(new THREE.BoxGeometry(0.2, 0.12, 0.05), 0x2f7fd0, 0.4, 3.18, 0.45),
+  { kind: 'boss', looks: [0], on: 'torso', glows: false, geo: mergeGeometries([
+    part(new THREE.CylinderGeometry(0.66, 0.66, 0.22, 18), 0x8a5a2b, 0, 2.5, 0, 1, 1, 0.8), part(new THREE.BoxGeometry(0.26, 0.24, 0.08), 0xffc93a, 0, 2.5, 0.54),
+    ...[-0.42, 0.42].map((x) => part(new THREE.BoxGeometry(0.3, 0.36, 0.2), 0x6b431d, x, 2.36, 0.46)),
+    ...[[-0.45, 0xff4a4a], [0.38, 0xffc93a]].map(([x, color]) => part(pill(0.06, 0.24), color, x, 2.66, 0.48)),
+    ...[
+      new THREE.BoxGeometry(0.2, 2.3, 0.12), new THREE.TorusGeometry(0.24, 0.1, 6, 14).translate(0, -1.25, 0),
+      new THREE.TorusGeometry(0.32, 0.13, 6, 14, Math.PI * 1.5).rotateZ(Math.PI * 0.75).translate(0, 1.4, 0),
+    ].map((g) => part(g.rotateZ(-0.62), 0xc6d0d6, 0.15, 3.55, -0.68)),
+    ...badge(0xff8a1f),
+  ]) },
+  // The Line Manager: a headset, and a stopwatch around the neck.
+  { kind: 'boss', looks: [2], on: 'head', glows: false, geo: mergeGeometries([
+    part(new THREE.TorusGeometry(0.78, 0.075, 6, 20, Math.PI), 0x2b343d, 0, 0.6, -0.05),
+    ...[-1, 1].flatMap((s) => [part(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 16).rotateZ(Math.PI / 2), 0x2b343d, s * 0.78, 0.55, -0.05), part(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 14).rotateZ(Math.PI / 2), 0x5dff9b, s * 0.9, 0.55, -0.05)]),
+    part(pill(0.035, 0.75).rotateX(Math.PI / 2 - 0.25).rotateY(0.35), 0x2b343d, -0.66, 0.26, 0.38), part(ball(0.11), 0xff4a4a, -0.5, 0.15, 0.82),
+  ]) },
+  { kind: 'boss', looks: [2], on: 'torso', glows: false, geo: mergeGeometries([
+    ...[-1, 1].map((s) => part(new THREE.BoxGeometry(0.07, 1, 0.05).rotateZ(s * 0.32), 0xffc93a, s * 0.17, 3.38, 0.47)),
+    part(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 20).rotateX(Math.PI / 2), 0xffc93a, 0, 2.78, 0.52), part(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 20).rotateX(Math.PI / 2), 0xffffff, 0, 2.78, 0.59),
+    part(new THREE.BoxGeometry(0.05, 0.22, 0.03), 0xd01830, 0.05, 2.86, 0.62, 1, 1, 1), part(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 8), 0xffc93a, 0, 3.17, 0.52),
+  ]) },
+  // The Fab Manager: a top hat, sunglasses, a golden tie and shoulder boards.
+  { kind: 'boss', looks: [3], on: 'head', glows: false, geo: mergeGeometries([
+    part(new THREE.CylinderGeometry(0.98, 0.98, 0.09, 26), 0x6a4fc0, 0, 1.08, -0.05), part(new THREE.CylinderGeometry(0.72, 0.62, 0.95, 22), 0x6a4fc0, 0, 1.55, -0.05),
+    part(new THREE.CylinderGeometry(0.655, 0.645, 0.2, 22), 0xffc93a, 0, 1.24, -0.05),
+    ...[-0.28, 0.28].map((x) => part(new THREE.CylinderGeometry(0.29, 0.25, 0.08, 14).rotateX(Math.PI / 2), 0x10161c, x, 0.7, 0.9)),
+    part(new THREE.BoxGeometry(0.2, 0.07, 0.07), 0xffc93a, 0, 0.76, 0.93), ...[-1, 1].map((s) => part(new THREE.BoxGeometry(0.05, 0.07, 0.9), 0xffc93a, s * 0.6, 0.76, 0.45)),
+  ]) },
+  { kind: 'boss', looks: [3], on: 'torso', glows: false, geo: mergeGeometries([
+    ...tie(0xffc93a), ...badge(0xd01830),
+    ...[-1, 1].flatMap((s) => [part(new THREE.BoxGeometry(0.5, 0.1, 0.5).rotateZ(-s * 0.25), 0xffc93a, s * 0.62, 3.92, 0), ...[-0.15, 0, 0.15].map((z) => part(pill(0.045, 0.16), 0xe09a00, s * 0.88, 3.74, z))]),
+    ...[0xd01830, 0x2f7fd0, 0x5dff9b].map((color, i) => part(new THREE.BoxGeometry(0.13, 0.12, 0.05), color, -0.5 + i * 0.15, 3.3, 0.42)),
   ]) },
 ];
 /** What the plain ones have on or in their heads; each wears one of these. */
@@ -195,6 +236,8 @@ const TINT: Record<ZombieKind, { suit: Shade; skin: number }> = {
 /** Hazards a boss goes through as it loses health. */
 const BOSS_STAGES: ZombieKind[] = ['boss', 'toxic', 'plasma'];
 const BOSS_SIZE = 1.85;
+/** Suits of the bosses, in the order of BOSSES, before a hazard changes them. */
+const BOSS_SUITS: Shade[] = [[0.95, 0.42, 0.1], TINT.boss.suit, [0.1, 0.42, 0.3], [0.24, 0.17, 0.4], TINT.boss.suit, TINT.boss.suit];
 /** Tint of the ionized ones. */
 const ION = new THREE.Color(0.75, 0.5, 1.6);
 
@@ -250,6 +293,11 @@ export class Zombie {
   /** Has passed the ionizer, which slows it for good. */
   ionized = false;
   readonly position = this.root.position;
+  /** Seconds since it began to come in through the floor or the ceiling. */
+  private entry = 0;
+  /** How far above the floor, or below it, it is on its way in. */
+  private lift = 0;
+  private tall = 1;
   private lane: number;
   private pace: number;
   private gait = rnd(0, 6);
@@ -259,11 +307,12 @@ export class Zombie {
   // Set when down.
   private down = 0;
   private flash = 0;
-  private from = { x: 0, z: 0, yaw: 0 };
+  private from = { x: 0, y: 0, z: 0, yaw: 0 };
   private push = new THREE.Vector2();
   private hop = 0;
 
-  constructor(private speed: number, readonly kind: ZombieKind, hp = KINDS[kind].hp) {
+  /** way: comes in behind the ionizer, which then never slows it. look: which of BOSSES it is. */
+  constructor(private speed: number, readonly kind: ZombieKind, hp = KINDS[kind].hp, readonly way: Way | null = null, readonly look = 0) {
     this.hp = this.most = hp;
     // Managers are always angry.
     this.face = kind === 'boss' ? 0 : Math.floor(rnd(0, FACES.length));
@@ -285,6 +334,14 @@ export class Zombie {
       this.root.rotation.y = 0;
       return;
     }
+    if (way) {
+      this.tall = this.root.scale.y;
+      this.lane = rnd(-4, 4);
+      this.position.set(this.lane, 0, rnd(ENTRY[way].from, ENTRY[way].to));
+      this.lane = HALF_WIDTH; // Straight for the robot.
+      this.enter(0);
+      return;
+    }
     const side = Math.random() < 0.5 ? -1 : 1;
     this.lane = side * rnd(1, 8);
     // They come out through the tool line at the side, so nobody pops into view.
@@ -292,13 +349,19 @@ export class Zombie {
     this.root.rotation.y = (-side * Math.PI) / 2;
   }
   /** Out from between the tools, where a wafer or a beam can reach. */
-  get exposed() { return Math.abs(this.position.x) < HALF_WIDTH - 0.4; }
+  get exposed() { return Math.abs(this.position.x) < HALF_WIDTH - 0.4 && this.lift > -HEIGHT * 0.7 && this.lift < HEIGHT; }
+  /** Still on its way in through the floor or the ceiling. */
+  get entering() { return !!this.way && this.entry < ENTRY[this.way].time; }
+  /** The same, from 0 to 1. */
+  get entered() { return this.way ? Math.min(1, this.entry / ENTRY[this.way].time) : 1; }
+  /** Whether something at this height can hit it. */
+  spans(y: number) { return y >= this.lift - 1 && y <= this.lift + HEIGHT; }
   get distance() { return Math.hypot(this.position.x, this.position.z); }
   get girth() { return this.kind === 'boss' ? 2.1 : this.kind === 'plasma' ? 1.4 : 1; }
   /** Close enough to grab the robot. */
   get arrived() { return this.distance < REACH + (this.kind === 'boss' ? 1.2 : 0); }
   private wear(kind: ZombieKind) {
-    this.suit.setRGB(...TINT[kind].suit).multiplyScalar(rnd(0.88, 1.05));
+    this.suit.setRGB(...(kind === 'boss' ? BOSS_SUITS[this.look] : TINT[kind].suit)).multiplyScalar(rnd(0.88, 1.05));
     this.skin.set(TINT[kind].skin).offsetHSL(rnd(-0.025, 0.025), 0, rnd(-0.05, 0.03));
     this.glow.set(KINDS[kind].color);
   }
@@ -321,7 +384,8 @@ export class Zombie {
 
   /** dir is the horizontal direction of the blow. */
   fell(dir: THREE.Vector2, cause: Cause) {
-    this.from = { x: this.position.x, z: this.position.z, yaw: this.root.rotation.y };
+    this.from = { x: this.position.x, y: this.lift, z: this.position.z, yaw: this.root.rotation.y };
+    if (this.entering) this.root.scale.y = this.tall;
     this.push.copy(dir).normalize();
     this.hop = cause === 'blast' ? rnd(2.5, 4.5) : 0;
     if (cause === 'laser' || cause === 'blast') this.charred = true;
@@ -336,6 +400,10 @@ export class Zombie {
       dt *= this.kind === 'boss' ? CHILL.bossPace : CHILL.pace;
     }
     if (this.ionized) dt *= this.kind === 'boss' ? IONIZER.bossPace : IONIZER.pace;
+    if (this.entering) {
+      this.enter(dt);
+      return;
+    }
     // First out to the lane, then straight for the robot.
     const entering = Math.abs(p.x) > Math.abs(this.lane);
     let yaw = entering ? Math.atan2(-Math.sign(p.x), 0.6) : Math.atan2(-p.x, -p.z);
@@ -350,6 +418,31 @@ export class Zombie {
       p.z += Math.cos(yaw) * step;
     }
     this.step(dt, yaw);
+  }
+
+  /** Climbs out of the floor, claws first, or waits over the ceiling, drops and lands with a squash. */
+  private enter(dt: number) {
+    this.entry += dt;
+    this.clock += dt;
+    this.gait += dt * 9;
+    const k = this.entered, p = this.position;
+    this.step(dt, Math.atan2(-p.x, -p.z));
+    let up: number;
+    if (this.way === 'floor') {
+      up = 1 - clamp((k - 0.7) / 0.3, 0, 1);
+      this.lift = -(HEIGHT + 0.6) * (1 - k) ** 1.6;
+    } else {
+      const fall = clamp((k - 0.6) / 0.25, 0, 1), land = clamp((k - 0.85) / 0.15, 0, 1);
+      up = 1 - land;
+      this.lift = (CEILING + 0.3) * (1 - fall * fall);
+      this.root.scale.y = this.tall * (1 - 0.35 * Math.sin(land * Math.PI));
+    }
+    for (const a of this.arms) a.rotation.x = lerp(a.rotation.x, -2.9, up);
+    if (k === 1) {
+      this.lift = 0;
+      this.root.scale.y = this.tall;
+    }
+    p.y = this.lift;
   }
 
   /** Wanders toward a point on the floor, or stands there and thinks when it has none, turned to face `yaw`. */
@@ -426,7 +519,7 @@ export class Zombie {
     const sunk = Math.max(0, this.down - LIE_TIME) / SINK_TIME;
     r.position.set(
       Math.abs(this.from.x) < HALF_WIDTH ? clamp(x, 1 - HALF_WIDTH, HALF_WIDTH - 1) : x,
-      LIE_Y * size * e + this.hop * 4 * k * (1 - k) - sunk * 2 * size,
+      this.from.y * (1 - e) + LIE_Y * size * e + this.hop * 4 * k * (1 - k) - sunk * 2 * size,
       this.from.z + this.push.y * slide * k,
     );
     const twitch = this.down < 3 ? Math.max(0, Math.sin(this.down * 9)) * (1 - this.down / 3) : 0;
@@ -478,11 +571,13 @@ export class Zombies {
       return [{ has, on: 'head', plain: true, batch: makeBatch(this.root, eyes, dyedLit, CAP, false) }, { has, on: 'head', plain: false, batch: makeBatch(this.root, lids, dyedToon, CAP, true, false) }];
     }),
     ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i, on: 'head', plain: false, batch: makeBatch(this.root, geo, dyedToon, CAP, true, false) })),
-    ...GEAR.map(({ kind, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind, on, plain: true, batch: makeBatch(this.root, geo, glows ? dyedLit : dyedToon, kind === 'boss' ? 4 : CAP, !glows) })),
+    ...GEAR.map(({ kind, looks, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind && (!looks || looks.includes(z.look)), on, plain: true, batch: makeBatch(this.root, geo, glows ? dyedLit : dyedToon, kind === 'boss' ? 4 : CAP, !glows) })),
   ];
   private halos: THREE.InstancedMesh;
+  private hatches = new Hatches();
 
   constructor() {
+    this.root.add(this.hatches.root);
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       map: haloTexture(), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false,
     }), CAP);
@@ -493,24 +588,24 @@ export class Zombies {
   }
 
   /** Returns false when the floor is full; try again later. */
-  spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3) {
+  spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3, way: Way | null = null) {
     if (this.walking.length >= CAP - MAX_BODIES) return false;
-    const z = new Zombie(speed, kind);
+    const z = new Zombie(speed, kind, undefined, way);
     if (at) z.position.copy(at);
+    if (way) this.hatches.add(z);
     this.walking.push(z);
     return true;
   }
-  spawnBoss(speed: number, hp: number) {
-    const z = new Zombie(speed, 'boss', hp);
+  spawnBoss(speed: number, hp: number, look = 0) {
+    const z = new Zombie(speed, 'boss', hp, null, look);
     this.walking.push(z);
     return z;
   }
-  clear() { this.walking = []; this.strolling = []; this.bodies = []; }
+  clear() { this.walking = []; this.strolling = []; this.bodies = []; this.hatches.clear(); }
 
   /** The zombie a wafer at p is touching, apart from those in skip. */
   touching(p: THREE.Vector3, skip: Set<Zombie>) {
-    if (p.y > HEIGHT) return undefined;
-    return this.walking.find((z) => z.exposed && !skip.has(z)
+    return this.walking.find((z) => z.exposed && z.spans(p.y) && !skip.has(z)
       && Math.hypot(z.position.x - p.x, z.position.z - p.z) < HIT_R * z.girth);
   }
   drop(z: Zombie, dir: THREE.Vector2, cause: Cause) {
@@ -524,7 +619,7 @@ export class Zombies {
     for (const z of this.walking) z.walk(dt);
     // Shoulder each other aside instead of merging.
     for (const a of this.walking) for (const b of this.walking) {
-      if (a === b || a.kind === 'boss') continue;
+      if (a === b || a.kind === 'boss' || a.entering || b.entering) continue;
       const dx = a.position.x - b.position.x, dz = a.position.z - b.position.z, d = Math.hypot(dx, dz);
       const room = b.kind === 'boss' ? 3.2 : 1.8;
       if (d > 0.001 && d < room) {
@@ -535,6 +630,7 @@ export class Zombies {
     }
     for (const z of this.bodies) z.lie(dt);
     this.bodies = this.bodies.filter((z) => !z.gone);
+    this.hatches.update(dt);
     this.draw();
   }
 

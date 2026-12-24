@@ -111,6 +111,8 @@ export const sfx = {
   killall: () => { tone('square', 990, 990, 0.08, 0.15); tone('sawtooth', 700, 28, 1.3, 0.3, 0.1); tone('sine', 120, 26, 1, 1, 0.1); },
   /** A zombie passes the ionizer. */
   ion: () => tone('sine', 2400, 1300, 0.22, 0.05),
+  /** A tile of the floor or the ceiling flips open. */
+  hatch: () => { noise(1300, 0.12, 0.8); tone('square', 210, 95, 0.16, 0.12); tone('triangle', 640, 380, 0.12, 0.12, 0.1); },
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
   /** An achievement. */
