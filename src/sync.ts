@@ -1,4 +1,5 @@
 import { achievements, adoptAchievements } from './achievements';
+import { carryOver } from './board';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
@@ -62,13 +63,14 @@ function collect(l: Link): Save {
 /** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
 export function takeOver() {
   if (!link || !known) return false;
-  const before = collect(link), all = merge(before, known.save);
+  const before = collect(link), all = merge(before, known.save), { board } = settings;
   const [ram, bonks] = total(all.devices);
   progress.adopt(ram, all.owned);
   adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   scores.adopt(all, all.era !== link.era);
   adoptSettings(all.settings);
+  if (all.era === link.era) carryOver(board); // Starting over erases the results instead.
   const { [link.device]: _, ...others } = all.devices;
   setLink({ ...link, era: all.era, others });
   return !same(before, collect(link!));
@@ -313,10 +315,11 @@ async function open(key: string) {
 }
 $('join-yes').addEventListener('click', () => {
   if (!offer) return;
-  const { key, version, save } = offer;
+  const { key, version, save } = offer, { board } = settings;
   dialog.close();
   // Whoever is on the World board stays there, unless the link brings other lines or was left later.
   adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
+  carryOver(board);
   // What the others have is counted as theirs; only what this device has on top of it is added.
   setLink({ key, device: newDevice(), era: save.era, others: save.devices });
   known = { version, save };

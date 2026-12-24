@@ -146,6 +146,36 @@ test('leaving erases everything of that player and of nobody else', async () => 
   expect((await leave(A)).status).toBe(204); // Another synced device says so too.
 });
 
+test('the results of a linked device go to the key it takes over, the better ones win', async () => {
+  const move = (key: unknown, into: unknown, headers: Record<string, string> = { Origin: SITE }) =>
+    onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers, body: JSON.stringify({ key, into }) }) });
+  await post({ entry: [30] });
+  await post({ mode: 'defense', entry: [60, 1, 3] });
+  await post({ key: B, name: 'Noa', entry: [50] });
+  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1 }], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0 }] };
+  expect((await move(B, A)).status).toBe(204);
+  for (const span of ['week', 'all']) expect(await read(span)).toEqual(both);
+  expect((await move(B, A)).status).toBe(204); // The answer got lost, so it is asked again.
+  expect(await read('all')).toEqual(both);
+  // The better ones also stay when they are at the other end already, or when nothing is there.
+  await post({ key: B, name: 'Noa', entry: [20] });
+  await move(B, A);
+  expect(await read('all')).toEqual(both);
+  await move(A, B);
+  expect(await read('all')).toEqual(both);
+  expect([count('board_players'), count('board')]).toEqual([1, 4]);
+
+  for (const into of [null, 7, '', 'short', B]) expect((await move(B, into)).status, String(into)).toBe(400);
+  expect((await move(B, A, {})).status).toBe(403);
+  sqlite.exec("UPDATE limits SET n = 30 WHERE name = 'board-move'");
+  expect((await move(B, A)).status).toBe(429);
+  expect(await read('all')).toEqual(both);
+  sqlite.exec("UPDATE limits SET n = 0 WHERE name = 'board-move'; UPDATE board_players SET hidden = 1");
+  await post({ entry: [10] });
+  await move(B, A);
+  expect(await read('all')).toEqual({ defense: [], olympics: [] }); // Hidden by the owner, and stays so.
+});
+
 test('old weeks and players who are gone are erased', async () => {
   await post();
   await post({ key: B, name: 'Noa' });
@@ -157,7 +187,7 @@ test('old weeks and players who are gone are erased', async () => {
 
 test('a day takes a limited number of results, but leaving always works', async () => {
   await post();
-  sqlite.exec("UPDATE limits SET n = 800 WHERE name = 'board'");
+  sqlite.exec("UPDATE limits SET n = 700 WHERE name = 'board'");
   expect((await post({ entry: [50] })).status).toBe(429);
   expect((await leave(A)).status).toBe(204);
   expect(count('board')).toBe(0);
