@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { AT, award, checkProgress, countBonk } from './achievements';
-import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
+import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
-import { aimAt, FLAT, stepFlight } from './flight';
+import { aimAt, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
 import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { ICONS } from './icons';
@@ -44,7 +44,7 @@ const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
 const guards = new Guards(guard);
 const ionizer = new Ionizer();
-const aimLine = makeAimLine();
+const aimLine = makeAimLine(), curve = makeCurve();
 const root = new THREE.Group();
 const cell = new Cell(root, {
   supply: () => lots.take(),
@@ -56,13 +56,13 @@ const cell = new Cell(root, {
       counted.tossed++;
       counted.flying++;
     }
-    flights.push({ wafer, v, struck: new Set(), dropped: 0, tally: counted });
+    flights.push({ wafer, v, struck: new Set(), dropped: 0, tally: counted, curve: curveOf(wafer.position, v), bounces: wafer.kind === 'taiko' ? progress.level('taikomask') : wafer.kind ? 0 : progress.level('mask') });
   },
 });
 const { robot } = cell;
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, splats.mesh, beacons.root, traffic.root, weapons.root, guards.root, ionizer.root, aimLine, effects);
+root.add(zombies.root, splats.mesh, beacons.root, traffic.root, weapons.root, guards.root, ionizer.root, aimLine, curve.line, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -83,8 +83,10 @@ let shake = 0;
 let aim: { weapon: 'laser' | 'xray'; at: { x: number; y: number } | null; held: boolean } | null = null;
 /** The wafers tossed in one wave. Some may still fly when it is cleared. */
 type Tally = { wave: number; tossed: number; flying: number; missed: number; cleared: boolean };
-/** struck: everyone this wafer has already hit; dropped: how many of them went down. */
-type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null };
+/** struck: everyone this wafer has already hit; dropped: how many of them went down; curve: radians it turns right per unit of ground; bounces: how many times the floor will not break it. */
+type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null; curve: number; bounces: number };
+/** Whom or what the TAIKO wafer that is being tossed curves to. */
+let bound: Zombie | { x: number; z: number } | null = null;
 let flights: Flight[] = [];
 let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
@@ -174,7 +176,7 @@ function reset() {
   weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'), progress.level('cryo'), progress.level('killall'));
   guards.reset((id) => progress.level(id) > 0);
   ionizer.reset(progress.level('ionizer') > 0);
-  aim = null;
+  aim = bound = null;
   best = readNumber(BEST_KEY);
   score = earned = kills = lasted = toSpawn = bonked = horde = 0;
   lots.reset();
@@ -264,7 +266,7 @@ function gameOver() {
   weapons.cease();
   endAim();
   swipe = null;
-  aimLine.visible = false;
+  aimLine.visible = curve.line.visible = false;
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
@@ -403,7 +405,7 @@ function fire(which: (typeof WEAPONS)[number]) {
     endAim();
     if (again || !weapons[which].ready) return;
     swipe = null;
-    aimLine.visible = false;
+    aimLine.visible = curve.line.visible = false;
     cell.hovered = null;
     canvas.style.cursor = 'crosshair';
     aim = { weapon: which, at: null, held: false };
@@ -482,8 +484,41 @@ function assist(yaw: number) {
   }
   return result;
 }
-async function toss(power: number, loft: number, aim: number) {
-  if (cell.ready) await cell.toss(power, loft, assist(aim), FLAT);
+/* A TAIKO wafer flies a curve like that of the swipe, which ends where the finger does. */
+/** How near and how far away a curve may end, how far to the side it may go, and how far from its end it still finds a zombie. */
+const CURVE = { near: 12, far: 90, room: HALF_WIDTH - 1.5, catch: 15 };
+const curving = () => robot.arms[robot.loaded]?.wafer?.kind === 'taiko';
+const reachOf = (x: number, y: number) => THREE.MathUtils.clamp(groundAt(x, y)?.length() ?? CURVE.far, CURVE.near, CURVE.far);
+const pointAt = (yaw: number, distance: number) => ({ x: Math.sin(yaw) * distance, z: -Math.cos(yaw) * distance });
+/** Of those nearly in line, the one closest to the end of the curve, so that a wafer can go around the ones in front. */
+function endOf(yaw: number, reach: number) {
+  const off = ASSIST[progress.level('align')], gap = (z: Zombie) => Math.abs(z.distance - reach);
+  return zombies.walking
+    .filter((z) => z.exposed && gap(z) < CURVE.catch && Math.abs(turn(yaw, Math.atan2(z.position.x, -z.position.z))) < off)
+    .sort((a, b) => gap(a) - gap(b))[0];
+}
+/** bend and reach: how much the swipe is bent, and how far away it ends; only for TAIKO wafers. */
+async function toss(power: number, loft: number, aim: number, bend = 0, reach = CURVE.far) {
+  if (!cell.ready) return;
+  if (bend && curving()) {
+    const z = endOf(aim, reach), end = z ? { x: z.position.x, z: z.position.z } : pointAt(aim, reach);
+    const way = fitBend(bend, end, CURVE.room);
+    bound = z ?? end;
+    // Fast enough for the whole way, as the line on the floor has promised.
+    const long = Math.hypot(end.x, end.z) * (way ? way / Math.sin(way) : 1);
+    await cell.toss(Math.max(power, Math.min(1, long / REACH)), loft, Math.atan2(end.x, -end.z) + way, FLAT);
+  } else await cell.toss(power, loft, assist(aim), FLAT);
+}
+/** How far a flat throw with full power surely gets, in units; less power gets as much less far. */
+const REACH = 80;
+/** The curve of a wafer that has just left the robot at p. A zombie comes nearer meanwhile, so the wafer meets it on its way. */
+function curveOf(p: THREE.Vector3, v: THREE.Vector3) {
+  const to = bound;
+  bound = null;
+  if (!to) return 0;
+  if (!('approach' in to)) return curveTo(p, v, to);
+  const { x, z } = to.position, ground = Math.hypot(v.x, v.z) * 0.95, left = ground / (ground + to.approach);
+  return curveTo(p, v, { x: x * left, z: z * left });
 }
 function shatter(f: Flight, normal: THREE.Vector3) {
   const { wafer, v } = f;
@@ -530,6 +565,7 @@ function bounce(f: Flight) {
 /** Returns whether the wafer is still in the air. */
 function fly(f: Flight, dt: number) {
   const p = f.wafer.position;
+  if (f.curve) veer(f.v, f.curve * Math.hypot(f.v.x, f.v.z) * dt);
   stepFlight(p, f.v, dt);
   f.wafer.rotateY(13 * dt);
   const victim = phase === 'over' ? undefined : zombies.touching(p, f.struck);
@@ -543,6 +579,12 @@ function fly(f: Flight, dt: number) {
     shatter(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize());
   } else if (p.y <= 0.03) {
     p.y = 0.03;
+    if (f.bounces) {
+      f.bounces--;
+      f.v.multiplyScalar(MASK.keep).setY(MASK.up);
+      sfx.bounce();
+      return true;
+    }
     shatter(f, new THREE.Vector3(0, 1, 0));
   } else if (Math.abs(p.x) > HALF_WIDTH - WAFER_R) {
     shatter(f, new THREE.Vector3(-Math.sign(p.x), 0, 0));
@@ -569,8 +611,14 @@ function move(e: PointerEvent) {
   if (swipe) {
     swipe.push(sampleOf(e));
     const dx = e.clientX - swipe[0].x, dy = e.clientY - swipe[0].y;
-    aimLine.visible = phase !== 'over' && robot.loaded >= 0 && dy < -TAP_PX;
-    if (aimLine.visible) aimLine.rotation.y = -headingOf(dx, dy);
+    aimLine.visible = curve.line.visible = false;
+    if (phase === 'over' || robot.loaded < 0 || dy >= -TAP_PX) return;
+    const yaw = headingOf(dx, dy), reach = reachOf(e.clientX, e.clientY);
+    const bend = curving() ? fitBend(bendOf(swipe), pointAt(yaw, reach), CURVE.room) : 0;
+    const line = bend ? curve.line : aimLine;
+    if (bend) curve.set(bend, reach);
+    line.visible = true;
+    line.rotation.y = -yaw;
     return;
   }
   if (e.pointerType !== 'mouse' || phase === 'over' || phase === 'tree') return;
@@ -579,7 +627,7 @@ function move(e: PointerEvent) {
 function cancel() {
   endAim();
   swipe = null;
-  aimLine.visible = false;
+  aimLine.visible = curve.line.visible = false;
 }
 function up(e: PointerEvent) {
   if (aim?.held) {
@@ -590,7 +638,7 @@ function up(e: PointerEvent) {
   if (!swipe) return;
   const path = swipe;
   swipe = null;
-  aimLine.visible = false;
+  aimLine.visible = curve.line.visible = false;
   if (phase === 'over' || phase === 'tree') return;
   const { dx, dy, speed } = readSwipe(path, sampleOf(e));
   if (Math.hypot(dx, dy) < TAP_PX) {
@@ -598,7 +646,7 @@ function up(e: PointerEvent) {
     return;
   }
   if (dy > -TAP_PX) return;
-  void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy));
+  void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY));
 }
 for (const which of WEAPONS) {
   if (which !== 'killall') ui[which].querySelector('i')!.insertAdjacentHTML('afterend', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[which]}"/></svg>`);
@@ -624,7 +672,7 @@ function autoStep() {
   if (robot.loaded >= 0) {
     if (cell.busy) return;
     const z = zombies.walking.filter((o) => o.exposed).sort((a, b) => a.distance - b.distance)[0];
-    if (z) void toss(THREE.MathUtils.clamp(z.distance / 80, 0.15, 1), 0.5, Math.atan2(z.position.x, -z.position.z));
+    if (z) void toss(THREE.MathUtils.clamp(z.distance / REACH, 0.15, 1), 0.5, Math.atan2(z.position.x, -z.position.z));
     return;
   }
   if (cell.step()) return;
@@ -695,6 +743,8 @@ if (import.meta.env.DEV) {
     game: {
       update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, strollers, progress, tree,
       get boss() { return boss; },
+      /** Whether the curve of a swipe is shown. */
+      get curving() { return curve.line.visible; },
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },

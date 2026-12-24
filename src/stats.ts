@@ -15,7 +15,7 @@ const span = (s: number | null) => (!s ? '0 min' : s < 5400 ? `${(s / 60).toFixe
 const share = (n: number, of: number) => `${of ? Math.round((n / of) * 100) : 0}%`;
 const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
 /** The key of each type of wafer in the counts, and its name in the game. */
-const WAFERS: Record<string, string> = { silicon: 'Silicon', explosive: 'Explosive', ricochet: 'AlTiC', sic: 'SiC', thrown: 'Dummy (Practice)' };
+const WAFERS: Record<string, string> = { silicon: 'Silicon', explosive: 'Explosive', ricochet: 'AlTiC', sic: 'SiC', taiko: 'TAIKO', thrown: 'Dummy (Practice)' };
 const WAYS: Record<string, string> = { whatsapp: 'WhatsApp', link: 'Copy link', picture: 'Save image' };
 
 function element(tag: string, text = '') {
