@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AT, award } from './achievements';
+import { AT, award, countShattered } from './achievements';
 import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
@@ -209,6 +209,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   debris.push(pile);
   if (debris.length > 3) debris.shift()!.dispose();
   sfx.shatter();
+  countShattered();
   slowmo = 0.7;
   total += victim ? -INJURY_PENALTY : d;
   if (victim) {

@@ -18,6 +18,20 @@ for (const [width, height] of [[390, 844], [360, 640]]) test(`the numbers stay c
   }
 });
 
+for (const [width, height] of [[1280, 720], [390, 844], [360, 640]]) test(`the counters on the menu hold large numbers at ${width} pixels`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => { localStorage['wafer-games.achievements'] = '{"done":[],"bonks":888888,"shattered":888888}'; });
+  await open(page);
+  await expect(page.locator('#menu-shattered')).toHaveText('888,888');
+  const room = await page.evaluate(() => [...document.querySelectorAll('.tally div')].map((div) => {
+    const range = document.createRange();
+    return div.getBoundingClientRect().right - Math.max(...[...div.querySelectorAll('b, span')].map((e) => { range.selectNodeContents(e); return range.getBoundingClientRect().right; }));
+  }));
+  for (const r of room) expect(r).toBeGreaterThan(0);
+  // The whole menu shows without scrolling, except on the smallest phone.
+  if (width > 360) expect(await page.evaluate(() => { const m = document.getElementById('menu')!; return m.scrollHeight - m.clientHeight; })).toBe(0);
+});
+
 test('nothing in the menu and the dialogs is wider than a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page);

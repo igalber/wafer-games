@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AT, award, checkProgress, countBonk } from './achievements';
+import { AT, award, checkProgress, countBonk, countShattered } from './achievements';
 import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
@@ -483,6 +483,7 @@ function shatter(f: Flight, normal: THREE.Vector3) {
   debris.push(pile);
   if (debris.length > MAX_DEBRIS) debris.shift()!.dispose();
   sfx.shatter();
+  countShattered();
   if (phase === 'over') return;
   const at = wafer.position;
   if (wafer.kind === 'explosive') {
