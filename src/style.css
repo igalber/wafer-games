@@ -251,6 +251,8 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #options #on-world-about { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
 #options #world-told { flex-basis: 100%; margin: 6px 0 0; font-weight: 700; }
 #options #world-told:empty { display: none; }
+#options #erase-status { margin: 10px 0 0; font-weight: 700; }
+#options #erase-status:empty { display: none; }
 #options #code-status { min-height: 1.35em; margin: 6px 0 0; }
 #options .secondary { margin-top: 0; }
 #options .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

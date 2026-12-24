@@ -1,4 +1,4 @@
-/* /api/diagnostics, run by Cloudflare Pages. POST stores one event of a game; GET sums them all up for stats.html.
+/* /api/diagnostics, run by Cloudflare Pages. POST stores one event of a game; GET sums them all up for stats.html; DELETE erases all of a player.
    Needs a D1 database bound as DB, and for reading the secret STATS_KEY. The tables create themselves.
    Neither the IP address nor the browser's name is stored. Anyone can call this address, so the numbers can be forged. */
 
@@ -11,7 +11,10 @@ const MODES = ['defense', 'olympics', 'practice'];
 /** A real event is under 3,000. */
 const MAX_BODY = 4_000;
 /** Events stored in a day, from everyone together. Each writes up to 4 rows, and Cloudflare's free plan stops every database of the account after 100,000. */
-const DAILY = 15_000;
+const DAILY = 14_000;
+/** Players erased in a day. Each reads the whole table and writes a row for every event, for which DAILY leaves room. */
+const ERASED = 20;
+const PLAYER = /^[0-9a-f-]{36}$/;
 /** Far above anything the game sends, and far below where a sum of them would overflow, which makes SQLite refuse the whole question. */
 const MOST = 1e9;
 
@@ -31,7 +34,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   const body = await readBody(request, MAX_BODY);
   if (body instanceof Response) return body;
   const { player, name, mode } = body;
-  if (typeof player !== 'string' || !/^[0-9a-f-]{36}$/.test(player) || !NAMES.includes(name as string)) return reply(400, { error: 'bad request' });
+  if (typeof player !== 'string' || !PLAYER.test(player) || !NAMES.includes(name as string)) return reply(400, { error: 'bad request' });
 
   const now = Date.now();
   // Missing when the game could not start; what is known from before then stays.
@@ -48,6 +51,33 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       env.DB.prepare('INSERT INTO events (at, player, name, mode, data) VALUES (?, ?, ?, ?, ?)')
         .bind(now, player, name, MODES.includes(mode as string) ? mode : '', plain(body.data)),
     ]);
+  } catch (e) {
+    console.error('diagnostics', e);
+    return reply(502, { error: 'database' });
+  }
+  return new Response(null, { status: 204 });
+}
+
+/** The id is random and known only to the player's browser, so whoever has it may erase what was sent with it. */
+export async function onRequestDelete({ request, env }: Context): Promise<Response> {
+  if (!fromGame(request)) return reply(403, { error: 'origin' });
+  const { DB } = env;
+  if (!DB) return reply(503, { error: 'not configured' });
+  const body = await readBody(request, 200);
+  if (body instanceof Response) return body;
+  const { player } = body;
+  if (typeof player !== 'string' || !PLAYER.test(player)) return reply(400, { error: 'bad request' });
+  try {
+    const [known] = await run(DB, [DB.prepare('SELECT 1 FROM players WHERE id = ?').bind(player)]);
+    if (known.results.length) {
+      if (!await takePlace(DB, 'erase', ERASED)) return reply(429, { error: 'daily limit' });
+      await run(DB, [
+        DB.prepare('DELETE FROM events WHERE player = ?').bind(player),
+        DB.prepare('DELETE FROM players WHERE id = ?').bind(player),
+        // SQLite gives the numbers of the last events out again; totals.ts would take the new ones for counted.
+        DB.prepare('UPDATE totals SET upto = MIN(upto, (SELECT COALESCE(MAX(rowid), 0) FROM events))'),
+      ]);
+    }
   } catch (e) {
     console.error('diagnostics', e);
     return reply(502, { error: 'database' });

@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/board';
 import { SITE } from '../../functions/shared';
+import { onRequestDelete as deletePlayer, onRequestPost as storeEvent } from '../../functions/api/diagnostics';
 import { onRequestDelete as deleteSave, onRequestPost as loadSave, onRequestPut as storeSave } from '../../functions/api/save';
 import { database } from '../unit/d1';
-import { expect, loaded, open, play, test } from './game';
+import { atSite, expect, loaded, open, play, test } from './game';
 
 /* The World board with the real functions, and a database in memory. */
 
@@ -14,9 +15,10 @@ test.afterEach(() => db.sqlite.close());
 
 const FUNCTIONS: Record<string, Record<string, (c: any) => Promise<Response>>> = {
   board: { GET: onRequestGet, POST: onRequestPost, DELETE: onRequestDelete }, save: { POST: loadSave, PUT: storeSave, DELETE: deleteSave },
+  diagnostics: { POST: storeEvent, DELETE: deletePlayer },
 };
-async function connect(page: Page) {
-  for (const name of ['board', 'save']) await page.route(`**/api/${name}*`, async (route) => {
+async function connect(page: Page, names = ['board', 'save']) {
+  for (const name of names) await page.route(`**/api/${name}*`, async (route) => {
     const method = route.request().method(), body = route.request().postData() ?? undefined, { search } = new URL(route.request().url());
     if (name === 'board' && method !== 'GET') sent.push({ method, body: JSON.parse(body!) });
     const answer = await FUNCTIONS[name][method]({ env: { DB: db.DB }, request: new Request(`${SITE}/api/${name}${search}`, { method, headers: { Origin: SITE }, body }) });
@@ -141,6 +143,44 @@ test('starting over erases the results from the board', async ({ page }) => {
   await expect.poll(players).toEqual([]);
   await page.click('#open-options');
   await expect(page.locator('#on-world')).toBeChecked(); // Still on it, with nothing to show yet.
+});
+
+test('deleting all data erases it on the server and in the browser, or nothing here when the server fails', async ({ page }) => {
+  await atSite(page);
+  await connect(page, ['board', 'save', 'diagnostics']);
+  await reached(page);
+  await open(page);
+  await page.click('#open-options');
+  await page.fill('#name', 'Dana');
+  await page.press('#name', 'Enter');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  const count = () => ['board_players', 'board', 'saves', 'players', 'events'].map((t) => Number(db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()!.n));
+  await expect.poll(async () => Math.min(...count())).toBeGreaterThan(0);
+  const player = await page.evaluate(() => localStorage['wafer-games.player']);
+
+  await page.click('#erase');
+  await expect(page.locator('#erase-text')).toContainText('other devices keep');
+  await page.click('#erase-no');
+  await expect(page.locator('#erase-sure')).toBeHidden();
+  await page.click('#erase');
+  await page.evaluate(() => { const real = fetch; window.fetch = (url, how) => (how?.method === 'DELETE' && String(url).includes('diagnostics') ? Promise.reject(new Error('offline')) : real(url, how)); (window as any).back = () => { window.fetch = real; }; });
+  await page.click('#erase-yes');
+  await expect(page.locator('#erase-status')).toContainText('Not everything could be deleted');
+  expect(await page.evaluate(() => [localStorage['wafer-games.player'], !!localStorage['wafer-games.scores']])).toEqual([player, true]);
+  await page.evaluate(() => (window as any).back());
+
+  await Promise.all([page.waitForEvent('load'), page.click('#erase-yes')]);
+  await loaded(page);
+  expect(count().slice(0, 3)).toEqual([0, 0, 0]);
+  expect(db.sqlite.prepare('SELECT * FROM events WHERE player = ?').all(player)).toEqual([]);
+  expect(db.sqlite.prepare('SELECT * FROM players WHERE id = ?').all(player)).toEqual([]);
+  const left = await page.evaluate(() => ({ ...localStorage }));
+  expect(left['wafer-games.player']).not.toBe(player);
+  expect(JSON.stringify(left)).not.toContain('Dana');
+  await expect(page.locator('#menu-name')).toBeHidden();
+  await page.click('#open-scores');
+  await expect(page.locator('#scores-best')).toContainText('No finished run yet');
 });
 
 test('names of strangers are only text, and a broken answer does no harm', async ({ page }) => {

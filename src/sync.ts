@@ -151,7 +151,7 @@ function show() {
   $('sync-linked').hidden = !link;
   $('sync-ways').hidden = false;
   $('sync-sure').hidden = true;
-  $('reset-synced').hidden = !link;
+  $('reset-synced').hidden = $('erase-synced').hidden = !link;
 }
 function forget() {
   setLink(null);
@@ -200,6 +200,15 @@ button('sync-erase', async () => {
     say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
   }
 });
+/** Erases the save on the server, if there is one; returns whether that worked. */
+export async function eraseLink() {
+  if (!link) return true;
+  try {
+    await ask('DELETE', { id: (await cached(link.key)).id });
+    forget();
+    return true;
+  } catch { return false; }
+}
 const address = () => linkTo(SITE_URL, link!.key);
 shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own devices:', async (text) => {
   // The share sheet of a phone hands the link to WhatsApp itself, and not to a web address on the way.

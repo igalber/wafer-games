@@ -167,6 +167,14 @@
           <button id="reset-no" class="secondary" type="button">Keep them</button><button id="reset-yes" class="secondary danger" type="button">Erase</button>
         </div>
       </div>
+      <div class="option">
+        <button id="erase" class="secondary" type="button">Delete all my data</button>
+        <div id="erase-sure" class="halves" role="group" aria-labelledby="erase-text" hidden>
+          <p id="erase-text">Delete everything the game has stored about you? That is your progress, scores, options and nickname in this browser, and on our server your World board results, synced save and play statistics.<span id="erase-synced" hidden> <b>Your other devices keep their own data</b> until you do this there too.</span> It cannot be undone.</p>
+          <button id="erase-no" class="secondary" type="button">Keep it</button><button id="erase-yes" class="secondary danger" type="button">Delete all</button>
+        </div>
+        <p id="erase-status" role="status"></p>
+      </div>
       <p id="build"></p>
     </dialog>
     <dialog id="join" class="panel" aria-labelledby="join-title">
