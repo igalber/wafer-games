@@ -1,6 +1,6 @@
 import { checkProgress } from './achievements';
 import { sfx } from './audio';
-import { TRACKS, type TrackId, WEB, type WebNode, ZOMBIES_ONLY } from './balance';
+import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
 import { $ } from './stage';
@@ -99,11 +99,12 @@ function draw() {
     e.textContent = text;
     return e;
   };
+  // One short line. What a new thing does is only said once.
+  const about = level === 1 && track.about ? `${track.about} ` : '';
   detail.replaceChildren(
     line('b', nameOf(chosen)),
-    line('i', owned ? 'Unlocked' : FEATURES.has(chosen.track) && level === 1 ? 'New feature' : 'Improvement'),
-    line('p', track.about),
-    line('p', `${track.gives[level - 1]}. ${ZOMBIES_ONLY.has(chosen.track) ? 'Zombie attack only' : 'Counts in every mode'}.`),
+    ...(owned ? [line('i', 'Unlocked')] : FEATURES.has(chosen.track) && level === 1 ? [line('i', 'New')] : []),
+    line('p', about + track.gives[level - 1]),
   );
   buy.hidden = owned;
   buy.disabled = !progress.canBuy(chosen);

@@ -148,6 +148,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
+- The owner wants the upgrades described in one short line each, without where they count.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.
 - Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack), `window.olympics` and `window.practice` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.

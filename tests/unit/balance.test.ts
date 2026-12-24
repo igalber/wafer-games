@@ -48,6 +48,13 @@ test.describe('upgrade web', () => {
     }
   });
 
+  test('is described in one short line, without saying where an upgrade counts', () => {
+    for (const [track, { about = '', gives }] of Object.entries(TRACKS)) {
+      expect(`${about} ${gives[0]}`.trim().length, track).toBeLessThanOrEqual(50);
+      expect(`${about} ${gives.join(' ')}`, track).not.toMatch(/mode|olympics|practice|zombie attack/i);
+    }
+  });
+
   // Players have these saved. An id that disappears takes away an upgrade they paid for, so this list may only grow.
   test('keeps the ids that players have saved', () => {
     const saved = `servo1 port1 toss1 curtain1 bar1 mat1 hoist1 hoist2 auto1 port3 auto2 hoist3 port2 servo2 toss2 arm1 toss3 servo4 yield2 servo3
