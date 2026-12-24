@@ -1,11 +1,12 @@
 import { setVolume, sfx } from './audio';
 import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { COUNTRIES, acceptCountry, flagOf } from './countries';
+import { eraseStats, forgetAll } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
 import { $ } from './stage';
-import { startOver } from './sync';
+import { eraseLink, startOver } from './sync';
 
 /* The options in the menu: player name, volume, tips, camera, cheat codes, starting over, and the build number. The sync has its part in sync.ts. */
 
@@ -58,6 +59,10 @@ function showCheat() {
   $('cheat').hidden = !progress.cheating;
   $('code-form').hidden = progress.cheating;
 }
+function askErase(asking: boolean) {
+  $('erase').hidden = asking;
+  $('erase-sure').hidden = !asking;
+}
 function askReset(asking: boolean) {
   reset.hidden = asking;
   sure.hidden = !asking;
@@ -71,6 +76,8 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
     code.value = '';
     showCheat();
     askReset(false);
+    askErase(false);
+    $('erase-status').textContent = '';
     dialog.showModal();
     dialog.scrollTop = 0;
   });
@@ -146,6 +153,27 @@ $('reset-yes').addEventListener('click', () => {
   renewBoard();
   startOver();
   location.reload(); // Everything reads its part again, as for a new player.
+});
+$('erase').addEventListener('click', () => {
+  askErase(true);
+  $('erase-sure').scrollIntoView({ block: 'nearest' });
+  $('erase-no').focus();
+});
+$('erase-no').addEventListener('click', () => askErase(false));
+$('erase-yes').addEventListener('click', async () => {
+  const told = $('erase-status'), yes = $('erase-yes') as HTMLButtonElement;
+  yes.disabled = true;
+  told.textContent = 'Deleting…';
+  // The server first: what is needed to find the data there is saved here. Each part can be asked for again.
+  const done = await Promise.all([setBoard(false), eraseLink(), eraseStats()]);
+  if (done.every(Boolean)) {
+    forgetAll();
+    location.reload();
+    return;
+  }
+  world.checked = onBoard();
+  yes.disabled = false;
+  told.textContent = 'Not everything could be deleted. Your progress is still here. Check the connection and try again, or try tomorrow.';
 });
 $('options-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
