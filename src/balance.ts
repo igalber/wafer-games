@@ -74,7 +74,7 @@ export const SPREAD = [0.6, 1.4];
 export const PAUSE = 3;
 /** In the order they come, by rank: waves 10, 20, 25, 30, 35 and 40. After the last one it starts over. */
 export const BOSSES = ['Tool Owner', 'Shift Manager', 'Line Manager', 'Fab Manager', 'Fab Director', 'The Auditor'] as const;
-/** look: its place in BOSSES. calls: how many zombies it calls in each time it loses a third of its health; every third of them takes one of the ways that are open by then. */
+/** look: its place in BOSSES. calls: how many zombies it calls in each time it loses a third of its health; every third of them takes one of the ways that are open by then, in turn. */
 export const bossPlan = (n: number) => {
   const before = n > BOSS_RUSH.from ? BOSS_RUSH.from / BOSS_EVERY + (n - BOSS_RUSH.from) / BOSS_RUSH.every - 1 : n / BOSS_EVERY - 1;
   const look = before % BOSSES.length, might = n / BOSS_EVERY;

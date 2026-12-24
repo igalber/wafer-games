@@ -390,7 +390,7 @@ function enrage(z: Zombie) {
   for (let i = 0; i < calls; i++) {
     const side = i % 2 ? 1 : -1;
     if (ways.length && i % 3 === 0) {
-      if (sneak(speed, ways)) horde++;
+      if (sneak(speed, [ways[(i / 3) % ways.length]])) horde++; // Every way in turn.
     } else if (zombies.spawn(speed, kindFor(wave), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5))) horde++;
   }
 }

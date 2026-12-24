@@ -254,7 +254,7 @@ test('some come through the floor from wave 25 on and the ceiling from wave 35 o
       }
       return [...seen].sort();
     };
-    const early = await ways(24, 15), floor = await ways(26, 25), both = await ways(36, 40);
+    const early = await ways(24, 15), floor = await ways(26, 25), both = await ways(36, 65);
     // Only what the boss calls in: its wave's own have all come.
     const called: Record<string, string[]> = {};
     for (const wave of [20, 25, 30, 35, 40]) {
