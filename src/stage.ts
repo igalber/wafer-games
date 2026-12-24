@@ -5,6 +5,15 @@ import { makeFab } from './fab';
 import { Tools } from './tools';
 
 /** One of the games. Only one is active at a time; it owns everything under its root. */
+/** Writes on a button which key does the same; it shows on computers. */
+export function markKey(button: HTMLElement, key: string) {
+  const mark = document.createElement('kbd');
+  mark.textContent = key;
+  mark.ariaHidden = 'true';
+  button.append(mark);
+  button.setAttribute('aria-keyshortcuts', key);
+}
+
 export interface Mode {
   readonly root: THREE.Group;
   /** Element with the mode's own HUD. */
@@ -18,6 +27,8 @@ export interface Mode {
   down(e: PointerEvent): void;
   move(e: PointerEvent): void;
   up(e: PointerEvent): void;
+  /** A key was pressed, given by its place on the keyboard (`KeyboardEvent.code`). */
+  key?(code: string): void;
   /** The pointer was lost, or the game is being paused. */
   cancel(): void;
   /** Whether no run is under way, although the mode has been started: upgrades from another device can be taken over. */

@@ -28,9 +28,9 @@ test('switching modes swaps the HUD and leaves nothing running', { tag: '@critic
   expect(await state(page)).toMatchObject({ phase: 'tree', walking: 0 });
 });
 
-test('Escape pauses and goes on in every mode, and no other key does anything', async ({ page }) => {
+test('Escape pauses and goes on in every mode, and keys without a purpose do nothing', async ({ page }) => {
   const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
-  const press = async () => { for (const key of ['Space', 'Enter', '1', '2', '3', '4', '5']) await page.keyboard.press(key); };
+  const press = async (more: string[] = []) => { for (const key of ['Space', 'Enter', '6', 'a', ...more]) await page.keyboard.press(key); };
   const menu = page.locator('#menu');
   /** Pauses, goes on, and pauses again. */
   const escape = async () => {
@@ -72,7 +72,7 @@ test('Escape pauses and goes on in every mode, and no other key does anything', 
     await pass(page, mode as 'olympics' | 'practice', 6);
     const still = await ports(mode);
     expect(still).toContain('load');
-    await press();
+    await press(['1', '2', '3', '4', '5', 'q', 'w', 'e', 'r', 't']);
     await pass(page, mode as 'olympics' | 'practice', 1);
     await expect(menu).toBeHidden();
     expect(await ports(mode)).toEqual(still);
