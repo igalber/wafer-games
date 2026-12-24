@@ -62,6 +62,7 @@ test('on a computer the FOUP buttons stand in a row before the robot, clear of t
   for (const [width, height] of [[1920, 1080], [1280, 720], [900, 560]]) {
     await page.setViewportSize({ width, height });
     const lots = await box(page, '#lots'), hint = await box(page, '#hint');
+    await expect(page.locator('#lots button:visible')).toHaveCount(5);
     expect(lots.x + lots.width / 2).toBeCloseTo(width / 2, 0);
     expect(lots.y).toBeGreaterThan(height * 0.7);
     expect(lots.y + lots.height).toBeLessThanOrEqual(height);

@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ADVICE_UNTIL, ASSIST, bestLot, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, type LotKind, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ADVICE_UNTIL, ASSIST, bestLot, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, type LotKind, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -595,7 +595,7 @@ function fly(f: Flight, dt: number) {
   if (victim) {
     const { kind } = f.wafer;
     f.struck.add(victim);
-    if (hit(victim, kind === 'sic' ? 3 : 1, victim.headAt(p.y) ? 'headshot' : 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
+    if (hit(victim, kind === 'sic' ? 3 : kind === 'taiko' ? TAIKO_HITS : 1, victim.headAt(p.y) ? 'headshot' : 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
     if (kind === 'sic' && f.dropped >= AT.sic) award('sic');
     if (kind === 'ricochet' && f.struck.size > RICOCHET.bounces) award('altic');
     if (kind === 'sic' || (kind === 'ricochet' && bounce(f))) return true;
