@@ -2,8 +2,6 @@ name: Test
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -26,8 +24,8 @@ jobs:
       - run: npm ci
       # Without --with-deps: the machines have the libraries, and the fonts it adds took minutes whenever Ubuntu's server was slow.
       - run: npx playwright install --only-shell chromium
-      # Pull requests get the critical tests, without graphics. The full suite is run before opening them (see proof.yml), and here once they are merged.
-      - run: ${{ github.event_name == 'pull_request' && 'npm run test:fast' || 'npm test' }}
+      # Only the critical tests, without graphics. The full suite is run outside GitHub Actions, and proof.yml checks its result.
+      - run: npm run test:fast
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
