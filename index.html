@@ -105,8 +105,11 @@
           <button id="play-practice" type="button"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 12h56v42H4z" fill="#e9eef0"/><path d="M4 12h56v11H4z" fill="#3f8fd8"/><path d="M50 15l5 5M55 15l-5 5" stroke="#fff" fill="none"/><circle cx="19" cy="37" r="9" fill="#ff4a4a"/><path d="M15 33l8 8M23 33l-8 8" stroke="#fff" fill="none"/><path d="M34 32h20M34 39h14" fill="none"/><path d="M38 45h17v6H38z" fill="#ffc93a"/></svg><b>Practice</b><em id="menu-streak"></em><span>Swat error messages. No way to lose.</span></button>
         </div>
         <div class="pair"><button id="open-scores" class="secondary" type="button">High scores</button><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
-        <button id="install" class="secondary" type="button" hidden>Install the game</button>
-        <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
+        <div id="spread" class="share">
+          <span>Share the game</span>
+          <div id="menu-share" role="group" aria-label="Share the game"></div>
+          <button id="install" type="button" title="Install the game" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.500-4.500M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Install</button>
+        </div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
         <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
       </section>
