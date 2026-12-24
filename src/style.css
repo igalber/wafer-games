@@ -299,6 +299,8 @@ button { color: inherit; font: inherit; cursor: pointer; }
 }
 @media (max-width: 380px) {
   .pair .secondary { padding-inline: 4px; font-size: 18px; }
+  .tally div { column-gap: 3px; padding-right: 6px; }
+  .tally span { font-size: 12px; letter-spacing: 0; }
   .stats { gap: 10px; }
   .stats b { font-size: 26px; }
   #hud-olympics:has(#injured-stat:not([hidden])) .stats div:first-child { display: none; }
