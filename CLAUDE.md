@@ -158,7 +158,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - Leaving the board, and starting over, erase the player's lines on the server; after starting over the player stays on it, with a new key. `wafer-games.board` remembers the key until that has worked.
 - The server cannot know whether a result was played. `possible` in `world.ts` only refuses what the game cannot give: after a change of the waves, the scores or the physics, check its limits, or real results are refused.
 - `functions/` may import from `src/` only modules without page and Three.js, as `board.ts` does.
-- Whatever new is stored or sent about players must also go into `privacy.html`.
+- Whatever new is stored or sent about players must also go into `privacy.html`. Its address for questions, wafergames.privacy@gmail.com, is only for the game; never publish another address of the owner.
 - Windows has no flags, so they come from `src/fonts/flags.woff2`, which browsers load only once a flag is shown. Show one with `flag` in `board.ts`.
 - The build number is the time (UTC) and id of the commit, taken from git by `vite.config.ts`; it goes with every report too. Never write one by hand.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
