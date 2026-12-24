@@ -45,6 +45,7 @@ test('a key does nothing for a FOUP that is not unlocked or has run out', async 
   await open(page, { ram: 0, owned: ['servo1', 'explosive1'] });
   await page.click('#play-defense');
   await page.click('#run');
+  await expect(page.locator('#lots')).toBeVisible(); // Keys do nothing before the buttons are drawn.
   await page.keyboard.press('KeyR');
   expect(await ordered(page)).toBeNull();
   await page.keyboard.press('KeyW');
