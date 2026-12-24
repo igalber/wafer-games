@@ -80,9 +80,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 #world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #world.smooth { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
 #links { position: absolute; width: 1px; height: 1px; overflow: visible; }
-#links line { display: none; stroke: #56646f; stroke-width: 2; stroke-dasharray: 1; }
-#links line.shown { display: inline; }
-#links line.owned { stroke: #4aa8e8; stroke-width: 3; }
+#links g { display: none; }
+#links g.shown { display: inline; }
+#links path { fill: none; stroke: #56646f; stroke-width: 2; stroke-dasharray: 1; }
+#links .owned path { stroke: #4aa8e8; stroke-width: 3; }
+#links :is(.under, .shine) { display: none; }
 #world button { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; padding: 0; border: 2px solid; border-radius: 12px; background: #131c25; color: #93a1ac; font: inherit; cursor: pointer; }
 #world button.feature { width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; }
 #world svg:not(#links) { width: 30px; height: 30px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -92,7 +94,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 #world [data-state=owned] { color: #7cc8fa; border-color: #4aa8e8; background: #11304a; }
 #world [aria-pressed=true] { box-shadow: 0 0 0 4px #ffc247; }
 #world .fresh { animation: grow 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
-#links .fresh { animation: reach 0.4s ease-out backwards; }
+#links .fresh path { animation: reach 0.4s ease-out backwards; }
 #tree footer { display: grid; gap: 10px; width: min(560px, 100%); margin: 0 auto; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
 #offer { display: flex; align-items: center; gap: 14px; min-height: 100px; padding: 10px 14px; border-radius: 6px; background: #1b2732; }
 #detail { flex: 1; min-width: 0; }
@@ -177,7 +179,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 @keyframes reach { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 [hidden] { display: none !important; }
 @keyframes swipe { 0% { bottom: 0; opacity: 0; } 20% { opacity: 1; } 75%, 100% { bottom: 100%; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #lots.waiting button { animation: none !important; } #world, #world .fresh, #links .fresh { animation: none; transition: none !important; } #swipe i { animation: none; bottom: 60%; } }
+@media (prefers-reduced-motion: reduce) { #lots.waiting button { animation: none !important; } #world, #world .fresh, #links .fresh path { animation: none; transition: none !important; } #swipe i { animation: none; bottom: 60%; } }
 /* Between the laser and the X-ray. */
 @media (max-width: 700px) { #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); } #hint { bottom: 124px; } #hud:has(#litho:not([hidden]), #cryo:not([hidden])) #hint { bottom: 216px; } }
 /* Over the numbers at the top, clear of the zombies and the buttons. */
@@ -219,3 +221,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1118; col
 @keyframes caption { 0% { opacity: 0; } 2%, 15% { opacity: 1; } 16.6%, 100% { opacity: 0; } }
 @keyframes align { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .aligner { animation: none; } }
+
+/* Only in the looks that are being tried. */
+html:not([data-ui]) :is(.art, .ico, .short) { display: none; }

@@ -10,6 +10,7 @@ import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, FLAT, stepFlight } from './flight';
 import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
+import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
 import { $, aimSun, camera, canvas, castFrom, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
@@ -588,6 +589,7 @@ function up(e: PointerEvent) {
   void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy));
 }
 for (const which of WEAPONS) {
+  if (which !== 'killall') ui[which].querySelector('i')!.insertAdjacentHTML('afterend', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[which]}"/></svg>`);
   ui[which].addEventListener('click', () => {
     fire(which);
     ui[which].blur();

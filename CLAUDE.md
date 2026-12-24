@@ -73,6 +73,7 @@ It must work with both touch and mouse.
 - `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs, hood, eyes and joints; faces, forearms and hands are their own
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
+- `src/looks/`: TEMPORARY, not to be merged: four looks of the interface to choose from (`panel`, `comic`, `wafer`, `host`), worn as `data-ui` on `<html>`, over `style.css`; `index.ts` adds the button that changes between them, and `?look=a` to `d`, or `now`, picks one. The chosen one replaces the others, `.long` and `.short` in `index.html`, and that button
 - `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog; `src/icons.ts`: line drawings shared with the web
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`

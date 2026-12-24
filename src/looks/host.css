@@ -1,0 +1,109 @@
+/* D. Fab host: the old software that every fab still runs on, as a cartoon: grey windows, blue title bars, tooltips and message boxes. */
+html[data-ui=host] {
+  --face: #dcd8ce;
+  --up: inset 2px 2px 0 #fff, inset -3px -3px 0 #98948a;
+  --down: inset 3px 3px 0 #98948a, inset -2px -2px 0 #fff;
+  --title: linear-gradient(#5b97f5 0 5px, #2a63d4 5px 58%, #1c4db4 58%);
+  --spent: #b9b5ab;
+  & body, & button { font-family: Tahoma, Arimo, 'Segoe UI', sans-serif; }
+  & .panel { border: 4px solid var(--ink); border-radius: 8px 8px 3px 3px; background: var(--face); color: var(--ink); box-shadow: var(--up), 0 0 0 0 #0000; }
+  & .panel > header, & :is(#over, #lot) > h1 { align-items: center; margin: -20px -20px 0; padding: 8px 10px 8px 14px; border-bottom: 4px solid var(--ink); background: var(--title); color: #fff; }
+  & :is(#over, #lot) > h1 { margin-bottom: 18px; padding: 13px 14px; }
+  & .panel h1 { font-size: 20px; font-weight: 700; }
+  & #menu-title { font-size: 21px; }
+  & #menu-title::after { content: ' - [Main]'; font-weight: 400; }
+  & .panel p { font-size: 17px; }
+  & #over-text { min-height: 60px; padding: 4px 0 0 74px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='26' fill='%23e8262f' stroke='%2310161c' stroke-width='4'/%3E%3Cpath d='M20 20l20 20M40 20L20 40' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 58px no-repeat; }
+  & :is(.corner, #mute), & .secondary, & .primary, & .choices button, & .share :is(button, a) { border: 3px solid var(--ink); border-radius: 4px; background: var(--face); box-shadow: var(--up); color: var(--ink); }
+  & :is(.corner, .secondary, .primary, .choices button, #buy):active { box-shadow: var(--down); }
+  & :is(.corner, #mute) { min-height: 44px; font-size: 15px; }
+  & :is(#badges-close, #share-close, #tfs-close) { width: 44px; padding: 0; background: #e8462f; box-shadow: inset 2px 2px 0 #ffb0a0, inset -3px -3px 0 #a82413; font-size: 0; }
+  & :is(#badges-close, #share-close, #tfs-close)::before { content: ''; display: block; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23fff' stroke-width='4' stroke-linecap='square'/%3E%3C/svg%3E") center / 20px no-repeat; }
+  & .choices { gap: 10px; margin-top: 16px; }
+  & .choices b { font-size: 17px; font-weight: 700; }
+  & .choices em { padding: 3px 7px; background: #fff; box-shadow: inset 2px 2px 0 #98948a; color: var(--ink); font-size: 14px; font-weight: 400; }
+  & .choices span { font-size: 15px; color: #33383d; }
+  & .primary { min-height: 52px; font-size: 19px; font-weight: 700; outline: 2px dotted var(--ink); outline-offset: -10px; }
+  & .secondary { min-height: 50px; font-size: 17px; font-weight: 400; }
+  & #open-badges em { color: #1c4db4; font-weight: 700; }
+  & .share span, & #share-hint, & #tfs-form small, & .panel #about { color: #33383d; }
+  & .panel #privacy { margin: 14px -20px -20px; padding: 9px 14px; border-top: 3px solid var(--ink); box-shadow: inset 0 2px 0 #98948a; color: #33383d; }
+  & .ram { color: #1c4db4; font-weight: 700; }
+
+  & .stats { gap: 0; padding: 4px; border: 3px solid var(--ink); border-radius: 4px; background: var(--face); box-shadow: var(--up); color: var(--ink); }
+  & .stats div { padding: 3px 11px 4px; margin: 1px; background: #fff; box-shadow: inset 2px 2px 0 #98948a; }
+  & .stats span { font-size: 12px; color: #33383d; }
+  & .stats b { font-size: 19px; font-weight: 700; line-height: 1; }
+  & #injured { color: #b8121c; }
+  & #bonks { height: 38px; border: 3px solid var(--ink); border-radius: 4px; background: #fff; box-shadow: inset 2px 2px 0 #98948a; }
+  & #bonks div { inset: 4px; border-radius: 0; }
+  & #bonks div::after, & #boss div::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 11px, #fff 11px 14px); }
+  & #bonks i { background: linear-gradient(#8ff09a 0 30%, #2fc446 30% 75%, #1c9a32 75%); }
+  & #bonks b { font-size: 17px; color: var(--ink); -webkit-text-stroke: 5px #fff; }
+  & #boss { padding: 0 3px 5px; border: 3px solid var(--ink); border-radius: 6px 6px 3px 3px; background: linear-gradient(var(--ink), var(--ink)) 0 26px / 100% 3px no-repeat, var(--title) 0 0 / 100% 26px no-repeat, var(--face); font-size: 16px; line-height: 26px; text-shadow: none; }
+  & #boss div { position: relative; height: 18px; margin: 7px 4px 0; padding: 2px; border: 2px solid var(--ink); border-radius: 0; background: #fff; }
+  & #boss i { border-radius: 0; background: linear-gradient(#ff9a8c 0 30%, #e8262f 30% 75%, #a8121c 75%); }
+  & #lots { gap: 5px; }
+  & #lots button { width: 70px; height: 52px; border: 3px solid var(--ink); border-radius: 4px; background: var(--face); color: var(--ink); }
+  & #lots i { top: auto; height: 7px; opacity: 1; transform: scaleX(var(--charge, 1)); transform-origin: left; }
+  & #lots button::after { content: ''; position: absolute; inset: 0; box-shadow: var(--up); }
+  & #lots [aria-pressed=true]::after { box-shadow: var(--down); }
+  & #lots b { font-size: 17px; line-height: 1; margin-top: -5px; }
+  & #lots span { font-size: 13px; }
+  & #lots :is(b, span) { text-shadow: none; }
+  & #lots button:disabled { color: #5c5a53; }
+  & #hint { padding: 9px 14px; border: 3px solid var(--ink); border-radius: 2px; background: #ffffd9; color: var(--ink); font-size: 16px; box-shadow: 4px 4px 0 #10161c70; }
+  & .weapon:not(#killall) { width: 80px; height: 80px; border: 3px solid var(--ink); border-radius: 5px; background: var(--face); color: var(--c); box-shadow: var(--up); }
+  & .weapon:not(#killall) i { inset: auto 8px 7px; height: 9px; border: 2px solid var(--ink); border-radius: 0; background: linear-gradient(90deg, var(--c) calc(var(--charge, 1) * 100%), #fff 0); }
+  & .weapon .ico { width: 34px; height: 34px; margin-top: -22px; stroke-width: 2.5; }
+  & .weapon b { color: var(--ink); font-size: 14px; font-weight: 700; }
+  & .weapon:not(#killall) b { bottom: 18px; }
+  & .weapon:active { box-shadow: var(--down); }
+  & .weapon:disabled .ico { color: #7a766c; }
+  & .weapon:disabled b { color: #5c5a53; }
+  & #litho { --c: #6a2fe0; } & #xray { --c: #0a7f9e; } & #cryo { --c: #1c6fc4; } & #laser { --c: #d01824; }
+  & #killall { border: 3px solid var(--ink); border-radius: 4px; background: #3568c9; box-shadow: inset 2px 2px 0 #9dbcf5, inset -3px -3px 0 #1f438c; }
+  & #killall i { opacity: 0; }
+  & #killall b { color: #fff; font: 700 15px/1.3 Consolas, 'Courier New', monospace; }
+  & #killall:disabled { background: #98948a; }
+  & :is(#banner, #distance) { font-weight: 700; -webkit-text-stroke: 9px #1c4db4; paint-order: stroke fill; text-shadow: none; }
+  & .pops i { font-weight: 700; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; text-shadow: none; }
+  & .pops .headshot { padding: 0 0 6px; border: 3px solid var(--ink); border-radius: 5px 5px 2px 2px; background: var(--face); color: var(--ink); -webkit-text-stroke: 0; font-size: 21px; text-align: center; box-shadow: 4px 4px 0 #10161c70; }
+  & .pops .headshot b { margin-bottom: 7px; padding: 5px 12px; background: var(--title); border-bottom: 3px solid var(--ink); color: #fff; font-size: 18px; line-height: 1.1; -webkit-text-stroke: 0; transform: none; }
+
+  & #tree { background: radial-gradient(circle, #6f6b61 1.3px, #0000 1.7px) 0 0 / 16px 16px, #ece9e1; }
+  & #tree header { left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 14px; min-height: calc(max(8px, env(safe-area-inset-top)) + 60px); padding: max(8px, env(safe-area-inset-top)) 14px 8px; border-bottom: 4px solid var(--ink); background: var(--title); }
+  & #tree-ram { color: #fff; font-size: 24px; }
+  & #tree header span { color: #fff; font-size: 15px; }
+  & #hud:has(#tree:not([hidden])) #pause { z-index: 2; top: max(10px, env(safe-area-inset-top)); right: 12px; }
+  & #links { --route: traces; }
+  & #links .over { stroke: #6f6b61; stroke-width: 3; }
+  & #links .owned .over { stroke: #1c4db4; stroke-width: 6; }
+  & #world button.feature { border-radius: 4px; }
+  & #world button { border: 3px solid var(--ink); border-radius: 4px; background: var(--face); box-shadow: var(--up); color: #6f6b61; }
+  & #world svg:not(#links) { stroke-width: 2; margin-top: 3px; }
+  & #world [data-state=ready] { background: #ffe27a; box-shadow: inset 2px 2px 0 #fff, inset -3px -3px 0 #c79a1c; color: var(--ink); }
+  & #world [data-state=owned] { background: #2a63d4; box-shadow: inset 3px 3px 0 #173f94, inset -2px -2px 0 #7fb0ff; color: #fff; }
+  & #world [aria-pressed=true] { outline: 3px dashed #e8262f; outline-offset: 5px; }
+  & #world em { padding: 3px 5px; border: 2px solid var(--ink); background: #ffffd9; color: var(--ink); font-size: 12px; font-weight: 700; }
+  & #world [data-state=dear] em { background: #fff; color: #5c5a53; }
+  & #world [data-state=ready] em { color: var(--ink); }
+  & #offer { border: 3px solid var(--ink); border-radius: 4px; background: var(--face); box-shadow: var(--up); color: var(--ink); }
+  & #detail b { font-size: 19px; }
+  & #detail i { color: #1c4db4; font-weight: 700; }
+  & #detail p { font-size: 16px; }
+  & #tree #buy { min-height: 54px; border: 3px solid var(--ink); border-radius: 4px; background: #7be08a; box-shadow: inset 2px 2px 0 #d8ffdf, inset -3px -3px 0 #3a9a4b; color: var(--ink); font-size: 16px; }
+  & #tree #buy:disabled { background: var(--face); box-shadow: var(--up); color: #5c5a53; }
+
+  & #badges header { top: -20px; background: var(--title); }
+  & #badges h2 { font-size: 17px; }
+  & #badges li { border: 2px solid #98948a; border-radius: 0; background: #ece9e1; color: #4c4a44; }
+  & #badges li.done { border: 2px solid var(--ink); background: #fff; color: var(--ink); }
+  & .badge { border: 2px solid #98948a; border-radius: 4px; color: #6f6b61; }
+  & .done .badge { border-color: var(--ink); background: #ffe27a; color: var(--ink); }
+  & .toast { border: 3px solid var(--ink); border-radius: 12px; background: #ffffd9; color: var(--ink); box-shadow: 4px 4px 0 #10161c70; }
+  & .toast span { color: #1c4db4; font-weight: 700; }
+  & .toast p { color: #33383d; }
+  & #tfs-form :is(input:not([type=radio]), textarea) { border: 2px solid var(--ink); border-radius: 0; background: #fff; box-shadow: inset 2px 2px 0 #98948a; }
+  & :is(#share, #tfs, #badges) { color: var(--ink); }
+}

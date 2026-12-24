@@ -6,6 +6,7 @@ import { olympics } from './olympics';
 import { practice } from './practice';
 import { nodes, progress } from './progress';
 import { reportButton } from './report';
+import './looks';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
 
