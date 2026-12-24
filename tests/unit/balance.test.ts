@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, bossPlan, CHILL, HOIST_PACE, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, SPECIAL_LOT, SWERVE,
+  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, ENTRY, GUARDS, HOIST_PACE, IONIZER, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, sneakPlan, SPECIAL_LOT, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, WEB, type WebNode, XRAY,
 } from '../../src/balance';
+import { BADGES } from '../../src/badges';
 
 const nodes: WebNode[] = [];
 /** Ids of everything that must be bought before a node. */
@@ -80,12 +81,34 @@ test.describe('waves', () => {
     }
   });
 
-  test('every 10th is a boss fight, and bosses get tougher', () => {
-    expect(Array.from({ length: 30 }, (_, i) => i + 1).filter(isBossWave)).toEqual([10, 20, 30]);
+  test('every 10th is a boss fight, every 5th from wave 20 on, and bosses get tougher', () => {
+    expect(Array.from({ length: 45 }, (_, i) => i + 1).filter(isBossWave)).toEqual([10, 20, 25, 30, 35, 40, 45]);
     for (const n of [10, 20, 30, 40]) {
       expect(bossPlan(n).name).toBeTruthy();
       expect(bossPlan(n + 10).hp).toBeGreaterThan(bossPlan(n).hp);
     }
+  });
+
+  test('bosses come by rank, and start over after the last', () => {
+    expect([10, 20, 25, 30, 35, 40, 45].map((n) => bossPlan(n).name)).toEqual([...BOSSES, BOSSES[0]]);
+    // The achievements name the wave of these two.
+    expect(BADGES.find((b) => b.id === 'manager')!.how).toBe(`Beat the ${bossPlan(20).name} in wave 20`);
+    expect(BADGES.find((b) => b.id === 'auditor')!.how).toBe(`Beat ${bossPlan(40).name} in wave 40`);
+  });
+
+  test('the floor opens in wave 25 and the ceiling in wave 35, behind the ionizer and before the safety devices', () => {
+    expect([24, 25, 34, 35].map((n) => sneakPlan(n).ways)).toEqual([[], ['floor'], ['floor'], ['floor', 'ceiling']]);
+    expect(sneakPlan(35).gap).toBeLessThan(sneakPlan(25).gap);
+    expect(sneakPlan(100).gap).toBeGreaterThan(2);
+    for (const { from, to } of Object.values(ENTRY)) {
+      expect(from).toBeGreaterThan(IONIZER.line);
+      expect(to).toBeGreaterThan(from);
+      expect(to).toBeLessThan(GUARDS.curtain.line);
+    }
+  });
+
+  test('late waves do not go on for ever', () => {
+    for (let n = 30; n <= 100; n++) expect(wavePlan(n).count * wavePlan(n).interval, `seconds of wave ${n}`).toBeLessThan(150);
   });
 
   test('start with plain walkers, and later bring every hazard', () => {

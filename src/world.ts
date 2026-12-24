@@ -17,7 +17,7 @@ export const weekOf = (at: number) => Math.floor((Math.floor(at / DAY) + 3) / 7)
 
 /** The farthest throw with every upgrade is 89 m. */
 const FARTHEST = 95;
-const LAST_WAVE = 60;
+const LAST_WAVE = 100;
 /** No zombie is farther away than this many units when it drops. */
 const FAR = 120;
 const RICHEST = reward(FAR) * HEADSHOT * Math.max(...Object.entries(KINDS).map(([kind, k]) => (kind === 'boss' ? 0 : k.score)));

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { Vector3 } from 'three';
 import { MASK, TOSS_BOOST } from '../../src/balance';
-import { aimAt, bendOf, curveTo, fitBend, FLAT, launch, LOFTED, stepFlight, veer } from '../../src/flight';
+import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, launch, LOFTED, stepFlight, veer } from '../../src/flight';
 import { HOME_Z } from '../../src/robot';
 
 const DT = 1 / 240;
@@ -65,13 +65,15 @@ test.describe('curves', () => {
   });
 
   test('a curve comes back to its target, and stays off the tools', () => {
-    for (const bend of [0.9, -0.9, 0.3]) for (const target of [{ x: 0, z: -40 }, { x: 6, z: -70 }]) {
-      const fit = fitBend(bend, target, 8.5), p = new Vector3(0, HOME_Z, 0), v = new Vector3();
+    for (const bend of [0.9, -0.9, 0.3]) for (const target of [{ x: 0, z: -20 }, { x: -7, z: -20 }, { x: 0, z: -40 }, { x: 0, z: -50 }, { x: 6, z: -70 }]) {
+      const fit = fitBend(bend, target, ARC_ROOM), yaw = Math.atan2(target.x, -target.z) + fit, v = new Vector3();
+      // It leaves from the end of the arm.
+      const p = new Vector3(Math.sin(yaw) * 4, HOME_Z, -Math.cos(yaw) * 4);
       expect(Math.sign(fit)).toBe(Math.sign(bend));
-      launch(v, 1, 0.5, Math.atan2(target.x, -target.z) + fit, FLAT);
+      launch(v, 1, 0.5, yaw, FLAT);
       const curve = curveTo(p, v, target);
-      let miss = Infinity, side = 0;
-      for (let t = 0; t < 4 && p.y > 0 && p.z > target.z - 2; t += DT) {
+      let miss = Infinity, side = 0; // Up to the target.
+      for (let t = 0; t < 4 && p.y > 0 && miss >= 0.6; t += DT) {
         veer(v, curve * Math.hypot(v.x, v.z) * DT);
         stepFlight(p, v, DT);
         miss = Math.min(miss, Math.hypot(p.x - target.x, p.z - target.z));

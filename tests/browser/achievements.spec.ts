@@ -183,14 +183,14 @@ test('a last-second save needs a wafer', async ({ page }) => {
 
 test('bosses, with and without help', async ({ page }) => {
   await begin(page, { ram: 0, owned: all(WEB).filter((id) => !/^(curtain|bar|mat)/.test(id)) });
-  await face(page, 10, 0);
+  await face(page, 20, 0);
   await pass(page, 'game', 1);
   await fire(page, 'killall');
   expect(await earned(page)).toContain('manager');
   expect(await earned(page)).not.toContain('auditor');
   expect(await earned(page)).not.toContain('wafers-only');
 
-  for (const [wave, weapon] of [[20, 'cryo'], [30, null]] as const) {
+  for (const [wave, weapon] of [[30, 'cryo'], [40, null]] as const) {
     await face(page, wave, 0);
     if (weapon) await fire(page, weapon, 0.1);
     await page.evaluate(() => {

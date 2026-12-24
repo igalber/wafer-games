@@ -50,6 +50,12 @@ test('TAIKO: a curved swipe shows its curve, and sends the wafer around the one 
   await page.click('#play-defense');
   await page.click('#run');
   await face(page, 'taiko');
+  // The game runs on during the swipe, for longer on a slow machine, so nobody walks and nobody else comes.
+  await page.evaluate(() => {
+    const { zombies } = (window as any).game;
+    for (const z of zombies.walking) z.speed = 0;
+    zombies.spawn = () => false;
+  });
   // From the robot to the second zombie, on an arc.
   const [from, to] = await page.evaluate(() => {
     const { camera, zombies } = (window as any).game;

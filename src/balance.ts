@@ -37,27 +37,50 @@ export function kindFor(wave: number): ZombieKind {
   }
   return 'walker';
 }
-const BOSS_EVERY = 10;
-export const isBossWave = (n: number) => n % BOSS_EVERY === 0;
+/** Every 10th wave is a boss fight, and every 5th from wave 20 on. */
+const BOSS_EVERY = 10, BOSS_RUSH = { from: 20, every: 5 };
+export const isBossWave = (n: number) => n % (n > BOSS_RUSH.from ? BOSS_RUSH.every : BOSS_EVERY) === 0;
 /** From this wave on they gain speed and numbers faster, or a robot with every upgrade would hardly be in danger. */
 const LATE = { from: 15, speed: 0.15, crowd: 0.06 };
+/** From this wave on the crowd hardly grows any more, or a single wave would last for many minutes. Those who sneak in and the bosses make it harder instead. count and speed: what each further wave adds. */
+const STEADY = { from: 30, count: 10, speed: 0.08 };
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
 export const wavePlan = (n: number) => {
-  const late = Math.max(0, n - LATE.from + 1), crowd = 1 + LATE.crowd * late;
+  const more = Math.max(0, n - STEADY.from), m = n - more;
+  const late = Math.max(0, m - LATE.from + 1), crowd = 1 + LATE.crowd * late;
   return {
-    count: Math.floor((3 + 2 * n + Math.floor(n * n * 0.45)) * crowd * (isBossWave(n) ? 0.4 : 1)),
-    interval: (Math.max(0.15, 3 * 0.86 ** (n - 1)) / crowd) * (isBossWave(n) ? 2.5 : 1),
-    speed: 4.5 + 0.17 * (n - 1) + LATE.speed * late,
+    count: Math.floor(((3 + 2 * m + Math.floor(m * m * 0.45)) * crowd + STEADY.count * more) * (isBossWave(n) ? 0.4 : 1)),
+    interval: (Math.max(0.15, 3 * 0.86 ** (m - 1)) / crowd) * (isBossWave(n) ? 2.5 : 1),
+    speed: 4.5 + 0.17 * (m - 1) + LATE.speed * late + STEADY.speed * more,
   };
 };
+/** How some get in behind the ionizer, which then never slows them: up through the raised floor, or down from the ceiling. */
+export type Way = 'floor' | 'ceiling';
+/** time: seconds until they walk, in which the player is warned. from, to: where, between the ionizer and the safety devices. */
+export const ENTRY: Record<Way, { wave: number; time: number; from: number; to: number }> = {
+  floor: { wave: 25, time: 1.5, from: -37, to: -30 },
+  ceiling: { wave: 35, time: 1.6, from: -37, to: -30 },
+};
+/** The ways in that are open in a wave, and the seconds between two who take them. They are part of the wave's count. */
+export const sneakPlan = (n: number) => ({
+  ways: (Object.keys(ENTRY) as Way[]).filter((way) => n >= ENTRY[way].wave),
+  gap: Math.max(2.5, 6 - 0.12 * (n - ENTRY.floor.wave)),
+});
+/** The fast ones would leave no time to react, and the big ones do not fit through a tile. */
+export const canSneak = (kind: ZombieKind) => kind === 'walker' || kind === 'toxic' || kind === 'frozen';
 /** The time between two zombies is the interval times something from the first to the second of these. */
 export const SPREAD = [0.6, 1.4];
 /** Seconds between two waves. */
 export const PAUSE = 3;
-/** calls: how many zombies it calls in each time it loses a third of its health. */
+/** In the order they come, by rank: waves 10, 20, 25, 30, 35 and 40. After the last one it starts over. */
+export const BOSSES = ['Tool Owner', 'Shift Manager', 'Line Manager', 'Fab Manager', 'Fab Director', 'The Auditor'] as const;
+/** look: its place in BOSSES. calls: how many zombies it calls in each time it loses a third of its health; every third of them takes one of the ways that are open by then, in turn. */
 export const bossPlan = (n: number) => {
-  const nth = n / BOSS_EVERY;
-  return { name: ['Shift Manager', 'Fab Director', 'The Auditor'][(nth - 1) % 3], hp: Math.round(34 * nth ** 1.4), speed: 3.1 + 0.5 * nth, calls: 3 + 2 * nth, ram: nth };
+  const before = n > BOSS_RUSH.from ? BOSS_RUSH.from / BOSS_EVERY + (n - BOSS_RUSH.from) / BOSS_RUSH.every - 1 : n / BOSS_EVERY - 1;
+  const look = before % BOSSES.length, might = n / BOSS_EVERY;
+  // Past wave 30 health and speed grow slowly, as the ambushes come on top.
+  const first = Math.min(might, 3), more = might - first;
+  return { name: BOSSES[look], look, hp: Math.round(34 * first ** 1.4 + 20 * more), speed: 3.1 + 0.5 * first + 0.2 * more, calls: Math.floor(3 + 2 * might), ram: might };
 };
 /** GB of RAM for clearing a wave. */
 export const waveBonus = (n: number) => 4 + 4 * n;

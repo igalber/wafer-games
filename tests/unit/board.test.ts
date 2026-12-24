@@ -32,7 +32,7 @@ const bonkedBefore = (wave: number) => Array.from({ length: wave - 1 }, (_, i) =
 
 test('only results that the game can give are accepted', () => {
   expect(possible('defense', [60, 1, 3])).toBe(true);
-  for (const wave of [2, 11, 26]) {
+  for (const wave of [2, 11, 26, 61]) {
     const kills = bonkedBefore(wave);
     expect(possible('defense', [kills * 20, wave, kills]), `wave ${wave}`).toBe(true);
     expect(possible('defense', [kills * 20, wave, kills - 1]), 'an earlier wave was not cleared').toBe(false);
@@ -40,7 +40,7 @@ test('only results that the game can give are accepted', () => {
     expect(possible('defense', [kills * 2000, wave, kills])).toBe(false);
     expect(possible('defense', [kills * 60, wave, kills * 9])).toBe(false);
   }
-  for (const odd of [null, 'x', [], [1e9, 5, 40], [100, 1.5, 4], [100, 61, 1e6], [NaN, 1, 3], [60, 1], [60, 1, 3, 4], ['60', 1, 3]]) expect(possible('defense', odd), String(odd)).toBe(false);
+  for (const odd of [null, 'x', [], [1e9, 5, 40], [100, 1.5, 4], [100, 101, 1e6], [NaN, 1, 3], [60, 1], [60, 1, 3, 4], ['60', 1, 3]]) expect(possible('defense', odd), String(odd)).toBe(false);
   expect(possible('olympics', [89.3])).toBe(true);
   for (const odd of [[0], [-1], [95.1], [Infinity], [20, 1], 20]) expect(possible('olympics', odd), String(odd)).toBe(false);
 });
