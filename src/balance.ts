@@ -50,6 +50,10 @@ export const wavePlan = (n: number) => {
     speed: 4.5 + 0.17 * (n - 1) + LATE.speed * late,
   };
 };
+/** The time between two zombies is the interval times something from the first to the second of these. */
+export const SPREAD = [0.6, 1.4];
+/** Seconds between two waves. */
+export const PAUSE = 3;
 /** calls: how many zombies it calls in each time it loses a third of its health. */
 export const bossPlan = (n: number) => {
   const nth = n / BOSS_EVERY;

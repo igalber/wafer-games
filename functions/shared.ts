@@ -9,6 +9,9 @@ export const reply = (status: number, body: object) => Response.json(body, { sta
 
 export const DAY = 86_400_000;
 
+/** The key of a player on the World board. */
+export const BOARD_KEY = /^[\w-]{22}$/;
+
 /** The JSON object that was sent, or the answer to give when it is longer than `most` or no JSON. */
 export async function readBody(request: Request, most: number): Promise<Record<string, unknown> | Response> {
   if (Number(request.headers.get('Content-Length')) > most) return reply(413, { error: 'too long' });
@@ -23,6 +26,24 @@ export async function readBody(request: Request, most: number): Promise<Record<s
 const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).join();
 /** Whether the request has the owner's key. Compares hashes, so that the time it takes tells nothing about the key. */
 export const isOwner = async (request: Request, key: string) => await hash(request.headers.get('Authorization') ?? '') === await hash(`Bearer ${key}`);
+
+/* ---------- Tickets ---------- */
+
+/** What a ticket is good for: one mode, and one player of the World board. */
+const about = (mode: string, player: string, at: number) => new TextEncoder().encode(`${mode} ${player} ${at}`);
+const ticketKey = (secret: string, use: 'sign' | 'verify') => crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
+/** `at`, and a signature that only this server can make. Nothing is stored. */
+export async function makeTicket(secret: string, mode: string, player: string, at: number) {
+  const signature = await crypto.subtle.sign('HMAC', await ticketKey(secret, 'sign'), about(mode, player, at));
+  return `${at}.${Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+/** When the ticket was given out, or null if it was not, or for something else. */
+export async function readTicket(secret: string, mode: string, player: string, ticket: unknown) {
+  const [, time, signature] = /^(\d{13})\.([0-9a-f]{64})$/.exec(typeof ticket === 'string' ? ticket : '') ?? [];
+  if (!time) return null;
+  const bytes = Uint8Array.from(signature.match(/../g)!, (h) => parseInt(h, 16));
+  return await crypto.subtle.verify('HMAC', await ticketKey(secret, 'verify'), bytes, about(mode, player, Number(time))) ? Number(time) : null;
+}
 
 /* ---------- The D1 database ---------- */
 

@@ -3,7 +3,7 @@ import { AT, award } from './achievements';
 import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
-import { updateBoard } from './board';
+import { begin, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { Crew } from './crew';
 import { count, track } from './diagnostics';
@@ -146,6 +146,7 @@ function newLot() {
   total = lotBest = lotInjured = 0;
   left = LOT;
   lotRecord = false;
+  begin('olympics', true);
   refresh();
   next();
 }
@@ -222,6 +223,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   } else {
     lotBest = Math.max(lotBest, d);
     scores.addThrow(d);
+    recordForBoard('olympics', [Math.round(d * 100) / 100]);
     if (d > AT.metres) award('die-shot');
   }
   const record = !victim && d > best && !progress.cheating;

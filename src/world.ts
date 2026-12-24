@@ -1,4 +1,4 @@
-import { bossPlan, HEADSHOT, isBossWave, KINDS, reward, wavePlan } from './balance';
+import { bossPlan, HEADSHOT, isBossWave, KINDS, PAUSE, reward, SPREAD, wavePlan } from './balance';
 
 /* The rules of the World board, for both sides: board.ts in the game and functions/api/board.ts. Touches neither the page nor the network. */
 
@@ -37,6 +37,19 @@ export function possible(mode: BoardMode, entry: unknown): entry is Entry {
     bosses += boss;
   }
   return kills >= least && kills <= most && score >= kills * reward(0) && score <= kills * RICHEST + bosses * reward(FAR) * KINDS.boss.score * HEADSHOT;
+}
+
+/** The farthest a boosted throw gets in a second, in metres. */
+const FASTEST = 25;
+/** The least seconds a player needs for a result. Zombies of a wave come one after another however fast they drop, and the game never runs faster than the clock; a slow device only takes longer. */
+export function quickest(mode: BoardMode, [value, wave]: Entry) {
+  if (mode === 'olympics') return value / FASTEST;
+  let seconds = 0;
+  for (let n = 1; n < wave; n++) {
+    const { count, interval } = wavePlan(n);
+    seconds += (count - 1) * interval * SPREAD[0] + PAUSE;
+  }
+  return seconds;
 }
 
 /** The key is known only to the player's devices. The server keeps this id made from it, so that nobody who reads the database could change an entry. */
