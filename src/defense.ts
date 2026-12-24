@@ -17,6 +17,7 @@ import { scores } from './scores';
 import { $, aimSun, camera, canvas, castFrom, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { Splats } from './splat';
+import { Strollers } from './stroll';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import { Debris, type Wafer, WAFER_R } from './wafer';
@@ -34,6 +35,8 @@ const ui = {
 };
 
 const zombies = new Zombies();
+/** Zombies behind the menu, before a game is started; `main.ts` runs them. */
+export const strollers = new Strollers(zombies);
 const splats = new Splats();
 const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
@@ -162,6 +165,7 @@ function reset() {
   effects.clear();
   ui.pops.replaceChildren();
   ui.banner.classList.remove('show');
+  strollers.clear();
   zombies.clear();
   splats.clear();
   boss = null;
@@ -685,7 +689,7 @@ export const defense: Mode = {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, progress, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, zombies, strollers, progress, tree,
       get boss() { return boss; },
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },

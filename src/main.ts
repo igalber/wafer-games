@@ -1,6 +1,6 @@
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
-import { defense } from './defense';
+import { defense, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
 import { applySettings, BUILD, optionsButton } from './options';
@@ -151,6 +151,7 @@ function frame(now: number) {
   const gap = (now - last) / 1000, dt = Math.min(Math.max(0, gap), 0.05);
   last = now;
   if (!paused() || !playing) {
+    if (!playing) strollers.update(dt); // First, as the mode draws them.
     mode.update(dt);
     bays.update(dt);
     tools.tick(dt);

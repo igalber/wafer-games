@@ -235,6 +235,8 @@ export class Zombie {
   /** Colour of its glow and goo. */
   readonly glow = new THREE.Color();
   private stage = 0;
+  /** When strolling: 0 while it walks, 1 while it stands. */
+  private still = 0;
   private clock = rnd(0, 9);
   readonly suit = new THREE.Color();
   readonly skin = new THREE.Color();
@@ -347,6 +349,46 @@ export class Zombie {
       p.x += Math.sin(yaw) * step;
       p.z += Math.cos(yaw) * step;
     }
+    this.step(dt, yaw);
+  }
+
+  /** Wanders toward a point on the floor, or stands there and thinks when it has none, turned to face `yaw`. */
+  stroll(dt: number, goal: { x: number; z: number } | null, yaw = 0) {
+    const p = this.position;
+    this.clock += dt;
+    this.still = clamp(this.still + (goal ? -dt : dt) * 2.5, 0, 1);
+    if (goal) {
+      const dx = goal.x - p.x, dz = goal.z - p.z, step = this.speed * this.pace * dt * (1 - this.still);
+      const k = Math.min(1, step / Math.max(0.001, Math.hypot(dx, dz)));
+      yaw = Math.atan2(dx, dz);
+      p.x += dx * k;
+      p.z += dz * k;
+      this.gait += step * 1.35;
+    }
+    this.step(dt, yaw);
+    if (this.still) this.ponder(this.still * this.still * (3 - 2 * this.still));
+  }
+  /** Goes over from the walk (k = 0) to standing with a hand at the chin (k = 1). */
+  private ponder(k: number) {
+    const to = (o: THREE.Object3D, x: number, y = 0, z = 0) => o.rotation.set(lerp(o.rotation.x, x, k), lerp(o.rotation.y, y, k), lerp(o.rotation.z, z, k));
+    const breath = Math.sin(this.clock * 1.8) * 0.03;
+    to(this.torso, 0.08 + breath);
+    this.seat();
+    to(this.head, -0.12 + breath, Math.sin(this.clock * 0.7) * 0.25, this.tilt * 0.8);
+    to(this.jaw, 0.12);
+    for (const i of [0, 1]) {
+      to(this.legs[i], 0, 0, i ? 0.07 : -0.07);
+      to(this.shins[i], 0.04);
+    }
+    to(this.arms[0], 0.05 - breath, 0, -0.12);
+    to(this.fores[0], -0.25);
+    to(this.arms[1], -0.75 + breath, 0, -0.15);
+    to(this.fores[1], -1.75 + Math.sin(this.clock * 5) * 0.06, 0, -0.45);
+    this.position.y *= 1 - k;
+  }
+
+  /** Poses the body for this moment of its walk. */
+  private step(dt: number, yaw: number) {
     const sway = Math.sin(this.gait);
     this.root.rotation.y += turn(this.root.rotation.y, yaw + sway * 0.16) * (1 - Math.exp(-6 * dt));
     this.torso.rotation.set(0.24 + Math.abs(sway) * 0.06, 0, sway * 0.11);
@@ -363,7 +405,7 @@ export class Zombie {
     // Chews on what it is about to eat.
     this.jaw.rotation.x = 0.22 + Math.sin(this.gait * 1.7) * 0.2;
     // Bouncy, like a cartoon.
-    p.y = Math.abs(Math.cos(this.gait)) * 0.16;
+    this.position.y = Math.abs(Math.cos(this.gait)) * 0.16;
   }
 
   /** Keeps the torso on the legs: it is modelled from the floor up, but has to bend at the hips. */
@@ -424,6 +466,8 @@ export class Zombie {
 export class Zombies {
   readonly root = new THREE.Group();
   walking: Zombie[] = [];
+  /** Those behind the menu (`stroll.ts`), who are after nobody. */
+  strolling: Zombie[] = [];
   private bodies: Zombie[] = [];
   /** One batch per moving part. */
   private parts = [suit.torso, headGeo, jawGeo, suit.upperArm, foreGeo, suit.thigh, suit.shin].map((geo, i) => makeBatch(this.root, geo, dyedToon, CAP * (i > 2 ? 2 : 1), true));
@@ -461,7 +505,7 @@ export class Zombies {
     this.walking.push(z);
     return z;
   }
-  clear() { this.walking = []; this.bodies = []; }
+  clear() { this.walking = []; this.strolling = []; this.bodies = []; }
 
   /** The zombie a wafer at p is touching, apart from those in skip. */
   touching(p: THREE.Vector3, skip: Set<Zombie>) {
@@ -495,7 +539,7 @@ export class Zombies {
   }
 
   private draw() {
-    const all = [...this.walking, ...this.bodies];
+    const all = [...this.walking, ...this.strolling, ...this.bodies];
     for (const z of all) z.updateMatrix();
     const c = new THREE.Color();
     this.parts.forEach((batch, i) => fill(batch, (add) => {
