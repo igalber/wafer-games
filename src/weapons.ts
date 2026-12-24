@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { BOSS_HIT, CHILL, KILL_ALL, LASER, LITHO, XRAY } from './balance';
 import { CEILING, HALF_WIDTH } from './fab';
 import { tween } from './tween';
-import { bearing, type Cause, turn, type Zombie, type Zombies } from './zombies';
+import { turn } from './suit';
+import { AMBER, BLACK, COPPER, DARK, GREEN, GREY, Kit, LIGHT, RED, slashes, solid, STEEL, VIOLET, WHITE, YELLOW } from './toon';
+import { bearing, type Cause, type Zombie, type Zombies } from './zombies';
 
 const MUZZLE_Y = 3.4;
-const housing = new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: 0.35, metalness: 0.1 });
-const dark = new THREE.MeshStandardMaterial({ color: 0x2b333b, roughness: 0.45, metalness: 0.5 });
 const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
 });
@@ -33,26 +33,104 @@ class Weapon {
   }
 }
 
+/* ---------- Models. The turrets point along -Z, so the player mostly sees their backs and tops ---------- */
+
+const CYAN = 0x7fe9ff;
+/** Where the cradle of the head turns on the post. */
+const NECK = -0.5;
+function postModel(color: number) {
+  const k = new Kit(true)
+    .lathe([[0.62, 0], [0.62, 0.12], [0.54, 0.18], [0, 0.18]], DARK)
+    .lathe([[0.4, 0.18], [0.4, 0.4], [0.3, 0.56], [0.17, 0.62], [0.17, MUZZLE_Y + NECK - 0.16]], WHITE, {}, 16)
+    .lathe([[0.41, 0.26], [0.41, 0.36]], color, { glow: 1, ink: false })
+    .lathe([[0.17, MUZZLE_Y + NECK - 0.2], [0.28, MUZZLE_Y + NECK - 0.12], [0.28, MUZZLE_Y + NECK], [0, MUZZLE_Y + NECK]], STEEL, {}, 14);
+  for (let i = 0; i < 6; i++) k.drum(0.055, [0.18, 0.22], Math.sin(i * 1.047) * 0.5, Math.cos(i * 1.047) * 0.5, LIGHT, { ink: false }, 6);
+  // Control box with a screen, and the cable that feeds it.
+  k.box([-0.24, 0.24], [1.35, 1.95], [0.1, 0.34], LIGHT, { bevel: 0.03 })
+    .face(0.345, [-0.17, 0.17], [1.62, 1.87], BLACK).face(0.35, [-0.12, 0.02], [1.7, 1.75], color, { glow: 1 }).face(0.35, [-0.12, 0.1], [1.78, 1.81], color, { glow: 1 })
+    .face(0.345, [-0.15, -0.07], [1.45, 1.53], GREEN, { glow: 1.4 }).face(0.345, [0, 0.16], [1.45, 1.53], YELLOW);
+  const cable = new THREE.CatmullRomCurve3([[0.1, 1.36, 0.24], [0.16, 1.05, 0.42], [0.1, 0.7, 0.4], [0.05, 0.42, 0.3]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  return k.add(new THREE.TubeGeometry(cable, 8, 0.045, 5), BLACK).build();
+}
+/** Cradle that holds a head of the given half width from both sides. */
+function cradle(half: number) {
+  const k = new Kit(true).box([-half - 0.14, half + 0.14], [NECK, NECK + 0.12], [-0.16, 0.16], DARK);
+  for (const s of [-1, 1]) {
+    const x = s * (half + 0.09);
+    k.box([x - 0.05, x + 0.05], [NECK + 0.1, 0.14], [-0.16, 0.16], DARK).round(0.11, [x - 0.08, x + 0.08], 0, 0, YELLOW, {}, 10);
+  }
+  return k;
+}
+/** Sign on the back: a disc or triangle in yellow with a black edge. */
+const sign = (k: Kit, r: number, y: number, z: number, around: number) => k
+  .add(new THREE.CircleGeometry(r * 1.2, around, around === 3 ? Math.PI / 2 : 0).translate(0, y, z), BLACK)
+  .add(new THREE.CircleGeometry(r, around, around === 3 ? Math.PI / 2 : 0).translate(0, y, z + 0.006), YELLOW);
+/** Facing -Z. */
+const lens = (r: number, z: number, around = 16) => new THREE.CircleGeometry(r, around).rotateY(Math.PI).translate(0, 0, z);
+
+function laserModel() {
+  const k = cradle(0.34)
+    .box([-0.34, 0.34], [-0.28, 0.28], [-0.42, 0.6], WHITE, { bevel: 0.05 })
+    // Barrel with cooling rings, and the lens.
+    .pipe(0.2, 0, 0, [-0.92, -0.4], STEEL, {}, 14).pipe(0.27, 0, 0, [-1.08, -0.88], DARK, {}, 14).add(lens(0.19, -1.09), RED, { glow: 1 });
+  for (const z of [-0.8, -0.68, -0.56]) k.pipe(0.245, 0, 0, [z - 0.03, z + 0.03], COPPER, { ink: false }, 14);
+  // Cooling fins on top, red stripes along the sides, and a sight.
+  for (const x of [-0.2, -0.1, 0, 0.1, 0.2]) k.box([x - 0.025, x + 0.025], [0.27, 0.4], [-0.05, 0.5], DARK, { ink: false });
+  k.flanks(0.346, [-0.06, 0.04], [-0.34, 0.52], RED, { glow: 1 }).pipe(0.075, 0, 0.38, [-0.36, -0.1], DARK, {}, 8);
+  k.face(0.606, [-0.26, 0.26], [-0.21, 0.21], DARK);
+  return sign(k, 0.16, -0.05, 0.612, 3).add(new THREE.CircleGeometry(0.045, 8).translate(0, -0.05, 0.624), RED, { glow: 1 }).build();
+}
+function xrayModel() {
+  const k = cradle(0.6)
+    .box([-0.6, 0.6], [-0.32, 0.32], [-0.3, 0.6], WHITE, { bevel: 0.06 })
+    // Horn that widens toward the zombies, with a glowing window.
+    .add(new THREE.CylinderGeometry(0.72, 0.42, 0.6, 4).rotateY(Math.PI / 4).rotateX(-Math.PI / 2).scale(1.15, 0.75, 1).translate(0, 0, -0.58), STEEL, { ink: true })
+    .add(new THREE.PlaneGeometry(0.95, 0.6).rotateY(Math.PI).translate(0, 0, -0.89), CYAN, { glow: 1 })
+    // The tube lies across the top, between two caps.
+    .add(new THREE.CylinderGeometry(0.17, 0.17, 0.7, 12).rotateZ(Math.PI / 2).translate(0, 0.42, 0.12), CYAN, { glow: 1, ink: true });
+  for (const s of [-1, 1]) k.add(new THREE.CylinderGeometry(0.23, 0.23, 0.18, 12).rotateZ(Math.PI / 2).translate(s * 0.4, 0.42, 0.12), DARK, { ink: true });
+  k.flanks(0.606, [-0.05, 0.05], [-0.2, 0.5], CYAN, { glow: 1 });
+  sign(k, 0.23, 0, 0.606, 20);
+  for (let i = 0; i < 3; i++) k.add(new THREE.RingGeometry(0.065, 0.19, 6, 1, Math.PI / 6 + (i * Math.PI * 2) / 3, Math.PI / 3).translate(0, 0, 0.618), BLACK);
+  k.add(new THREE.CircleGeometry(0.04, 8).translate(0, 0, 0.618), BLACK);
+  for (const s of [-1, 1]) k.face(0.606, [s * 0.43 - 0.06, s * 0.43 + 0.06], [0.08, 0.16], s > 0 ? GREEN : AMBER, { glow: s > 0 ? 1 : 1.6 }).face(0.606, [s * 0.43 - 0.08, s * 0.43 + 0.08], [-0.18, -0.12], GREY).face(0.606, [s * 0.43 - 0.08, s * 0.43 + 0.08], [-0.08, -0.02], GREY);
+  return k.build();
+}
+/** Hangs with the lens near the origin, and looks at the player with a big eye like the scanners along the corridor. */
+function scannerModel() {
+  const k = new Kit(true)
+    .box([-1.35, 1.35], [0.4, 0.98], [-1.15, 1.15], WHITE, { bevel: 0.07 })
+    .box([-0.9, 0.9], [0.96, 1.1], [-0.9, 0.9], DARK)
+    // Lens barrel, from the lens up.
+    .lathe([[0.55, -0.12], [0.6, -0.12], [0.6, 0.02], [0.72, 0.05], [0.72, 0.2], [0.88, 0.24], [0.88, 0.42]], DARK, {}, 22)
+    .lathe([[0.735, 0.09], [0.735, 0.16]], VIOLET, { glow: 1, ink: false }, 22)
+    .add(new THREE.CircleGeometry(0.56, 22).rotateX(Math.PI / 2).translate(0, -0.1, 0), VIOLET, { glow: 1 })
+    .add(new THREE.CircleGeometry(0.14, 10).rotateX(Math.PI / 2).translate(0.2, -0.105, 0.2), 0xffffff, { glow: 1 })
+    .face(1.156, [-1.24, 1.24], [0.45, 0.56], YELLOW).add(slashes(2.4, 0.11, 12).translate(0, 0.505, 1.162), BLACK);
+  // Motors at the sides that carry it along.
+  for (const s of [-1, 1]) {
+    k.box([s * 1.5 - 0.2, s * 1.5 + 0.2], [0.55, 1.08], [-0.55, 0.55], STEEL, { bevel: 0.04 })
+      .face(0.556, [s * 1.5 - 0.09, s * 1.5 + 0.09], [0.72, 0.86], s > 0 ? GREEN : AMBER, { glow: s > 0 ? 1 : 1.5 })
+      .face(1.156, [s * 0.92 - 0.24, s * 0.92 + 0.24], [0.64, 0.88], BLACK).face(1.162, [s * 0.92 - 0.19, s * 0.92 + 0.12], [0.73, 0.79], VIOLET, { glow: 1 });
+  }
+  const eye = (r: number, z: number, color: number, look = {}) => k.add(new THREE.CylinderGeometry(r, r, 0.1, 20).rotateX(Math.PI / 2).translate(0, 0.76, z), color, look);
+  eye(0.36, 1.18, DARK, { ink: true });
+  eye(0.28, 1.2, LIGHT);
+  eye(0.23, 1.21, BLACK);
+  eye(0.14, 1.22, VIOLET, { glow: 1 });
+  return k.add(new THREE.CircleGeometry(0.05, 8).translate(0.08, 0.86, 1.28), 0xffffff, { glow: 1 }).build();
+}
+
 /** Post-mounted head that turns toward its target. Everything on the head points along -Z. */
 class Turret extends Weapon {
   readonly head = new THREE.Group();
 
-  constructor(x: number, color: number, width: number, reloads: number[]) {
+  constructor(x: number, color: number, model: ReturnType<Kit['build']>, reloads: number[]) {
     super(reloads);
     this.root.position.set(x, 0, -2.6);
-    const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, y: number, z = 0) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(0, y, z);
-      m.castShadow = true;
-      parent.add(m);
-    };
-    add(this.root, new THREE.CylinderGeometry(0.5, 0.6, 0.15, 24), dark, 0.08);
-    add(this.root, new THREE.CylinderGeometry(0.13, 0.16, MUZZLE_Y - 0.3, 20), housing, (MUZZLE_Y - 0.3) / 2);
     this.head.position.y = MUZZLE_Y;
-    add(this.head, new THREE.BoxGeometry(width, 0.6, 1.1), housing, 0);
-    add(this.head, new THREE.BoxGeometry(width * 0.8, 0.4, 0.3), dark, 0, -0.65);
-    add(this.head, new THREE.BoxGeometry(width * 0.6, 0.14, 0.04), new THREE.MeshBasicMaterial({ color }), 0, -0.81);
-    this.root.add(this.head);
+    this.head.add(solid(model));
+    this.root.add(solid(postModel(color)), this.head);
   }
   set yaw(y: number) { this.head.rotation.y = -y; }
   get yaw() { return -this.head.rotation.y; }
@@ -76,21 +154,19 @@ class Scanner extends Weapon {
 
   constructor() {
     super(LITHO.reload);
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, parent: THREE.Object3D = this.root) => {
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.y = y;
-      parent.add(m);
+      this.light.add(m);
       return m;
     };
-    add(new THREE.BoxGeometry(2.4, 0.5, 2.4), housing, 0.75);
-    add(new THREE.CylinderGeometry(0.75, 0.5, 0.7, 28), dark, 0.3);
-    add(new THREE.CylinderGeometry(0.52, 0.52, 0.08, 28), new THREE.MeshBasicMaterial({ color: 0xb58cff }), -0.07);
+    this.root.add(solid(scannerModel(), false));
     // The exposure field on the floor, the faint light above it, and the slit that sweeps it.
-    add(new THREE.PlaneGeometry(FIELD, FIELD).rotateX(-Math.PI / 2), glow(0x8a4dff, 0.35), 0.07 - HEAD_Y, this.light);
-    add(new THREE.CylinderGeometry(0.4, FIELD / Math.SQRT2, HEAD_Y, 4, 1, true).rotateY(Math.PI / 4), glow(0x7a3dff, 0.13), -HEAD_Y / 2, this.light);
+    add(new THREE.PlaneGeometry(FIELD, FIELD).rotateX(-Math.PI / 2), glow(0x8a4dff, 0.35), 0.07 - HEAD_Y);
+    add(new THREE.CylinderGeometry(0.4, FIELD / Math.SQRT2, HEAD_Y, 4, 1, true).rotateY(Math.PI / 4), glow(0x7a3dff, 0.13), -HEAD_Y / 2);
     const fan = new THREE.BufferGeometry();
     fan.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -FIELD / 2, -HEAD_Y, 0, FIELD / 2, -HEAD_Y, 0], 3));
-    this.slit = add(fan, glow(0xd9c2ff, 0.9), 0, this.light);
+    this.slit = add(fan, glow(0xd9c2ff, 0.9), 0);
     this.root.add(this.light);
     this.reset(0);
   }
@@ -170,8 +246,8 @@ class Chiller extends Weapon {
 
 export class Weapons {
   readonly root = new THREE.Group();
-  readonly laser = new Turret(-3.3, 0xff4a4a, 0.6, LASER.reload);
-  readonly xray = new Turret(3.3, 0x7fe9ff, 1.1, XRAY.reload);
+  readonly laser = new Turret(-3.3, RED, laserModel(), LASER.reload);
+  readonly xray = new Turret(3.3, CYAN, xrayModel(), XRAY.reload);
   readonly litho = new Scanner();
   readonly cryo = new Chiller();
   readonly killall = new Weapon(KILL_ALL.reload);

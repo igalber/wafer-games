@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AT, award } from './achievements';
-import { frame } from './aim';
+import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
 import { Cell } from './cell';
@@ -11,7 +11,7 @@ import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
-import { $, aimSun, camera, canvas, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -59,20 +59,31 @@ let best = readNumber(BEST_KEY);
 const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 
 const views: Record<'all' | 'load' | 'port' | 'aim', [THREE.Vector3, THREE.Vector3]> = {
-  /** Set in `resize`. */
+  // Both set in `resize`: `all` and `aim`.
   all: [new THREE.Vector3(), new THREE.Vector3()],
   load: [new THREE.Vector3(2.2, 4.4, 9.5), new THREE.Vector3(-2.7, 3.7, 0)],
   port: [new THREE.Vector3(0.5, 4.1, 4), new THREE.Vector3(-3.6, 2.3, 0)],
   // High enough to see who is in the corridor before throwing.
-  aim: [new THREE.Vector3(0, 5.2, 2.6), new THREE.Vector3(0, 2.14, -7.4)],
+  aim: [new THREE.Vector3(), new THREE.Vector3()],
 };
+function resize(portrait: boolean) {
+  frame(...views.all, portrait, cell.stations.length || 1);
+  if (portrait) frameHeld(...views.aim, THROW_Z);
+  else {
+    views.aim[0].set(0, 5.2, 2.6);
+    views.aim[1].set(0, 2.14, -7.4);
+  }
+  if (state === 'held') view('aim');
+  else if (state === 'port' || state === 'done') view('load');
+}
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
 function view(name: keyof typeof views) {
+  if (isPortrait() && name !== 'aim') name = 'all';
   wantPos.copy(views[name][0]);
   wantLook.copy(views[name][1]);
 }
-/** One port is seen from close by; more of them only fit into the view from behind. */
+/** One port is seen from close by; more of them only fit into the view from behind. An upright screen always has that view. */
 function viewPorts() {
   if (cell.stations.length > 1) view('all');
   else if (cell.has('closed') || cell.has('open')) view('port');
@@ -119,6 +130,7 @@ function start() {
   clear();
   setMood(false);
   cell.reset();
+  resize(isPortrait()); // For the ports bought since.
   crew = new Crew();
   root.add(crew.root);
   best = readNumber(BEST_KEY);
@@ -209,7 +221,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     lotBest = Math.max(lotBest, d);
     if (d > AT.metres) award('die-shot');
   }
-  const record = !victim && d > best;
+  const record = !victim && d > best && !progress.cheating;
   if (record) {
     best = d;
     lotRecord = true;
@@ -238,7 +250,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   state = 'done';
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
-  track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
+  if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');
   ui.lotText.textContent = `${lotRecord ? 'New best throw' : 'Longest throw'}: ${metres(lotBest)}. Lot total: ${metres(total)}${lotInjured ? `, with ${lotInjured} injured` : ''}.`;
   ui.lot.hidden = false;
 }
@@ -328,7 +340,7 @@ function update(dt: number) {
 }
 
 export const olympics: Mode = {
-  root, hud: $('hud-olympics'), start, stop: clear, update, resize: (portrait) => frame(...views.all, portrait), down, move, up, cancel, key,
+  root, hud: $('hud-olympics'), start, stop: clear, update, resize, down, move, up, cancel, key,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AT, award } from './achievements';
-import { frame, headingOf, makeAimLine } from './aim';
+import { headingOf, makeAimLine, Rig } from './aim';
 import { sfx } from './audio';
 import { ASSIST } from './balance';
 import { Cell } from './cell';
@@ -11,7 +11,7 @@ import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
-import { $, aimSun, camera, canvas, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 
@@ -76,6 +76,7 @@ function start() {
   kinds = MESSAGES.map(() => 0);
   best = readNumber(BEST_KEY);
   cell.reset();
+  resize(isPortrait()); // For the ports bought since.
   refresh();
 }
 
@@ -116,7 +117,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     closed++;
     count('closed');
     streak++;
-    if (streak > best) saveNumber(BEST_KEY, best = streak);
+    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
@@ -191,7 +192,8 @@ function key(k: string) {
 }
 
 /* ---------- Loop ---------- */
-const eye = new THREE.Vector3(), look = new THREE.Vector3();
+const rig = new Rig();
+const resize = (portrait: boolean) => rig.place(portrait, cell.stations.length || 1);
 function update(dt: number) {
   updateTweens(dt);
   dialogs.update(dt, pace());
@@ -200,8 +202,9 @@ function update(dt: number) {
   for (const d of spent) d.update(dt);
   cell.update(dt);
   traffic.update(dt);
-  camera.position.copy(eye);
-  camera.lookAt(look);
+  rig.follow(dt, cell);
+  camera.position.copy(rig.eye);
+  camera.lookAt(rig.look);
   aimSun(0, -16);
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
@@ -209,7 +212,7 @@ function update(dt: number) {
 }
 
 export const practice: Mode = {
-  root, hud: $('hud-practice'), start, stop: clear, update, resize: (portrait) => frame(eye, look, portrait), down, move, up, cancel, key,
+  root, hud: $('hud-practice'), start, stop: clear, update, resize, down, move, up, cancel, key,
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {

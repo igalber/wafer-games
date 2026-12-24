@@ -1,20 +1,27 @@
 let ctx: AudioContext | null = null;
 let master: GainNode;
-let muted = false;
+let muted = false, volume = 1;
+/** Loudness is heard in steps of ratio, so the lower half of the slider gets more room. */
+const gain = () => (muted ? 0 : 0.5 * volume ** 2);
 
 /** Must first be called from a user gesture. */
 export function unlockAudio() {
   if (!ctx) {
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.5;
+    master.gain.value = gain();
     master.connect(ctx.destination);
   }
   void ctx.resume();
 }
 export function setMuted(m: boolean) {
   muted = m;
-  if (ctx) master.gain.value = m ? 0 : 0.5;
+  if (ctx) master.gain.value = gain();
+}
+/** From 0 to 1. */
+export function setVolume(v: number) {
+  volume = v;
+  if (ctx) master.gain.value = gain();
 }
 
 function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {

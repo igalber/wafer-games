@@ -1,22 +1,24 @@
 import * as THREE from 'three';
-import { CEILING, FAB_LENGTH, HALF_WIDTH } from './fab';
-import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, W } from './foup';
+import { CEILING, FAB_LENGTH, HALF_WIDTH, LAMP, SLOT, toolAt } from './fab';
+import { D, FOUP_COLORS, H, HANG_Y, RAIL_Y, vehicle, W } from './foup';
+import { toon } from './toon';
+import { TOOL_DEPTH, type Tools } from './tools';
 
 /** Corridors on each side of the one that is played in, as far as the fog lets one see. */
 const PER_SIDE = 7;
 /** From the middle of one corridor to the middle of the next. */
 const PITCH = 32;
 export const FAB_WIDTH = (PER_SIDE * 2 + 1) * PITCH;
-/** Corridors this near get windows, signal lamps and moving carriers; the others only big plain blocks. */
-const DETAILED = 3;
-const SLOT = 9;
+/** Corridors this near get real tools, the others only big plain blocks. */
+const TOOLED = 2;
+/** Corridors this near have moving carriers. */
+const BUSY = 3;
 /** The tool rows start here, as in the main corridor. Up to BACK it is an open aisle across all corridors, with the robot in it. */
 const FRONT = -14, BACK = 26;
 const FAR = 15 - FAB_LENGTH;
 const LANE = 7.2, CARS_PER_LANE = 5;
 /** Color of the lamps, from the nearest corridor outwards. */
 const LAMPS = { [-1]: [0xffc247, 0xdcefff, 0x54e0c7], 1: [0xdcefff, 0xc18cff, 0xffc247] };
-const SIGNALS = [0x5dff9b, 0x5dff9b, 0x5dff9b, 0xffc247, 0x5ad1ff];
 
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; color: THREE.ColorRepresentation };
 
@@ -29,30 +31,29 @@ export class Bays {
   private cargo: THREE.InstancedMesh;
   private m = new THREE.Matrix4();
 
-  constructor() {
-    const solid: Block[] = [], glowing: Block[] = [];
+  constructor(tools: Tools) {
+    const solid: Block[] = [], glowing: Block[] = [], lamps: Block[] = [];
     const depth = BACK - FAR, middle = (BACK + FAR) / 2;
     for (const side of [-1, 1] as const) for (let bay = 1; bay <= PER_SIDE; bay++) {
       const centre = side * bay * PITCH;
-      const near = bay <= DETAILED;
+      const near = bay <= TOOLED;
       const lamp = LAMPS[side][(bay - 1) % 3];
       const slot = near ? SLOT : SLOT * 2;
       for (const s of [-1, 1]) {
-        glowing.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 0.08, d: slot - 2.5, color: lamp })));
-        for (const [i, t] of this.row(FRONT, slot, (z, n) => {
+        lamps.push(...this.row(FRONT, slot, (z) => ({ x: centre + s * 5, y: CEILING - 0.05, z, w: 0.7, h: 1, d: slot - 2.5, color: lamp })));
+        // Darker than the main corridor, which should stand out.
+        const shade = (n: number) => 0.34 + ((n * 3 + bay) % 4) * 0.05;
+        const x = centre + s * (HALF_WIDTH + 0.1 + TOOL_DEPTH / 2);
+        if (near) this.row(FRONT, slot, (z, n) => ({ z, n })).forEach(({ z, n }) => tools.add(toolAt(z, n + bay * 2 + (s > 0 ? 1 : 0)), x, z, s, shade(n) * 1.3, lamp, true));
+        else for (const t of this.row(FRONT, slot, (z, n) => {
           const h = 4 + ((n * 7 + bay * 3 + (s + 1)) % 5) * 0.7;
-          const shade = 0.34 + ((n * 3 + bay) % 4) * 0.05; // Darker than the main corridor, which should stand out.
-          return { x: centre + s * 12.6, y: h / 2, z, w: 5, h, d: slot - 1, color: new THREE.Color(shade, shade * 1.03, shade * 1.07) };
-        }).entries()) {
+          return { x, y: h / 2, z, w: TOOL_DEPTH, h, d: slot - 1, color: new THREE.Color(shade(n), shade(n) * 1.03, shade(n) * 1.07) };
+        })) {
           solid.push(t);
-          const face = centre + s * (HALF_WIDTH + 0.06);
-          glowing.push({ x: face, y: t.h * 0.9, z: t.z, w: 0.1, h: 0.13, d: t.d - 0.4, color: lamp });
-          if (!near) continue;
-          solid.push({ x: face, y: t.h * 0.6, z: t.z + 0.8, w: 0.1, h: t.h * 0.35, d: 4.5, color: 0x0d151c });
-          glowing.push({ x: centre + s * 10.8, y: t.h + 0.35, z: t.z + 3, w: 0.22, h: 0.7, d: 0.22, color: SIGNALS[(i * 5 + bay * 2 + s + (i >> 2)) % SIGNALS.length] });
+          glowing.push({ x: centre + s * (HALF_WIDTH + 0.06), y: t.h * 0.9, z: t.z, w: 0.1, h: 0.13, d: t.d - 0.4, color: lamp });
         }
         solid.push({ x: centre + s * LANE, y: RAIL_Y, z: middle, w: 0.5, h: 0.25, d: depth, color: 0x7c8790 });
-        if (near) for (let i = 0; i < CARS_PER_LANE; i++) {
+        if (bay <= BUSY) for (let i = 0; i < CARS_PER_LANE; i++) {
           this.cars.push({ x: centre + s * LANE, z: BACK - ((i + Math.random() * 0.8) * depth) / CARS_PER_LANE, speed: s * 13, loaded: Math.random() < 0.7 });
         }
       }
@@ -63,23 +64,25 @@ export class Bays {
     }
     // Lambert and unlit: cheap, since they can fill much of a phone's screen.
     this.fill(solid, new THREE.MeshLambertMaterial());
-    this.fill(glowing, new THREE.MeshBasicMaterial());
+    const glow = new THREE.MeshBasicMaterial();
+    this.fill(glowing, glow);
+    this.fill(lamps, glow, LAMP);
 
-    this.bodies = this.moving(new THREE.BoxGeometry(1.5, 0.7, 2).translate(0, RAIL_Y - 0.55, 0), 0xdfe5ea);
-    this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), 0xffffff);
+    this.bodies = this.moving(vehicle().build().far, toon);
+    this.cargo = this.moving(new THREE.BoxGeometry(D, H, W).translate(0, HANG_Y + H / 2, 0), new THREE.MeshLambertMaterial());
     this.cars.forEach((_, i) => this.cargo.setColorAt(i, new THREE.Color(FOUP_COLORS[i % FOUP_COLORS.length])));
     this.update(0);
   }
 
-  /** One block per slot, from the front to the far end. */
-  private row(front: number, slot: number, make: (z: number, n: number) => Block) {
-    const out: Block[] = [];
+  /** One thing per slot, from the front to the far end. */
+  private row<T>(front: number, slot: number, make: (z: number, n: number) => T) {
+    const out: T[] = [];
     // Slots of any size start at the same edge.
     for (let n = 0, z = front + (SLOT - slot) / 2; z > FAR; n++, z -= slot) out.push(make(z, n));
     return out;
   }
-  private fill(blocks: Block[], mat: THREE.Material) {
-    const mesh = new THREE.InstancedMesh(this.box, mat, blocks.length);
+  private fill(blocks: Block[], mat: THREE.Material, geo: THREE.BufferGeometry = this.box) {
+    const mesh = new THREE.InstancedMesh(geo, mat, blocks.length);
     const color = new THREE.Color();
     blocks.forEach((b, i) => {
       mesh.setMatrixAt(i, this.m.makeScale(b.w, b.h, b.d).setPosition(b.x, b.y, b.z));
@@ -87,8 +90,8 @@ export class Bays {
     });
     this.root.add(mesh);
   }
-  private moving(geo: THREE.BufferGeometry, color: number) {
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), this.cars.length);
+  private moving(geo: THREE.BufferGeometry, mat: THREE.Material) {
+    const mesh = new THREE.InstancedMesh(geo, mat, this.cars.length);
     mesh.frustumCulled = false; // The instances move, so the cached bounds would go stale.
     this.root.add(mesh);
     return mesh;

@@ -1,6 +1,6 @@
 import { checkProgress } from './achievements';
 import { sfx } from './audio';
-import { TRACKS, type TrackId, WEB, type WebNode, ZOMBIES_ONLY } from './balance';
+import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
 import { $ } from './stage';
@@ -32,7 +32,7 @@ const weight = (n: WebNode, depth: number): number =>
 })(WEB, 0, -Math.PI * 1.5, Math.PI * 0.5);
 
 const SVG = 'http://www.w3.org/2000/svg';
-type View = { button: HTMLButtonElement; price: HTMLElement; line: SVGLineElement | null };
+type View = { button: HTMLButtonElement; price: HTMLElement; line: SVGGElement | null };
 const views = new Map<WebNode, View>();
 function build(n: WebNode, parent?: WebNode) {
   const { x, y } = place.get(n)!;
@@ -54,11 +54,16 @@ function build(n: WebNode, parent?: WebNode) {
   // Reached with the keyboard: bring it into view.
   button.addEventListener('focus', () => { if (button.matches(':focus-visible')) show([n]); });
   world.append(button);
-  let line: SVGLineElement | null = null;
+  let line: SVGGElement | null = null;
   if (parent) {
     const p = place.get(parent)!;
-    line = document.createElementNS(SVG, 'line');
-    for (const [k, v] of Object.entries({ x1: p.x, y1: p.y, x2: x, y2: y, pathLength: 1 })) line.setAttribute(k, String(v));
+    line = document.createElementNS(SVG, 'g');
+    // The ink, and the line itself over it.
+    for (const layer of ['under', 'over']) {
+      const stroke = document.createElementNS(SVG, 'line');
+      for (const [k, v] of Object.entries({ class: layer, x1: p.x, y1: p.y, x2: x, y2: y, pathLength: 1 })) stroke.setAttribute(k, String(v));
+      line.append(stroke);
+    }
     links.append(line);
   }
   views.set(n, { button, price, line });
@@ -78,7 +83,7 @@ const nameOf = (n: WebNode) => TRACKS[n.track].name + ROMAN[levelOf(n)];
 
 function draw() {
   $('tree-ram').textContent = gb(progress.ram);
-  $('tree-count').textContent = `${progress.count} of ${nodes.length} unlocked`;
+  $('tree-count').textContent = progress.cheating ? 'IDKFA: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
   for (const [n, { button, price, line }] of views) {
     const shown = progress.visible(n), owned = progress.owns(n);
     button.hidden = !shown;
@@ -99,11 +104,12 @@ function draw() {
     e.textContent = text;
     return e;
   };
+  // One short line. What a new thing does is only said once.
+  const about = level === 1 && track.about ? `${track.about} ` : '';
   detail.replaceChildren(
     line('b', nameOf(chosen)),
-    line('i', owned ? 'Unlocked' : FEATURES.has(chosen.track) && level === 1 ? 'New feature' : 'Improvement'),
-    line('p', track.about),
-    line('p', `${track.gives[level - 1]}. ${ZOMBIES_ONLY.has(chosen.track) ? 'Zombie attack only' : 'Counts in every mode'}.`),
+    ...(owned ? [line('i', 'Unlocked')] : FEATURES.has(chosen.track) && level === 1 ? [line('i', 'New')] : []),
+    line('p', about + track.gives[level - 1]),
   );
   buy.hidden = owned;
   buy.disabled = !progress.canBuy(chosen);

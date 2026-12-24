@@ -67,22 +67,27 @@ It must work with both touch and mouse.
 - `src/defense.ts`: Zombie attack: waves, zombies going down, HUD
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
-- `src/aim.ts`: camera position, tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
-- `src/suit.ts`: bunny suit geometry; `crew.ts` uses all of it, `zombies.ts` only the body and limbs
+- `src/aim.ts`: camera position (`frame`, also for Olympics; `Rig` with the cameras to choose from), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
+- `src/options.ts`: the Options dialog: volume, tips, camera, cheat code, starting over, build number; `src/settings.ts`: what is set there, saved
+- `src/toon.ts`: the cartoon style of everything: light in three steps (`steps`) and the ink outline (`outlineOf`, `inkOf`); `seeThrough` fades what is drawn in `overhead`, the hoists and their rails. For machines also `Kit`, which builds a model as one merged mesh plus its outline, `toon`, their material, and `solid`, which makes a mesh of a model
+- `src/figure.ts`: what zombies and people add to that style: materials that take dyes, and instanced batches (`makeBatch`, `fill`)
+- `src/suit.ts`: what `crew.ts` and `zombies.ts` share of the figure: torso, upper arms, legs, hood, eyes and joints; faces, forearms and hands are their own
 - `src/balance.ts`: wave plan, zombie kinds, rewards, the upgrade web (`WEB`, nodes adding levels to `TRACKS`) and what each level does; `ZOMBIES_ONLY` lists the tracks that do not count in the other modes
 - `src/lots.ts`: what the FOUPs bring: stock of special FOUPs, the order for the next free port and its buttons
-- `src/progress.ts`: saved RAM and unlocked nodes; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
+- `src/style.css`: the look of the whole interface, a comic page, and its layout on every kind of screen; `src/fonts/`: Bangers and Rubik with their licences
+- `src/progress.ts`: saved RAM and unlocked nodes, the cheat, and `wipe`, which erases all that was reached; `src/tree.ts`: the web screen (layout, icons, pan and zoom)
 - `src/badges.ts`: the list of achievements and their numbers (`AT`), data only; `src/achievements.ts`: which are earned (`award`), toasts and the `#badges` dialog; `src/icons.ts`: line drawings shared with the web
 - `src/flight.ts`: toss physics; each mode has its own launch pitch (`LOFTED`, `FLAT`); the swipe-to-power mapping is in `stage.ts`
 - `src/wafer.ts`: die artwork (canvas), diffraction shader, `Debris` (shattering)
 - `src/robot.ts`: robot with one or two arms; pose is `{ z, theta, r0, r1 }`
-- `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: FOUP, hoist and port models
-- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of hazard `GEAR`
-- `src/alarm.ts`: red beacons; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
+- `src/station.ts`: a load port that supplies itself with FOUPs; `src/foup.ts`: models of the FOUP, the overhead vehicle (used by the hoist, `Traffic` and `Bays`), its rail and the load port
+- `src/zombies.ts`: `Zombies` (the horde) and `Zombie`, bosses included; one `InstancedMesh` per body part plus an outline, and per piece of `FACES`, `EXTRAS` (plain walkers only) and hazard `GEAR`
+- `src/alarm.ts`: red beacons, all lamps in one mesh; `src/splat.ts`: goo; `setMood` in `stage.ts` dims the lights for Zombie attack
 - `src/weapons.ts`: laser, X-ray, litho scanner, chill, Kill All, explosions; aiming (`aim`, `fire`, `shoot`) is in `defense.ts`
 - `src/guards.ts`: light curtain, protective bar, safety mat: each takes one zombie per wave; `Ionizer`, which slows for good whoever passes
-- `src/fab.ts`: the corridor that is played in, zones, distance marks
-- `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, low detail, instanced; shown in every mode and updated by `main.ts`
+- `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
+- `src/tools.ts`: the nine kinds of tools (`MODELS`), toon-shaded and ink-outlined like the zombies; `Tools` draws those of all corridors, instanced, detailed near the camera and coarse beyond
+- `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, instanced; the outer ones are plain blocks; shown in every mode and updated by `main.ts`
 - `src/oht.ts`: background overhead carriers (`Traffic`), instanced
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
@@ -128,18 +133,34 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - A day takes 15,000 events, so that a script cannot fill the database or use up the free plan. An event holds numbers, and text only under the names in `TEXTS`.
 - They stay anonymous: never send what a player typed, the IP address or the user agent. The menu says that they are collected.
 - A mode owns everything under its `root`. `stop()` must leave nothing running or on screen; modes may share the tween list because only one is active.
-- In Zombie attack the camera sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On a wide screen the camera of Zombie attack sits just under the hoist rails (y 8.2); higher, and the rails cover the ports.
+- On an upright screen (`isPortrait`) `fill` in `aim.ts` computes the camera of all three modes: the far end right under the numbers, the ports as low and as large as fit above the hint and the weapons. It usually ends up above the ceiling, so ceiling and lamps are drawn from below only, and `seeThrough` fades the hoists and their rails. It counts on the heights set in `style.css`, and runs again on `reset()`, as ports and buttons are bought.
+- The other cameras of an upright screen (`POSES`) are for Zombie attack and Practice only. They are set for the ports at the back; with one or two ports they come as near as those allow. They put `slim` on the body, which makes the numbers smaller.
+- Hide tips puts `no-tips` on `#hud`, which hides `#hint` and `#swipe`. The modes still write the hint, so scripts can wait for it. Never make the hint the only place for something the player must know.
+- With the code IDKFA `progress.cheating` is on: `level`, `owns` and `visible` answer as if every node was unlocked, while `ram`, `count`, `bought` and `lifetime` stay the real ones. Until it is turned off no RAM, record or achievement is saved, and no `run` or `lot` is reported. Whatever saves something new that was reached must check it, and `wipe` must erase it. Turning it on or off ends the paused game.
+- The build number is the time (UTC) and id of the commit, taken from git by `vite.config.ts`; it goes with every report too. Never write one by hand.
 - People and zombies are 4.95 units tall; in Zombie attack throws are kept low so they never pass over a head.
-- Everything in the game is procedural: no image, model or audio assets. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
+- The owner chose the comic look (December 2026): yellow pages with halftone, ink outlines (`--ink`), stickers, speech bubbles, and blue rays behind the upgrades and the loading screen. Bangers (`--shout`) is for titles, numbers and buttons; it has only capitals, so whatever must be read or typed exactly, such as sentences and the address, is in Rubik.
+- `card.ts` repeats the colours and fonts of `style.css` for the shared picture; change both together.
+- `index.html` preloads two of the fonts, so that the loading screen has them. Only the latin letters are in the files.
+- Everything in the game is procedural: no image, model or audio assets; the two fonts are the one exception. The one image, `public/preview.jpg`, is a staged screenshot for the link preview (`og:` tags in `index.html`, which hold the absolute site address).
 - Wafer geometry, textures and materials are painted once and shared by all lots; never dispose of them. Shards own only their geometry.
 - Olympics counts a lot as 8 throws, whichever ports the wafers come from. There the aligner steers past people (`SWERVE`) instead of toward a target.
 - Dummy wafers do not break: they land as a `Debris` of one piece.
-- The wafer shader patches Three.js shader chunks in `onBeforeCompile`; check it after upgrading `three`.
+- Geometry of the robot, FOUPs, ports and vehicles is shared as well: never dispose of it, and add parts to a `Kit` rather than as meshes, since each mesh costs up to three draw calls. The same goes for weapons, guards, the ionizer and the beacons; only what moves, fades or changes colour is a mesh of its own.
+- A tool's front must stay behind x = 10 (`HALF_WIDTH`), where wafers bounce off. `tools.focus(camera)` must run before a render from another camera, as it leaves out the tools that the camera cannot see. `tests/browser/fab.spec.ts` holds the limits on draw calls and triangles.
+- The wafer, machine, ink and figure shaders patch Three.js shader chunks in `onBeforeCompile`; check them after upgrading `three`.
 - A headshot is a wafer that meets a zombie above its chin (`headAt`) and drops it: `HEADSHOT` times the score, same RAM, its own shout and sound. Only a long, fast swipe flies that high, at mid range; throws that aim themselves never do, and a boss's head is out of reach.
+- The geometry of zombies and people is painted in reserved colours (`SUIT`, `SKIN`, `GLOW` and their shades, see `DYED` in `figure.ts`), which `takeDyes` replaces with the suit, skin and glow of each figure (for people, the glow is the eye colour); every other colour stays as painted. The instance colour tints the whole body (flash, chill, ionized, charred).
+- The owner wants the zombies and the link preview playful, not gory: no wounds, bones, brains or loose eyes on them.
+- A zombie costs about 16,000 triangles, outline included; keep it there, as up to 96 are drawn at once.
+- People cost as much as zombies, so `Crew.draw` leaves out those behind the camera, and gives only the near ones an outline, a face (`NEAR`) and a shadow (`SHADED`).
+- People in Olympics must not be mistaken for zombies: clean, upright, masked, blue gloves. Their face follows `mood`: `calm`, `shocked` (a colleague was hit) or `hurt`. One set of meshes (`drawing` in `crew.ts`) moves on to each new `Crew`.
 - Weapons and guards kill any zombie outright whatever its health; a boss only loses `BOSS_HIT`, except to Kill All.
 - The ids `ricochet` and `cryo` predate the names AlTiC and Deep chill; they are saved, so they stay.
+- The owner wants the upgrades described in one short line each, without where they count.
 - Every node of `WEB` has three nodes after it or none. Its place on screen is computed, but a saved node is dropped when the one before it is not owned, so add new nodes after leaves rather than moving old ones.
 - Space or Enter performs the next step (tosses aim themselves), 1 aims the laser, 2 the X-ray (the next step then fires it, at the nearest zombie unless the pointer was moved), 3 fires the litho scanner, 4 the chill, 5 Kill All.
 - In dev builds `window.game` (Zombie attack), `window.olympics` and `window.practice` expose the state and `update(dt)`, so a script can play faster than real time. Await a few microtasks between updates so the async sequences advance.
 - Achievements are awarded where things happen, mostly in `hit`, `praise` and `shatter` in `defense.ts`. Those that follow from saved progress are checked in `checkProgress`, and quietly granted on load.
-- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres), `wafer-games.best-streak` (Practice), `wafer-games.achievements` (earned ids, to be kept stable, and zombies bonked in all runs), `wafer-games.player` (random id for the statistics) and `wafer-games.stats-key` (only in the owner's browser, which then does not count).
+- `localStorage`: `wafer-games.progress` (RAM and unlocked node ids; keep the ids in `WEB` stable), `wafer-games.best-score` (Zombie attack), `wafer-games.best` (Olympics, metres), `wafer-games.best-streak` (Practice), `wafer-games.achievements` (earned ids, to be kept stable, and zombies bonked in all runs), `wafer-games.options` (volume, tips, camera), `wafer-games.cheat` (there while IDKFA is on), `wafer-games.player` (random id for the statistics) and `wafer-games.stats-key` (only in the owner's browser, which then does not count).

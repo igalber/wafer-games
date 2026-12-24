@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Bays, FAB_WIDTH } from './bays';
 import { makeFab } from './fab';
+import { Tools } from './tools';
 
 /** One of the games. Only one is active at a time; it owns everything under its root. */
 export interface Mode {
@@ -47,9 +48,13 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 26, bottom: -22, f
 scene.add(sun, sun.target);
 
 export const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
-/** The corridors to the left and right, seen in every mode. */
-export const bays = new Bays();
-scene.add(makeFab(FAB_WIDTH), bays.root);
+/** Upright, like a phone in the hand. `style.css` uses the same limit. */
+export const isPortrait = () => innerWidth / innerHeight < 0.8;
+/** The tools of all corridors, and the corridors to the left and right, seen in every mode. */
+export const tools = new Tools();
+export const bays = new Bays(tools);
+scene.add(makeFab(FAB_WIDTH, tools), bays.root, tools.root);
+tools.build();
 
 /** Zombie attack is played with the lights down, so that the warning beacons show. */
 export function setMood(danger: boolean) {

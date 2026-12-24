@@ -44,6 +44,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Keyboard: Space or Enter performs the next step, 1 fires the laser, 2 the X-ray, 3 the litho scanner, 4 the chill, 5 Kill All, Escape pauses.
+- **Options** in the menu: volume, hiding the tips, the camera for a phone held upright, a cheat code, starting over, and the build number.
 
 | File | What it holds |
 | --- | --- |
@@ -59,6 +60,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/suit.ts` | Bunny suit model |
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |
 | `src/progress.ts`, `src/tree.ts` | Saved progress and the upgrade screen |
+| `src/options.ts`, `src/settings.ts` | The options and where they are saved |
 | `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |
