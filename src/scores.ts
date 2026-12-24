@@ -2,6 +2,7 @@ import { element } from './achievements';
 import { gb, progress } from './progress';
 import { type MarkRow, type RunRow, type Save, TOP } from './save';
 import { $, readNumber } from './stage';
+import { type BoardMode, type Entry, possible, weekOf } from './world';
 
 /* What the player has reached: every finished run of Zombie attack, the best throws and the best streaks; and the dialog that lists them. */
 
@@ -15,6 +16,8 @@ type Mark = { at: number; value: number };
 let runs: Run[] = [];
 let throws: Mark[] = [];
 let streaks: Mark[] = [];
+/** The best throw of its week, for the World board: it may be too short for the list. */
+let weekly: Mark | null = null;
 
 const RUN = ['at', 'score', 'wave', 'kills', 'ram', 'upgrades'] as const, MARK = ['at', 'value'] as const;
 /** Those entries of a saved list that have all their numbers. */
@@ -40,10 +43,11 @@ function load() {
   runs = valid<Run>(saved.runs, RUN);
   throws = top(valid<Mark>(saved.throws, MARK));
   streaks = top(valid<Mark>(saved.streaks, MARK));
+  weekly = valid<Mark>([saved.weekly], MARK)[0] ?? null;
   addEarlier();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ runs, throws, streaks })); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ runs, throws, streaks, weekly: weekly ?? undefined })); } catch { /* storage may be blocked */ }
 }
 load();
 
@@ -60,7 +64,9 @@ export const scores = {
   },
   addThrow(metres: number) {
     if (metres <= 0 || progress.cheating) return;
-    throws = top([...throws, { at: now(), value: metres }]);
+    const mark = { at: now(), value: metres };
+    throws = top([...throws, mark]);
+    if (!weekly || weekOf(weekly.at) !== weekOf(mark.at) || metres > weekly.value) weekly = mark;
     save();
   },
   /** Saved while it grows, so that closing the page loses nothing: pass what the last call returned for the same streak. */
@@ -70,6 +76,13 @@ export const scores = {
     streaks = top([...streaks.filter((s) => s.at !== mark.at), mark]);
     save();
     return mark;
+  },
+  /** The best of all time and, if there is one, of this week, as the World board takes them. Bests from before the list have no wave, so only throws count from then. */
+  forBoard(mode: BoardMode, week: number): { ever: Entry; now: Entry | null } | null {
+    const all = (mode === 'defense' ? runs.filter((r) => r.at).map((r) => ({ at: r.at, entry: [r.score, r.wave, r.kills] }))
+      : [...throws, ...(weekly ? [weekly] : [])].map((m) => ({ at: m.at, entry: [Math.round(m.value * 100) / 100] })))
+      .filter((r) => possible(mode, r.entry)).sort((a, b) => b.entry[0] - a.entry[0]);
+    return all.length ? { ever: all[0].entry, now: all.find((r) => weekOf(r.at) === week)?.entry ?? null } : null;
   },
   /** All of it for the sync, which picks what goes along. */
   get rows(): Pick<Save, 'runs' | 'throws' | 'streaks'> {
@@ -84,6 +97,7 @@ export const scores = {
     const marks = (rows: MarkRow[]) => rows.map(([at, value]) => ({ at, value }));
     throws = marks(from.throws);
     streaks = marks(from.streaks);
+    if (afresh) weekly = null;
     addEarlier();
     save();
   },
@@ -132,7 +146,7 @@ function drawRuns() {
 }
 
 const dialog = $('scores') as HTMLDialogElement;
-const tabs = [$('tab-best'), $('tab-runs')];
+const tabs = [$('tab-best'), $('tab-runs'), $('tab-world')];
 function show(tab: HTMLElement) {
   for (const t of tabs) {
     const on = t === tab;

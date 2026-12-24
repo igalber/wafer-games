@@ -3,6 +3,7 @@ import { AT, award } from './achievements';
 import { frame, frameHeld } from './aim';
 import { sfx } from './audio';
 import { SWERVE } from './balance';
+import { updateBoard } from './board';
 import { Cell } from './cell';
 import { Crew } from './crew';
 import { count, track } from './diagnostics';
@@ -250,6 +251,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   }
   view('load');
   state = 'done';
+  void updateBoard();
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
   if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');

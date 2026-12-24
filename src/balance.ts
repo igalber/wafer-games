@@ -1,7 +1,9 @@
-import { UNITS_PER_M } from './fab';
 import type { SpecialKind } from './wafer';
 
 /* Difficulty of Zombie attack, and the upgrades, which count in every mode. */
+
+/** World units in a metre. Here and not in fab.ts, as the server uses this file too, which must not load Three.js. */
+export const UNITS_PER_M = 5;
 
 /** What the fab did to them. */
 export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'boss';

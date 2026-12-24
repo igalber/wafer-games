@@ -295,7 +295,8 @@ $('join-yes').addEventListener('click', () => {
   if (!offer) return;
   const { key, version, save } = offer;
   dialog.close();
-  adoptSettings(save.settings);
+  // Whoever is on the World board stays there, unless the link brings other lines or was left later.
+  adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   // What the others have is counted as theirs; only what this device has on top of it is added.
   setLink({ key, device: newDevice(), era: save.era, others: save.devices });
   known = { version, save };

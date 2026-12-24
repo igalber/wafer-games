@@ -1,5 +1,7 @@
 /* A comic page: ink outlines, halftone, stickers and speech bubbles. Bangers shouts, Rubik is for everything to be read. */
 @font-face { font-family: Bangers; src: url(fonts/bangers.woff2) format('woff2'); font-display: swap; }
+/* Only the flags of countries, and only loaded once one is shown. */
+@font-face { font-family: Flags; src: url(fonts/flags.woff2) format('woff2'); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
 @font-face { font-family: Rubik; font-weight: 500; src: url(fonts/rubik-500.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Rubik; font-weight: 700; src: url(fonts/rubik-700.woff2) format('woff2'); font-display: swap; }
 :root {
@@ -159,7 +161,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 /* ---------- Achievements ---------- */
 
 #scores { width: min(640px, calc(100% - 24px)); }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
+.tabs { display: grid; grid-auto-flow: column; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
 .tabs button { min-height: 48px; border: 4px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #f0d79a; color: #3a2f14; font: 400 23px var(--shout); letter-spacing: 0.04em; }
 .tabs [aria-selected=true] { background: var(--red); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 #scores h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
@@ -174,6 +176,19 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #scores-runs :is(th, td):first-child { text-align: left; }
 /* On phones the time goes under the date, and the RAM is left out. */
 @media (max-width: 480px) { .tabs button { padding: 0; font-size: 20px; } #scores-runs table { font-size: 15px; } #scores-runs :is(th, td) { padding: 7px 5px; } #scores-runs td:first-child { white-space: pre; } #scores-runs :is(th, td):nth-child(4) { display: none; } }
+#scores-world .picks { grid-template-columns: 1fr 1fr; margin-top: 14px; }
+#scores-world .picks label { grid-column: auto; }
+#scores-world :is(th, td):first-child { width: 28px; text-align: left; }
+#scores-world :is(th, td):nth-child(2) { text-align: left; }
+#scores-world td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+#scores-world td:last-child { font-weight: 700; color: #b8121c; }
+#scores-world .me td { background: var(--yellow); }
+#world-out { padding-bottom: 18px; border-bottom: 4px solid var(--ink); }
+#world-in { margin-top: 18px; border-top: 4px solid var(--ink); }
+#scores #world-status { font-weight: 700; }
+#scores #world-status:empty { display: none; }
+.flag { margin-right: 6px; font-family: Flags, sans-serif; font-size: 1.25em; line-height: 1; }
+.panel a { color: inherit; font-weight: 700; }
 #badges { width: min(900px, calc(100% - 24px)); }
 #badges-locked { margin: 14px 0 0; font-weight: 700; }
 #badges h2 { margin: 18px 0 8px; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; }
@@ -209,11 +224,11 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #volume::-moz-range-track { box-sizing: border-box; height: 14px; border: 4px solid var(--ink); border-radius: 5px; background: var(--track); }
 #volume::-webkit-slider-thumb { appearance: none; width: 28px; height: 34px; margin-top: -14px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
 #volume::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 34px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
-#hide-tips { appearance: none; position: relative; flex: none; width: 62px; height: 34px; margin: 0; border: 4px solid var(--ink); border-radius: 5px; background: #a9b7c0; cursor: pointer; }
-#hide-tips::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
-#hide-tips:checked { background: var(--red); }
-#hide-tips:checked::before { translate: 32px; }
-#options label[for=hide-tips] { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
+#options [role=switch] { appearance: none; position: relative; flex: none; width: 62px; height: 34px; margin: 0; border: 4px solid var(--ink); border-radius: 5px; background: #a9b7c0; cursor: pointer; }
+#options [role=switch]::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
+#options [role=switch]:checked { background: var(--red); }
+#options [role=switch]:checked::before { translate: 32px; }
+#options label:has(+ [role=switch]) { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
 .picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .picks label { position: relative; grid-column: span 2; cursor: pointer; }
 .picks label:nth-child(n + 4) { grid-column: span 3; }
@@ -226,6 +241,16 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #options :is(#code, #name) { flex: 1; width: 0; min-height: 44px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; }
 #code { text-transform: uppercase; }
 #name::placeholder { color: #5b6872; font-weight: 500; }
+/* The list lies unseen over the flag, as no system shows a flag in the closed list alike. */
+.country { position: relative; flex: none; width: 62px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
+.country span { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 15px; font-weight: 700; }
+.country .flag { font-size: 30px; }
+.country select { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; font-size: 16px; cursor: pointer; }
+.country:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+#options #name-seen { margin: 6px 0 0; font-size: 14px; }
+#options #on-world-about { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
+#options #world-told { flex-basis: 100%; margin: 6px 0 0; font-weight: 700; }
+#options #world-told:empty { display: none; }
 #options #code-status { min-height: 1.35em; margin: 6px 0 0; }
 #options .secondary { margin-top: 0; }
 #options .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

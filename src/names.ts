@@ -1,5 +1,5 @@
 /* The rules for a player name. They are checked where it is typed, and again wherever one arrives, as whoever sends a sync link chooses the name in it.
-   The server cannot check them: it only gets encrypted saves. Imports nothing, so that it can be tested alone. */
+   The sync cannot check them on the server, as it only gets encrypted saves; the World board does. Imports nothing, so that it can be tested alone. */
 
 export const NAME_LENGTH = 16;
 

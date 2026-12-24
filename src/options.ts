@@ -1,4 +1,6 @@
 import { setVolume, sfx } from './audio';
+import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { COUNTRIES, acceptCountry, flagOf } from './countries';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
@@ -14,7 +16,7 @@ export const BUILD = __BUILD__;
 const CODE = 'IDKFA';
 const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
-const name = $('name') as HTMLInputElement, nameStatus = $('name-status');
+const name = $('name') as HTMLInputElement, nameStatus = $('name-status'), country = $('country') as HTMLSelectElement, world = $('on-world') as HTMLInputElement;
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
@@ -31,13 +33,22 @@ export function applySettings() {
   $('hud').classList.toggle('no-tips', settings.hideTips);
   $('menu-name').textContent = settings.name;
   $('menu-name').hidden = !settings.name;
+  void updateBoard(); // The name and the flag are on it.
 }
 function judgeName(problem: string) {
   nameStatus.textContent = problem;
   name.setAttribute('aria-invalid', String(!!problem));
 }
+function showFlag() {
+  country.value = settings.country;
+  $('country-flag').className = settings.country ? 'flag' : '';
+  $('country-flag').textContent = settings.country ? flagOf(settings.country) : 'Flag';
+}
 function showSettings() {
   name.value = settings.name;
+  showFlag();
+  world.checked = onBoard();
+  $('world-told').textContent = '';
   judgeName('');
   showVolume();
   tips.checked = settings.hideTips;
@@ -102,9 +113,24 @@ name.addEventListener('change', () => {
   if (problem) return; // What was typed stays there to be corrected, and the name stays as it was.
   change('name', typed);
   name.value = typed;
+  joinByName();
+  world.checked = onBoard();
   applySettings();
 });
 name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); }); // Which also puts the keyboard of a phone away.
+country.append(...COUNTRIES.map((code) => new Option(nameOf(code), code)).sort((a, b) => a.text.localeCompare(b.text, 'en')));
+country.addEventListener('change', () => {
+  change('country', acceptCountry(country.value));
+  showFlag();
+  applySettings();
+});
+world.addEventListener('change', async () => {
+  const on = world.checked, told = $('world-told'), was = !!settings.board;
+  told.textContent = '';
+  const fine = await setBoard(on);
+  if (on !== world.checked) return; // Changed again meanwhile.
+  if (!on && was) told.textContent = fine ? 'Your results are erased from the board.' : 'Your results could not be erased yet. The game tries again the next time it is opened.';
+});
 tips.addEventListener('change', () => {
   change('hideTips', tips.checked);
   applySettings();
@@ -117,6 +143,7 @@ reset.addEventListener('click', () => {
 $('reset-no').addEventListener('click', () => askReset(false));
 $('reset-yes').addEventListener('click', () => {
   wipe();
+  renewBoard();
   startOver();
   location.reload(); // Everything reads its part again, as for a new player.
 });

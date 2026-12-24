@@ -15,5 +15,5 @@ export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(build()) },
   // stats.html is the owner's page with the play statistics.
-  build: { rolldownOptions: { input: ['index.html', 'stats.html'] } },
+  build: { rolldownOptions: { input: ['index.html', 'stats.html', 'privacy.html'] } },
 });

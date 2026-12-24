@@ -2,7 +2,7 @@
    Needs a D1 database bound as DB, and for reading the secret STATS_KEY. The tables create themselves.
    Neither the IP address nor the browser's name is stored. Anyone can call this address, so the numbers can be forged. */
 
-import { type Database, DAY, fromGame, reply, run, takePlace } from '../shared';
+import { type Database, DAY, fromGame, isOwner, readBody, reply, run, takePlace } from '../shared';
 
 interface Context { request: Request & { cf?: { country?: string } }; env: { DB?: Database; STATS_KEY?: string } }
 
@@ -28,15 +28,8 @@ const plain = (v: unknown) => JSON.stringify(Object.fromEntries(Object.entries(O
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   if (!env.DB) return reply(503, { error: 'not configured' });
-  if (Number(request.headers.get('Content-Length')) > MAX_BODY) return reply(413, { error: 'too long' });
-  let body: Record<string, unknown>;
-  try {
-    const raw = await request.text();
-    if (raw.length > MAX_BODY) return reply(413, { error: 'too long' });
-    body = Object(JSON.parse(raw));
-  } catch {
-    return reply(400, { error: 'bad request' });
-  }
+  const body = await readBody(request, MAX_BODY);
+  if (body instanceof Response) return body;
   const { player, name, mode } = body;
   if (typeof player !== 'string' || !/^[0-9a-f-]{36}$/.test(player) || !NAMES.includes(name as string)) return reply(400, { error: 'bad request' });
 
@@ -94,13 +87,10 @@ const QUERIES = {
     FROM events WHERE name = 'error' AND at >= ?1 GROUP BY message ORDER BY last DESC LIMIT 50`,
 };
 
-const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))).join();
-
 /** `?days=30` looks at the last 30 days; without it, at everything. */
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   if (!env.DB || !env.STATS_KEY) return reply(503, { error: 'not configured' });
-  // Hashes, so that the time it takes tells nothing about the key.
-  if (await hash(request.headers.get('Authorization') ?? '') !== await hash(`Bearer ${env.STATS_KEY}`)) return reply(401, { error: 'key' });
+  if (!await isOwner(request, env.STATS_KEY)) return reply(401, { error: 'key' });
   const days = Number(new URL(request.url).searchParams.get('days'));
   const since = days > 0 ? Date.now() - days * DAY : 0;
   try {

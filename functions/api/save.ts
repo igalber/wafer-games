@@ -3,7 +3,7 @@
    Saves arrive encrypted. The key is in the player's link and never gets here, so neither this function nor the database can read them.
    The id is made from the key, and nobody without the link can guess it. It is only accepted in the body, so that it is in no log of addresses. */
 
-import { type Database, DAY, fromGame, reply, run, takePlace } from '../shared';
+import { type Database, DAY, fromGame, readBody, reply, run, takePlace } from '../shared';
 
 interface Context { request: Request; env: { DB?: Database } }
 
@@ -23,15 +23,8 @@ type Body = Record<string, unknown> & { id: string };
 async function handle({ request, env }: Context, answer: (db: Database, body: Body) => Promise<Response>): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   if (!env.DB) return reply(503, { error: 'not configured' });
-  if (Number(request.headers.get('Content-Length')) > MAX_BODY) return reply(413, { error: 'too long' });
-  let body: Record<string, unknown>;
-  try {
-    const raw = await request.text();
-    if (raw.length > MAX_BODY) return reply(413, { error: 'too long' });
-    body = Object(JSON.parse(raw));
-  } catch {
-    return reply(400, { error: 'bad request' });
-  }
+  const body = await readBody(request, MAX_BODY);
+  if (body instanceof Response) return body;
   if (typeof body.id !== 'string' || !ID.test(body.id)) return reply(400, { error: 'bad request' });
   try {
     if (!await takePlace(env.DB, 'saves', DAILY)) return reply(429, { error: 'daily limit' });

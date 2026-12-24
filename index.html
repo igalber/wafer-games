@@ -104,7 +104,7 @@
         <div class="pair"><button id="open-scores" class="secondary" type="button">High scores</button><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
         <div id="menu-share" class="share" role="group" aria-label="Share the game"><span>Share the game</span></div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
-        <p id="privacy">Anonymous play statistics are collected to improve the game.</p>
+        <p id="privacy">Anonymous play statistics are collected to improve the game. <a href="privacy.html" target="_blank">Privacy</a></p>
       </section>
       <aside id="sync-hint" aria-labelledby="sync-hint-title" hidden>
         <div><b id="sync-hint-title">Got another device?</b><p>Sync it, and your progress comes along.</p></div>
@@ -119,7 +119,8 @@
     </dialog>
     <dialog id="options" class="panel" aria-labelledby="options-title">
       <header><h1 id="options-title">Options</h1><button id="options-close" class="corner" type="button">Close</button></header>
-      <div class="option"><label for="name">Player name</label><div class="entry"><input id="name" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Optional" enterkeyhint="done" aria-describedby="name-status" /></div><p id="name-status" role="status"></p></div>
+      <div class="option"><label for="name">Player name and flag</label><div class="entry"><input id="name" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Optional" enterkeyhint="done" aria-describedby="name-status name-seen" /><div class="country"><span id="country-flag" aria-hidden="true"></span><select id="country" aria-label="Country flag"><option value="">No flag</option></select></div></div><p id="name-status" role="status"></p><p id="name-seen">With a name you are on the public World board, unless you turn that off below. Do not use your full name.</p></div>
+      <div class="option"><label for="on-world">World board</label><input id="on-world" type="checkbox" role="switch" aria-describedby="on-world-about" /><p id="on-world-about">Everyone on the internet can see your name, flag and best results there. Turning it off erases them. <a href="privacy.html" target="_blank">Privacy</a></p><p id="world-told" role="status"></p></div>
       <div class="option" role="group" aria-labelledby="sync-title">
         <h2 id="sync-title">Sync devices</h2>
         <div id="sync-off">
@@ -162,7 +163,7 @@
       <div class="option">
         <button id="reset" class="secondary" type="button">Reset progress</button>
         <div id="reset-sure" class="halves" role="group" aria-labelledby="reset-text" hidden>
-          <p id="reset-text">Erase your RAM, upgrades, achievements and records<span id="reset-synced" hidden> on all your synced devices</span>? They cannot be brought back.</p>
+          <p id="reset-text">Erase your RAM, upgrades, achievements, records and World board results<span id="reset-synced" hidden> on all your synced devices</span>? They cannot be brought back.</p>
           <button id="reset-no" class="secondary" type="button">Keep them</button><button id="reset-yes" class="secondary danger" type="button">Erase</button>
         </div>
       </div>
@@ -180,9 +181,28 @@
       <div class="tabs" role="tablist" aria-labelledby="scores-title">
         <button id="tab-best" type="button" role="tab" aria-controls="scores-best" aria-selected="true">High scores</button>
         <button id="tab-runs" type="button" role="tab" aria-controls="scores-runs" aria-selected="false">Zombie runs</button>
+        <button id="tab-world" type="button" role="tab" aria-controls="scores-world" aria-selected="false">World</button>
       </div>
       <div id="scores-best" role="tabpanel" aria-labelledby="tab-best"></div>
       <div id="scores-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
+      <div id="scores-world" role="tabpanel" aria-labelledby="tab-world" hidden>
+        <div id="world-out">
+          <h2>Join the World board</h2>
+          <p>Everyone on the internet will see you as <span id="world-preview"></span>, with your best scores and throws. Set your name and flag in the options, and do not use your full name.</p>
+          <p>You can leave whenever you want, which erases your results there. <a href="privacy.html" target="_blank">Privacy</a></p>
+          <button id="world-join" class="primary" type="button">Join the board</button>
+        </div>
+        <p id="world-status" role="status"></p>
+        <div class="picks" role="radiogroup" aria-label="Period">
+          <label><input type="radio" name="span" value="week" checked /><span>This week</span></label>
+          <label><input type="radio" name="span" value="all" /><span>All time</span></label>
+        </div>
+        <div id="world-lists"></div>
+        <div id="world-in" hidden>
+          <p>Everyone sees you as <span id="world-me"></span>. <a href="privacy.html" target="_blank">Privacy</a></p>
+          <button id="world-leave" class="secondary" type="button">Leave the board</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="share" class="panel" aria-labelledby="share-title">
       <header><h1 id="share-title">Share your result</h1><button id="share-close" class="corner" type="button">Close</button></header>

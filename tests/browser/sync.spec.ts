@@ -19,6 +19,7 @@ test.beforeEach(() => {
 test.afterEach(() => db.sqlite.close());
 
 async function connect(page: Page) {
+  await page.route('**/api/board', (route) => route.fulfill({ status: 204 })); // A name puts the player on the World board.
   await page.route('**/api/save', async (route) => {
     const method = route.request().method(), body = route.request().postData()!;
     if (broken) {
