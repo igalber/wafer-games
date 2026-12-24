@@ -44,7 +44,9 @@ without the link nobody can read a save, and a lost link cannot be recovered. A 
 
 **World board:** a tab of the high scores that shows the best score and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
 Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results.
-It is in the same database and needs no setup. The server checks names, and refuses results that the game cannot give, but it cannot prove that a result was played.
+It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
+The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
+So changing the saved scores in a browser gets nobody on the board. Still, it cannot prove that a result was played: the game runs on the player's device.
 At `/stats`, below the statistics, you can hide a player. A day takes 800 results. What is stored, and for how long, is in `privacy.html`; keep that page true.
 
 Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,

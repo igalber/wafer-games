@@ -1,10 +1,10 @@
 import { element } from './achievements';
 import { flagOf } from './countries';
 import { newKey } from './save';
-import { scores } from './scores';
+import { progress } from './progress';
 import { boardChosen, change, settings } from './settings';
 import { $ } from './stage';
-import { aliasOf, boardId, BOARDS, type BoardMode, type Row, weekOf } from './world';
+import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
@@ -12,44 +12,97 @@ import { aliasOf, boardId, BOARDS, type BoardMode, type Row, weekOf } from './wo
    The game never waits for this: what could not be sent now goes the next time. */
 
 const KEY = 'wafer-games.board';
-/** What the server has been told: the key it knows, and the last message of each mode that got through. */
-let told = { key: '', sent: {} as Partial<Record<BoardMode, string>> };
+/** A result with the ticket of the run or lot that it is from. */
+type Played = { ticket: string; entry: Entry };
+type Told = {
+  /** The key that the server knows. */
+  key: string;
+  /** Name, flag and month, as last sent. */
+  profile: string;
+  /** The week and the value of the last result of each mode that got through. */
+  sent: Partial<Record<BoardMode, [number, number]>>;
+  /** Results that did not get through yet. */
+  waiting: Partial<Record<BoardMode, Played>>;
+};
+const nothing = (key = ''): Told => ({ key, profile: '', sent: {}, waiting: {} });
+let told = nothing();
 try {
-  const { key, sent } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
-  if (typeof key === 'string') told = { key, sent: Object(sent) };
-} catch { /* blocked or damaged storage: everything is sent once more */ }
-function remember(next: typeof told) {
-  told = next;
+  const { key, profile, sent, waiting } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
+  if (typeof key === 'string') told = { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting) };
+} catch { /* blocked or damaged storage: the name is sent once more */ }
+function remember(next: Partial<Told>) {
+  told = { ...told, ...next };
   try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { /* storage may be blocked */ }
 }
 
-const send = (method: 'POST' | 'DELETE', body: object) =>
+const send = (method: 'POST' | 'DELETE', body: object, to = 'board') =>
   // keepalive: also gets through while the page is being closed.
-  fetch('api/board', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+  fetch(`api/${to}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
 
+/* ---------- Tickets ---------- */
+
+/** The ticket of what is being played now: signed by the server, with the time when it was asked for. Only results with one are accepted, so those from before joining are not. */
+const tickets: Partial<Record<BoardMode, { key: string; ticket: Promise<string | null> }>> = {};
+/** To be called when a run or lot begins, with `fresh`; and in between, to try again if there is no ticket yet. */
+export function begin(mode: BoardMode, fresh: boolean) {
+  if (fresh) delete tickets[mode];
+  const key = settings.board;
+  if (!key || progress.cheating || tickets[mode]?.key === key) return;
+  const mine = tickets[mode] = { key, ticket: send('POST', { key, mode }, 'ticket').then(async (answer) => {
+    const { ticket } = answer.ok ? await answer.json() : {};
+    return typeof ticket === 'string' ? ticket : null;
+  }).catch(() => null) };
+  void mine.ticket.then((t) => { if (!t && tickets[mode] === mine) delete tickets[mode]; });
+}
+let storing = Promise.resolve();
+/** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has. */
+export function record(mode: BoardMode, entry: Entry) {
+  const mine = tickets[mode];
+  if (!mine || progress.cheating) return;
+  storing = storing.then(async () => {
+    const ticket = await mine.ticket;
+    if (!ticket || mine.key !== settings.board) return;
+    if (told.key !== mine.key) await forget();
+    const [week, value] = told.sent[mode] ?? [0, 0];
+    if (week === weekOf(parseInt(ticket)) && entry[0] <= value || entry[0] <= (told.waiting[mode]?.entry[0] ?? 0)) return;
+    remember({ key: mine.key, waiting: { ...told.waiting, [mode]: { ticket, entry } } });
+  }).catch(() => { /* the old lines could not be erased; the next run counts again */ });
+}
+
+/** Erases the lines of a key that is no longer used. */
+async function forget() {
+  if (!told.key) return;
+  const answer = await send('DELETE', { key: told.key });
+  if (!answer.ok) throw new Error(`board ${answer.status}`);
+  remember(nothing());
+}
 async function level() {
+  await storing;
   const { board: key, name, country } = settings;
-  if (told.key && told.key !== key) {
-    const answer = await send('DELETE', { key: told.key });
-    if (!answer.ok) throw new Error(`board ${answer.status}`);
-    remember({ key: '', sent: {} });
-  }
+  if (told.key !== key) await forget();
   if (!key) return;
-  const today = new Date(), week = weekOf(today.getTime());
-  for (const mode of BOARDS) {
-    const best = scores.forBoard(mode, week);
-    if (!best) continue;
-    const { now, ever } = best;
-    // The month, so that the server hears once a month from those who still play, and keeps them.
-    const message = JSON.stringify([name, country, ever, now && [week, now], today.toISOString().slice(0, 7)]);
-    if (told.sent[mode] === message) continue;
-    if (told.key !== key) remember({ key, sent: {} }); // Before it is sent, so that it can be erased even if the answer gets lost.
-    const answer = await send('POST', { key, name, country, mode, week, now, ever });
-    if (settings.board !== key) return;
+  // The month, so that the server hears once a month from those who still play, and keeps them.
+  const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7)]);
+  if (told.key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
+  const post = async (result: { mode: BoardMode } & Played | null) => {
+    const answer = await send('POST', { key, name, country, result });
+    if (settings.board !== key) return false;
     // 400: it will not be accepted the next time either.
     if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
-    remember({ key, sent: { ...told.sent, [mode]: message } });
+    if (answer.ok || !result) remember({ profile });
+    return answer.ok;
+  };
+  for (const mode of BOARDS) {
+    const played = told.waiting[mode];
+    if (!played) continue;
+    const taken = await post({ mode, ...played });
+    if (settings.board !== key) return;
+    // A better one may have come in meanwhile.
+    const waiting = { ...told.waiting };
+    if (waiting[mode] === played) delete waiting[mode];
+    remember({ waiting, ...(taken && { sent: { ...told.sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
   }
+  if (told.profile !== profile) await post(null);
 }
 /** Puts the player on the board, or takes them off it; returns whether the server knows. */
 export function setBoard(on: boolean) {
@@ -170,5 +223,5 @@ async function press(button: HTMLButtonElement, on: boolean, done: string, faile
   button.disabled = false;
   await load();
 }
-join.addEventListener('click', () => void press(join, true, 'You are on the board. New bests are added by themselves.', 'Not sent yet. The game tries again after your next run.'));
+join.addEventListener('click', () => void press(join, true, 'You have joined. Your next runs and throws count.', 'Not sent yet. The game tries again after your next run.'));
 leave.addEventListener('click', () => void press(leave, false, 'You have left, and your results are erased from the board.', 'Your results could not be erased yet. The game tries again the next time it is opened.'));

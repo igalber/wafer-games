@@ -127,7 +127,7 @@
     <dialog id="options" class="panel" aria-labelledby="options-title">
       <header><h1 id="options-title">Options</h1><button id="options-close" class="corner" type="button">Close</button></header>
       <div class="option"><label for="name">Nickname and flag</label><div class="entry"><input id="name" autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Optional" enterkeyhint="done" aria-describedby="name-status name-seen" /><div class="country"><span id="country-flag" aria-hidden="true"></span><select id="country" aria-label="Country flag"><option value="">No flag</option></select></div></div><p id="name-status" role="status"></p><p id="name-seen">With a nickname you are on the public World board, unless you turn that off below. Do not use your full name.</p></div>
-      <div class="option"><label for="on-world">World board</label><input id="on-world" type="checkbox" role="switch" aria-describedby="on-world-about" /><p id="on-world-about">Everyone on the internet can see your nickname, flag and best results there. Turning it off erases them. <a href="privacy.html" target="_blank">Privacy</a></p><p id="world-told" role="status"></p></div>
+      <div class="option"><label for="on-world">World board</label><input id="on-world" type="checkbox" role="switch" aria-describedby="on-world-about" /><p id="on-world-about">Everyone on the internet can see your nickname, flag and best results there. Only what you play while this is on counts. Turning it off erases your results. <a href="privacy.html" target="_blank">Privacy</a></p><p id="world-told" role="status"></p></div>
       <div class="option" role="group" aria-labelledby="sync-title">
         <h2 id="sync-title">Sync devices</h2>
         <div id="sync-off">
@@ -213,7 +213,7 @@
       <div id="scores-world" role="tabpanel" aria-labelledby="tab-world" hidden>
         <div id="world-out">
           <h2>Join the World board</h2>
-          <p>Everyone on the internet will see you as <span id="world-preview"></span>, with your best scores and throws. Set your nickname and flag in the options, and do not use your full name.</p>
+          <p>Everyone on the internet will see you as <span id="world-preview"></span>, with your best scores and throws from now on. Earlier ones do not count. Set your nickname and flag in the options, and do not use your full name.</p>
           <p>You can leave whenever you want, which erases your results there. <a href="privacy.html" target="_blank">Privacy</a></p>
           <button id="world-join" class="primary" type="button">Join the board</button>
         </div>
