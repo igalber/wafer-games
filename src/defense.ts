@@ -3,7 +3,8 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, RAM_YIELD, reward, RICOCHET, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, PAUSE, RAM_YIELD, reward, RICOCHET, SPREAD, waveBonus, wavePlan, type ZombieKind } from './balance';
+import { begin as beginForBoard, record as recordForBoard, updateBoard } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
@@ -201,6 +202,7 @@ function enter() {
 }
 function startWave() {
   phase = 'wave';
+  beginForBoard('defense', wave === 1);
   toSpawn = horde = wavePlan(wave).count;
   bonked = 0;
   spawnIn = 0.5;
@@ -223,7 +225,7 @@ function runWave(dt: number) {
   spawnIn -= dt;
   if (toSpawn > 0 && spawnIn <= 0 && zombies.spawn(plan.speed, kindFor(wave))) {
     toSpawn--;
-    spawnIn = plan.interval * (0.6 + Math.random() * 0.8);
+    spawnIn = plan.interval * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     if (Math.random() < 0.4) sfx.groan();
   }
   guards.watch(zombies);
@@ -239,7 +241,7 @@ async function clearWave() {
   const bonus = earn(waveBonus(wave));
   banner(`Wave ${wave} cleared, +${gb(bonus)}`);
   sfx.chime();
-  await wait(3);
+  await wait(PAUSE);
   wave++;
   startWave();
 }
@@ -272,6 +274,8 @@ function gameOver() {
     saveNumber(BEST_KEY, best);
   }
   scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
+  recordForBoard('defense', [score, wave, kills]);
+  void updateBoard();
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
   ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');

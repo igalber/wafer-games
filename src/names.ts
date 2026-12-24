@@ -1,5 +1,5 @@
 /* The rules for a player name. They are checked where it is typed, and again wherever one arrives, as whoever sends a sync link chooses the name in it.
-   The server cannot check them: it only gets encrypted saves. Imports nothing, so that it can be tested alone. */
+   The sync cannot check them on the server, as it only gets encrypted saves; the World board does. Imports nothing, so that it can be tested alone. */
 
 export const NAME_LENGTH = 16;
 
@@ -22,7 +22,7 @@ export function nameProblem(name: string) {
   if (name.length > NAME_LENGTH) return `Use at most ${NAME_LENGTH} characters.`;
   if (!/^[a-z0-9 ._'-]*[a-z][a-z0-9 ._'-]*$/i.test(name)) return 'Use English letters. Digits and spaces are fine too.';
   // BigWord counts as two words.
-  if (REFUSED.test(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())) return 'This name did not pass inspection. Please pick another one.';
+  if (REFUSED.test(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())) return 'This nickname did not pass inspection. Please pick another one.';
   return '';
 }
 /** For a name that was not typed here: no name instead of one against the rules. */

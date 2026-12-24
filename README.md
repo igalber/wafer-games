@@ -38,9 +38,16 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 3. Under Variables and Secrets, add the secret `STATS_KEY`: a long random password, which `/stats` asks for.
 4. Deploy again, as bindings only count from the next deployment.
 
-**Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and player name (English letters, without slurs and curses).
+**Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and nickname (English letters, without slurs and curses).
 `functions/api/save.ts` keeps the saves in the same database, so the binding `DB` is all it needs. They are encrypted on the device with the key in the link, which is never sent to the server:
 without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan.
+
+**World board:** a tab of the high scores that shows the best score and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
+Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results.
+It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
+The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
+So changing the saved scores in a browser gets nobody on the board. Still, it cannot prove that a result was played: the game runs on the player's device.
+At `/stats`, below the statistics, you can hide a player. A day takes 800 results. What is stored, and for how long, is in `privacy.html`; keep that page true.
 
 Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,
 so after a security fix or a new secret, delete the older deployments in the Pages project.
@@ -53,7 +60,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Escape pauses, and goes on. There are no other keys.
-- **Options** in the menu: player name, syncing devices, volume, hiding the tips, the camera for a phone held upright, a cheat code, starting over, and the build number.
+- **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright, a cheat code, starting over, deleting all data, and the build number.
 
 | File | What it holds |
 | --- | --- |
