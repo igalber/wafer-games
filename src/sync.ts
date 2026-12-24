@@ -275,9 +275,9 @@ async function open(key: string) {
     const s = save.save;
     const row = (what: string, there: string | number, here: string | number): [string, string, string] => [what, String(there), String(here)];
     await question('Load this save?',
-      `This device will sync with it. The best of both is kept, with the options and name from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
+      `This device will sync with it. The best of both is kept, with the options and nickname from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
       ['', 'In the link', 'Here'],
-      row('Player name', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
+      row('Nickname', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
       row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),
       row('Upgrades', s.owned.length, progress.count),
       row('Achievements', s.done.length, achievements.earned.length),

@@ -22,7 +22,7 @@ export function nameProblem(name: string) {
   if (name.length > NAME_LENGTH) return `Use at most ${NAME_LENGTH} characters.`;
   if (!/^[a-z0-9 ._'-]*[a-z][a-z0-9 ._'-]*$/i.test(name)) return 'Use English letters. Digits and spaces are fine too.';
   // BigWord counts as two words.
-  if (REFUSED.test(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())) return 'This name did not pass inspection. Please pick another one.';
+  if (REFUSED.test(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())) return 'This nickname did not pass inspection. Please pick another one.';
   return '';
 }
 /** For a name that was not typed here: no name instead of one against the rules. */

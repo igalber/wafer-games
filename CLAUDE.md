@@ -69,8 +69,8 @@ It must work with both touch and mouse.
 - `src/olympics.ts`: Olympics: throw sequence, following camera, scoring; `src/crew.ts`: the people in it
 - `src/practice.ts`: Practice: endless; `src/dialogs.ts`: its targets (`MESSAGES`, `LANES`, `DRIFTS`)
 - `src/aim.ts`: camera position (`frame`, also for Olympics; `Rig` with the cameras to choose from), tapping ports and wafers, swipe heading and aim line, shared by Zombie attack and Practice
-- `src/options.ts`: the Options dialog: player name, volume, tips, camera, cheat code, starting over, build number; `src/settings.ts`: what is set there, saved with the time of each change
-- `src/names.ts`: the rules for a player name, with the words that are refused
+- `src/options.ts`: the Options dialog: nickname, volume, tips, camera, cheat code, starting over, build number; `src/settings.ts`: what is set there, saved with the time of each change
+- `src/names.ts`: the rules for a nickname (`name` in the code and in what is saved, "nickname" in every text for players), with the words that are refused
 - `src/sync.ts`: syncing devices with a secret link: its part of the Options, the `#join` dialog that a link opens, and when saves are loaded and stored; `src/save.ts`: what is in a save, how two are put together (`merge`) and encrypted, without page or network; `functions/api/save.ts`: the Cloudflare Pages function that keeps them in D1
 - `src/toon.ts`: the cartoon style of everything: light in three steps (`steps`) and the ink outline (`outlineOf`, `inkOf`); `seeThrough` fades what is drawn in `overhead`, the hoists and their rails. For machines also `Kit`, which builds a model as one merged mesh plus its outline, `toon`, their material, and `solid`, which makes a mesh of a model
 - `src/figure.ts`: what zombies and people add to that style: materials that take dyes, and instanced batches (`makeBatch`, `fill`)

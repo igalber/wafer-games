@@ -89,7 +89,7 @@ const countryName = new Intl.DisplayNames(['en'], { type: 'region' });
 export const nameOf = (code: string) => countryName.of(code) ?? code;
 
 /** What the others see of this player. */
-const shownName = async () => settings.name || (settings.board ? aliasOf(await boardId(settings.board)) : 'a made-up name');
+const shownName = async () => settings.name || (settings.board ? aliasOf(await boardId(settings.board)) : 'a made-up nickname');
 
 export function flag(code: string) {
   const f = element('span', flagOf(code));

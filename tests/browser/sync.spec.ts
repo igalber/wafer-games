@@ -86,7 +86,7 @@ test('a link brings progress, options and the name to another device, which adds
 
   await start(other, { ram: 20, owned: ['servo1', 'laser1'], done: ['edge'], bonks: 5, score: 300, metres: 41.5 }, link);
   await expect(other.locator('#join-title')).toHaveText('Load this save?');
-  await expect(other.locator('#join-saves tr').nth(1)).toHaveText('Player nameDana Levi–');
+  await expect(other.locator('#join-saves tr').nth(1)).toHaveText('NicknameDana Levi–');
   await expect(other.locator('#join-saves tr').nth(2)).toHaveText('RAM earned132 GB92 GB');
   expect(new URL(other.url()).hash).toBe(''); // The secret does not stay in the address bar.
   await other.click('#join-yes');
@@ -143,7 +143,7 @@ test('a name against the rules is refused where it is typed, and dropped when it
     await send('PUT', { version, data: await seal(keys, save) });
   }, link.slice(1));
   await start(other, {}, link);
-  await expect(other.locator('#join-saves tr').nth(1)).toHaveText('Player name––');
+  await expect(other.locator('#join-saves tr').nth(1)).toHaveText('Nickname––');
   await other.click('#join-yes');
   await expect(other.locator('#menu-name')).toBeHidden();
   await other.click('#open-options');

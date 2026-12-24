@@ -43,7 +43,7 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await page.click('#pause');
   await openWorld(page);
   await expect(page.locator('#world-lists')).toContainText('Nobody yet');
-  await expect(page.locator('#world-preview')).toHaveText('a made-up name');
+  await expect(page.locator('#world-preview')).toHaveText('a made-up nickname');
   await expect(page.locator('#world-out')).toContainText('Everyone on the internet');
   expect(sent).toEqual([]);
   await page.click('#scores-close');
