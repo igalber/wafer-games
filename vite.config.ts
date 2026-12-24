@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Numbered as in TFS: the day and time (UTC) of the commit, which also works where only the last commits were fetched, and its id. */
@@ -33,6 +34,9 @@ const worker: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [worker],
+  // The worktrees of other sessions are inside the main folder, and a page there would reload whenever their files change.
+  // Not `**/.claude/...`, which would also match every file of a server that runs in a worktree.
+  server: { watch: { ignored: [`${resolve('.claude/worktrees').replaceAll('\\', '/')}/**`] } },
   define: { __BUILD__: JSON.stringify(build()) },
   // stats.html is the owner's page with the play statistics.
   build: { rolldownOptions: { input: ['index.html', 'stats.html', 'privacy.html'] } },

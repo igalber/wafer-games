@@ -12,7 +12,7 @@ async function prepare(page: Page, graphics: boolean) {
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
   });
   await page.addInitScript(() => {
-    // WebGL is drawn on the CPU here, and its cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
+    // Several browsers draw at once, and the cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
     Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
     let s = 12345;
     Math.random = () => { // mulberry32
