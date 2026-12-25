@@ -57,7 +57,7 @@ test('nothing in the menu and the dialogs is wider than a small phone', async ({
 test('with everything unlocked, the start button keeps its size on a phone on its side', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page);
-  await page.evaluate(() => { localStorage['wafer-games.cheat'] = '1'; });
+  await page.evaluate(() => { localStorage['wafer-games.cheat'] = 'upgrades'; });
   await page.reload();
   await loaded(page);
   await page.click('#play-defense');

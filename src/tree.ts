@@ -85,7 +85,7 @@ const nameOf = (n: WebNode) => TRACKS[n.track].titles?.[levelOf(n) - 1] ?? TRACK
 
 function draw() {
   $('tree-ram').textContent = gb(progress.ram);
-  $('tree-count').textContent = progress.cheating ? 'IDKFA: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
+  $('tree-count').textContent = progress.unlocked ? 'Cheating: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
   for (const [n, { button, price, line }] of views) {
     const shown = progress.visible(n), owned = progress.owns(n);
     button.hidden = !shown;

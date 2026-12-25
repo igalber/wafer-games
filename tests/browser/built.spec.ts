@@ -73,6 +73,15 @@ test('the security headers allow the picture of a result, a report, a sync link 
 /** Waits until the service worker has stored the game. */
 const kept = (page: Page) => page.evaluate(async () => { await navigator.serviceWorker.ready; });
 
+test('the codes of the tests do nothing in the bundle, and it can hash what is typed', async ({ page }) => {
+  await open(page);
+  await page.click('#open-options');
+  await page.fill('#code', 'test upgrades');
+  await page.press('#code', 'Enter');
+  await expect(page.locator('#code-status')).toHaveText('Error: code not exists.');
+  await expect(page.locator('#cheat')).toBeHidden();
+});
+
 test('the game can be played offline once it has been opened', async ({ page, context }) => {
   await open(page);
   await kept(page);

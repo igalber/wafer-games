@@ -1,5 +1,6 @@
 import { setVolume, sfx } from './audio';
 import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { EFFECTS, type Effect, effectOf } from './cheats';
 import { COUNTRIES, acceptCountry, flagOf } from './countries';
 import { eraseStats, forgetAll } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
@@ -14,7 +15,6 @@ import { eraseLink, startOver } from './sync';
 declare const __BUILD__: string;
 export const BUILD = __BUILD__;
 
-const CODE = 'IDKFA';
 const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
 const name = $('name') as HTMLInputElement, nameStatus = $('name-status'), country = $('country') as HTMLSelectElement, world = $('on-world') as HTMLInputElement;
@@ -57,7 +57,7 @@ function showSettings() {
 }
 function showCheat() {
   $('cheat').hidden = !progress.cheating;
-  $('code-form').hidden = progress.cheating;
+  $('cheat-list').textContent = `${progress.cheats.map((c) => EFFECTS[c]).join(', ')}.`;
 }
 function askErase(asking: boolean) {
   $('erase').hidden = asking;
@@ -68,7 +68,7 @@ function askReset(asking: boolean) {
   sure.hidden = !asking;
 }
 
-/** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when the upgrades change, which ends the game that is paused. */
+/** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when a cheat is turned on or off, which ends the game that is paused. */
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
     showSettings();
@@ -93,24 +93,26 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
     change('camera', c.value as CameraId);
     shell.reframe();
   });
-  const cheat = (on: boolean) => {
-    progress.cheat(on);
+  const cheat = (effect: Effect | null) => {
+    progress.cheat(effect);
     shell.restart();
     showCheat();
   };
-  $('code-form').addEventListener('submit', (e) => {
+  $('code-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (code.value.trim().toUpperCase() !== CODE) {
-      codeStatus.textContent = code.value.trim() ? 'Error: code not exists.' : '';
+    const typed = code.value.trim(), effect = typed ? await effectOf(typed) : null;
+    if (code.value.trim() !== typed) return; // Changed meanwhile.
+    if (!effect) {
+      codeStatus.textContent = typed ? 'Error: code not exists.' : '';
       code.select();
       return;
     }
     code.value = codeStatus.textContent = '';
-    cheat(true);
+    cheat(effect);
     sfx.award();
     $('cheat-off').focus();
   });
-  $('cheat-off').addEventListener('click', () => cheat(false));
+  $('cheat-off').addEventListener('click', () => cheat(null));
 }
 
 name.maxLength = NAME_LENGTH;

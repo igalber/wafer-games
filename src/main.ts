@@ -87,7 +87,7 @@ reportButton($('open-tfs'), () => [
   `Build: ${BUILD}`,
   `Mode: ${playing ? modeText() : 'not started'}`,
   `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
-  `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', IDKFA on' : ''}`,
+  `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', cheating' : ''}`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
 ].join('\n'));

@@ -55,7 +55,7 @@ function row(id: StockId) {
   return li;
 }
 function draw() {
-  $('stock-ram').textContent = progress.cheating ? 'IDKFA: all full' : `${gb(progress.ram)} left`;
+  $('stock-ram').textContent = progress.unlocked ? 'Cheating: all full' : `${gb(progress.ram)} left`;
   list.replaceChildren(...known().map(row));
 }
 

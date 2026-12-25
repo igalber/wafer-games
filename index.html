@@ -144,7 +144,7 @@
     </dialog>
     <dialog id="badges" class="panel" aria-labelledby="badges-title">
       <header><h1 id="badges-title">Achievements</h1><button id="badges-close" class="corner" type="button">Close</button></header>
-      <p id="badges-locked" hidden>Locked while IDKFA is on. Turn it off in the options to earn more.</p>
+      <p id="badges-locked" hidden>Locked while a cheat is on. Turn it off in the options to earn more.</p>
       <div id="badge-list"></div>
     </dialog>
     <dialog id="options" class="panel" aria-labelledby="options-title">
@@ -187,12 +187,12 @@
       </fieldset>
       <form id="code-form" class="option">
         <label for="code">Cheat code</label>
-        <div class="entry"><input id="code" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" /><button class="corner" type="submit">Enter</button></div>
+        <div class="entry"><input id="code" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" /><button class="corner" type="submit">Enter</button></div>
         <p id="code-status" role="status"></p>
       </form>
       <div id="cheat" class="option" hidden>
-        <p><b>IDKFA is on.</b> Every upgrade is unlocked. Achievements, records and RAM are locked.</p>
-        <button id="cheat-off" class="secondary" type="button">Turn off</button>
+        <p><b>Cheating:</b> <span id="cheat-list"></span> Achievements, records and RAM are locked.</p>
+        <button id="cheat-off" class="secondary" type="button">Turn cheats off</button>
       </div>
       <div class="option">
         <button id="reset" class="secondary" type="button">Reset progress</button>

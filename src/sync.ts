@@ -49,7 +49,7 @@ function cached(key: string) {
   return keys.keys;
 }
 
-/** What has been reached, as this device knows it. With IDKFA on, it is still what was really reached. */
+/** What has been reached, as this device knows it. With a cheat on, it is still what was really reached. */
 function collect(l: Link): Save {
   const [ram, bonks] = total(l.others);
   return clean({

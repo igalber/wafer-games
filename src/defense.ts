@@ -196,7 +196,7 @@ function reset() {
   score = earned = gained = kills = lasted = toSpawn = bonked = horde = 0;
   breached.clear();
   lots.reset();
-  wave = 1;
+  wave = progress.firstWave;
   phase = 'tree';
   ui.over.hidden = true;
   tree.close();
@@ -215,7 +215,7 @@ function startRun() {
 }
 /** Until the first RAM is earned there is nothing to buy, so a new player goes straight into a run. */
 function enter() {
-  if (progress.lifetime || progress.cheating) openTree();
+  if (progress.lifetime || progress.unlocked) openTree();
   else startRun();
 }
 function startWave() {
@@ -264,7 +264,8 @@ function runWave(dt: number) {
   }
   guards.watch(zombies);
   const reached = zombies.walking.find((z) => z.arrived);
-  if (reached) gameOver();
+  if (reached && progress.immortal) hit(reached, reached.hp, 'guard'); // It breaks on the robot.
+  else if (reached) gameOver();
   else if (!toSpawn && !zombies.walking.length) void clearWave();
 }
 async function clearWave() {
@@ -310,7 +311,7 @@ function gameOver() {
   recordForBoard('defense', [score, wave, kills]);
   void reportResult('defense', ui.overBoard);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
-  ui.overRam.textContent = progress.cheating ? 'IDKFA is on, so nothing was saved' : `+${gb(earned)} of RAM`;
+  ui.overRam.textContent = progress.cheating ? 'Cheating, so nothing was saved' : `+${gb(earned)} of RAM`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
   refresh();
   void wait(1.8).then(() => { ui.over.hidden = false; });

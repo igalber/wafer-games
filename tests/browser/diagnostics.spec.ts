@@ -59,7 +59,7 @@ test('a run with a cheat is not reported as one, and the upgrades stay the real 
   const sent = await listen(page);
   await open(page, { ram: 0, owned: ['servo1'] });
   await page.click('#open-options');
-  await page.fill('#code', 'IDKFA');
+  await page.fill('#code', 'test upgrades');
   await page.press('#code', 'Enter');
   await page.click('#options-close');
   await page.click('#play-defense');
@@ -177,7 +177,7 @@ test('each weapon that fires is counted, but not with a cheat', async ({ page })
 
   await page.click('#pause');
   await page.click('#open-options');
-  await page.fill('#code', 'IDKFA');
+  await page.fill('#code', 'test upgrades');
   await page.press('#code', 'Enter');
   await page.click('#options-close');
   await page.click('#play-defense');
