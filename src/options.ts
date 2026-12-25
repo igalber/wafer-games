@@ -2,14 +2,14 @@ import { setVolume, sfx } from './audio';
 import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
 import { COUNTRIES, acceptCountry, flagOf } from './countries';
-import { eraseStats, forgetAll } from './diagnostics';
+import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
 import { $ } from './stage';
 import { eraseLink, startOver } from './sync';
 
-/* The options in the menu: player name, volume, tips, camera, cheat codes, starting over, and the build number. The sync has its part in sync.ts. */
+/* The options in the menu: player name, volume, tips, camera, cheat codes, play statistics, starting over, and the build number. The sync has its part in sync.ts. */
 
 /** The day and time (UTC) and the id of the commit that was built; see vite.config.ts. */
 declare const __BUILD__: string;
@@ -19,6 +19,7 @@ const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
 const name = $('name') as HTMLInputElement, nameStatus = $('name-status'), country = $('country') as HTMLSelectElement, world = $('on-world') as HTMLInputElement;
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
+const stats = $('send-stats') as HTMLInputElement, statsNote = $('send-stats-note'), STATS_NOTE = statsNote.textContent;
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
 
@@ -45,6 +46,12 @@ function showFlag() {
   $('country-flag').className = settings.country ? 'flag' : '';
   $('country-flag').textContent = settings.country ? flagOf(settings.country) : 'Flag';
 }
+function showStats() {
+  const { on, fixed, why } = statsChoice();
+  stats.checked = on;
+  stats.disabled = fixed;
+  statsNote.textContent = why || STATS_NOTE;
+}
 function showSettings() {
   name.value = settings.name;
   showFlag();
@@ -53,6 +60,7 @@ function showSettings() {
   judgeName('');
   showVolume();
   tips.checked = settings.hideTips;
+  showStats();
   for (const c of cameras) c.checked = c.value === settings.camera;
 }
 function showCheat() {
@@ -143,6 +151,10 @@ world.addEventListener('change', async () => {
 tips.addEventListener('change', () => {
   change('hideTips', tips.checked);
   applySettings();
+});
+stats.addEventListener('change', () => {
+  chooseStats(stats.checked);
+  showStats();
 });
 reset.addEventListener('click', () => {
   askReset(true);

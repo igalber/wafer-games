@@ -262,7 +262,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #options [role=switch]::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
 #options [role=switch]:checked { background: var(--red); }
 #options [role=switch]:checked::before { translate: 32px; }
+#options [role=switch]:disabled { opacity: 0.5; cursor: default; }
 #options label:has(+ [role=switch]) { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
+#options label:has(+ :disabled) { cursor: default; }
 .picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .picks label { position: relative; grid-column: span 2; cursor: pointer; }
 .picks label:nth-child(n + 4) { grid-column: span 3; }
@@ -283,7 +285,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .country select { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; font-size: 16px; cursor: pointer; }
 .country:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 #options #name-seen { margin: 6px 0 0; font-size: 14px; }
-#options #on-world-about { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
+#options :is(#on-world-about, #send-stats-about) { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
 #options #world-told { flex-basis: 100%; margin: 6px 0 0; font-weight: 700; }
 #options #world-told:empty { display: none; }
 #options #erase-status { margin: 10px 0 0; font-weight: 700; }
