@@ -68,8 +68,8 @@ function pick(all: RunRow[], most: number) {
 const SEALED = 5_000, ROOM = SEALED * 6 / 8 - 28;
 /** The most that a run takes, with 25 digits after its time. A longer one is not from the game, and left out. */
 const RUN = 46;
-/** The most that the game puts into the fields that can also get shorter, even with a name of 64 letters. */
-const REST = 1_010;
+/** The most that the game puts into the fields that can also get shorter, with a little to spare for another setting. A test checks it with every setting there is. */
+export const REST = 1_010;
 /** The most that an unknown field may take, with its name. */
 const FIELD = 160;
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;

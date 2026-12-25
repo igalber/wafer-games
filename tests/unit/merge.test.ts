@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { BADGES } from '../../src/badges';
 import { STOCK_IDS, WEB } from '../../src/balance';
-import { clean, keysOf, merge, newKey, renew, type RunRow, same, type Save, seal, type Share, total } from '../../src/save';
+import { clean, keysOf, merge, newKey, renew, REST, type RunRow, same, type Save, seal, type Share, total } from '../../src/save';
+import { CAMERAS, settingsNow } from '../../src/settings';
+import { NAME_LENGTH } from '../../src/names';
 import * as released from './released';
 
 /* The laws that keep synced devices level, tried on many saves made with a seeded generator, and on devices of three versions that sync with each other. */
@@ -319,6 +321,19 @@ test('a device that has added nothing takes no room, and loses nothing however l
   for (const x of [pc, tablet, phone]) x.sync(server);
   expect([pc.ram, tablet.ram, phone.ram]).toEqual([137, 137, 137]);
   expect([pc, tablet, phone].map((x) => x.sync(server))).toEqual([false, false, false]);
+});
+
+test('what can also get shorter never takes more than what is kept free for it, whatever is set', () => {
+  const longest: Record<string, string | number | boolean> = {
+    volume: 0.30000000000000004, hideTips: false, camera: [...CAMERAS].sort((a, b) => b.length - a.length)[0], name: 'W'.repeat(NAME_LENGTH), country: 'IL', board: 'k'.repeat(22), freshTold: false,
+  };
+  // A new setting counts with the longest text that a save takes, until it is listed above.
+  const settings = Object.fromEntries(Object.keys(settingsNow()).map((key) => [key, [longest[key] ?? 'W'.repeat(64), T] as [string | number | boolean, number]]));
+  const marks = (value: number) => Array.from({ length: 10 }, (_, i) => [T + i, value + i] as [number, number]);
+  const { devices, owned, done, stock, ...rest } = clean({ era: 1002, since: 1001, score: 99_999_999, metres: 150.12345678901234, streak: 99_999, throws: marks(100.12345678901234), streaks: marks(99_000), settings });
+  expect(Object.keys(rest.settings)).toEqual(Object.keys(settings).sort());
+  expect(rest.throws).toHaveLength(10);
+  expect(new TextEncoder().encode(JSON.stringify(rest)).length).toBeLessThanOrEqual(REST);
 });
 
 test('with everything reached, fifty devices fit', async () => {
