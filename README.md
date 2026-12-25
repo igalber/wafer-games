@@ -11,7 +11,7 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 
 Upgrades of the robot and its load ports count in every mode. Weapons, special wafers and safety barriers are for Zombie attack only.
 
-There are 33 **achievements**, seven of them hidden. The menu lists them.
+There are 37 **achievements**, seven of them hidden, and two that only players of the first release could earn. The menu lists them.
 
 **High scores** in the menu lists the ten best results of each mode, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and the fifteen newest.
 
@@ -70,24 +70,35 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
 | `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |
+| `src/lots.ts` | What the FOUPs bring, and the buttons that order them |
 | `src/defense.ts` | Zombie attack |
 | `src/olympics.ts` | Olympics |
 | `src/practice.ts`, `src/dialogs.ts` | Practice and its error messages |
+| `src/stroll.ts` | Zombies that wander behind the first menu |
 | `src/aim.ts` | Camera, tapping and swipe aim shared by Zombie attack and Practice |
 | `src/crew.ts` | The people in Olympics |
 | `src/suit.ts` | Bunny suit model |
+| `src/toon.ts`, `src/figure.ts` | The cartoon style of everything; what zombies and people add to it |
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |
 | `src/progress.ts`, `src/tree.ts`, `src/storeroom.ts` | Saved progress, the upgrade screen and the storeroom |
+| `src/fresh.ts` | The fresh start that came with the storeroom, once on each device |
+| `src/cheats.ts` | What the cheat codes do |
 | `src/options.ts`, `src/settings.ts` | The options and where they are saved |
+| `src/names.ts` | The rules for nicknames |
 | `src/sync.ts`, `src/save.ts`, `functions/api/save.ts` | Syncing devices with a secret link; what is in a save, and its encryption; the server side |
 | `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |
+| `src/icons.ts`, `src/formula.ts` | Line drawings; formulas and units in titles |
 | `src/scores.ts` | Saved high scores and finished runs, and the dialog that lists them |
+| `src/board.ts`, `src/world.ts`, `src/countries.ts` | The World board; its rules for both sides; the flags |
+| `functions/api/board.ts`, `functions/api/ticket.ts`, `functions/api/moderate.ts` | The server side of the board; its signed tickets; hiding players from it |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |
 | `src/robot.ts` | Robot model and arm kinematics |
 | `src/foup.ts` | FOUP, load port and overhead hoist |
 | `src/fab.ts` | Corridor, tools and distance markings |
+| `src/tools.ts`, `src/bays.ts` | The tools; the corridors to the left and right |
 | `src/zombies.ts` | Zombies: walking, falling, instanced drawing |
+| `src/hatch.ts` | The tiles that open for zombies in the floor and the ceiling |
 | `src/alarm.ts`, `src/splat.ts` | Red warning beacons; goo |
 | `src/station.ts` | A load port with its hoist and FOUP supply |
 | `src/weapons.ts` | Laser, X-ray, litho scanner, chill, Kill All, explosions |
@@ -101,3 +112,4 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `public/_headers` | Security headers |
 | `stats.html`, `src/stats.ts`, `src/insights.ts`, `src/charts.ts` | The page that shows them; what it works out from the numbers; its charts |
 | `src/oht.ts` | Overhead carriers running along the ceiling |
+| `src/tween.ts`, `src/audio.ts` | Animations that can be waited for; synthesized sound |
