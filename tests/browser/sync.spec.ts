@@ -224,27 +224,41 @@ test('starting over on one device starts all of them over', async ({ page, other
   expect(await progress(page)).toEqual({ ram: 0, owned: [] });
 });
 
-test('a fresh start on one device starts all of them afresh, but the achievements of all stay', async ({ page, other }) => {
+test('linked devices begin the second season one after the other, and lose nothing that was played in it', async ({ page, other }) => {
   await start(page, { ram: 100, owned: ['servo1'], done: ['first'], score: 900 });
   const link = await createLink(page);
   await start(other, { done: ['edge'] }, link);
   await other.click('#join-yes');
   await expect(other.locator('#menu-score')).toHaveText('Best 900');
-  await other.click('#play-defense');
-  await other.evaluate(async () => {
-    const { progress } = (window as any).game;
-    Object.defineProperty(progress, 'veteran', { value: true });
-    const { tree } = await import(/* @vite-ignore */ String('/src/tree.ts'));
-    tree.open();
-  });
-  await expect(other.locator('#fresh')).toContainText('on all your synced devices');
-  await Promise.all([other.waitForEvent('load'), other.click('#fresh-yes')]);
+  // Both, and what the server has, as the first season left them.
+  const id = db.sqlite.prepare('SELECT id FROM saves').get()!.id as string;
+  const old = (device: Page) => device.evaluate(async (key) => {
+    const { clean, keysOf, seal } = await import(/* @vite-ignore */ String('/src/save.ts'));
+    window.stop();
+    const l = JSON.parse(localStorage['wafer-games.sync']);
+    localStorage['wafer-games.sync'] = JSON.stringify({ ...l, era: 2, since: 0 });
+    localStorage['wafer-games.progress'] = JSON.stringify({ ram: 100, owned: ['servo1'] });
+    sessionStorage.old = '1';
+    return seal(await keysOf(key), clean({ era: 2, since: 0, devices: { dold: [108, 5] }, owned: ['servo1'], done: ['first', 'edge'], score: 900 })) as Promise<string>;
+  }, link.slice(-22));
+  const forget = (device: Page) => device.addInitScript(() => { if (sessionStorage.old === '1') { sessionStorage.old = '2'; localStorage.removeItem('wafer-games.season'); } });
+  const data = await old(page);
+  await old(other);
+  db.sqlite.prepare('UPDATE saves SET data = ?, version = version + 1 WHERE id = ?').run(data, id);
+  for (const device of [page, other]) await forget(device);
+  await page.reload();
+  await loaded(page);
+  await page.click('#season-close');
+  expect(await progress(page)).toEqual({ ram: 0, owned: [] });
+  await earn(page, 27);
+  const before = stored();
+  await hide(page, true);
+  await expect.poll(stored).toBeGreaterThan(before);
+  await other.reload();
   await loaded(other);
-  await expect.poll(async () => { await page.reload(); await loaded(page); return page.locator('#menu-score').textContent(); }).toBe('Best 0');
-  for (const device of [page, other]) {
-    expect(await progress(device)).toEqual({ ram: 0, owned: [] });
-    expect(await device.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).done.sort())).toEqual(['early', 'edge', 'first']);
-  }
+  await expect.poll(async () => (await progress(other)).ram).toBe(27);
+  await expect(other.locator('#menu-score')).toHaveText('Best 0');
+  for (const device of [page, other]) expect(await device.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).done.sort())).toEqual(['edge', 'first']);
 });
 
 test('a deleted link opens nothing, and the devices keep their progress', async ({ page, other }) => {

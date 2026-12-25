@@ -58,9 +58,9 @@ async function begin(page: Page, saved = everything) {
 
 test('a first bonk shows a toast, and is kept in the list', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('0 of 36');
+  await expect(page.locator('#badge-count')).toHaveText('0 of 35');
   await page.click('#open-badges');
-  await expect(page.locator('#badge-list li')).toHaveCount(36);
+  await expect(page.locator('#badge-list li')).toHaveCount(35);
   await expect(page.locator('#badge-list li.done')).toHaveCount(0);
   await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(7);
   await expect(page.locator('#badge-list')).not.toContainText('Using a Fab to Kill a Fly');
@@ -88,14 +88,14 @@ test('what was reached before is granted without toasts', async ({ page }) => {
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
-  await expect(page.locator('#badge-count')).toHaveText('6 of 36');
+  await expect(page.locator('#badge-count')).toHaveText('6 of 35');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('1 of 36');
+  await expect(page.locator('#badge-count')).toHaveText('1 of 35');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {

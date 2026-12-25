@@ -1,3 +1,4 @@
+import { tellSeason } from './season'; // First: the others read what it leaves.
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense, strollers } from './defense';
@@ -181,6 +182,7 @@ async function prepare() {
 }
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
+void ready.then(tellSeason);
 startSync({
   ready,
   free: () => !playing || !!mode.between?.(),

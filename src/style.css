@@ -375,7 +375,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #run { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
 #run span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); }
 
-/* ---------- The storeroom, and the offer to start afresh ---------- */
+/* ---------- The storeroom, and the news of the season ---------- */
 
 #stock { width: min(620px, calc(100% - 24px)); }
 #stock-body p { margin: 14px 0 0; font-size: 15px; line-height: 1.35; }
@@ -421,6 +421,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 .formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
 .pin { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
+.pin.cog { background: var(--yellow); color: var(--ink); }
 .pin svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Motion ---------- */

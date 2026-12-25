@@ -7,7 +7,7 @@ import { DAY, makeTicket, SITE } from '../../functions/shared';
 import { isBossWave, wavePlan } from '../../src/balance';
 import { acceptCountry, COUNTRIES, flagOf } from '../../src/countries';
 import { nameProblem } from '../../src/names';
-import { aliasOf, boardId, type BoardMode, possible, quickest, weekOf } from '../../src/world';
+import { aliasOf, boardId, type BoardMode, possible, quickest, SEASON, weekOf } from '../../src/world';
 import { database } from './d1';
 
 /* The World board: what it accepts, what it shows, and that everything can be taken off it again. */
@@ -23,7 +23,7 @@ const send = (body: object, headers: Record<string, string> = { Origin: SITE }, 
 /** A result that was begun an hour ago, unless `began` says otherwise. */
 async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; key?: string; name?: string; country?: string; early?: unknown } = {}, headers?: Record<string, string>, env?: object) {
   const ticket = await makeTicket(TICKET_KEY, mode, await boardId(part.key ?? A), began);
-  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket }, ...part }, headers, env);
+  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket, season: SEASON }, ...part }, headers, env);
 }
 const leave = (key: unknown, headers: Record<string, string> = { Origin: SITE }) => onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers, body: JSON.stringify({ key }) }) });
 const read = async (span = 'week') => (await onRequestGet({ env: { DB }, request: new Request(`${SITE}/api/board?span=${span}`) })).json();
@@ -69,7 +69,7 @@ test('the best of a player is shown, by week and of all time, with no id or key'
   await post({ mode: 'defense', entry: [60, 1, 3] });
   const alias = aliasOf(await boardId(B));
   expect(nameProblem(alias)).toBe('');
-  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: false }], olympics: [{ name: alias, country: '', value: 40.5, wave: 0, early: false }, { name: 'Dana', country: 'IL', value: 30, wave: 0, early: false }] };
+  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0 }], olympics: [{ name: alias, country: '', value: 40.5, wave: 0, early: 0 }, { name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0 }] };
   expect(await read('all')).toEqual(all);
   expect((await send({ key: A, name: 'Dana K', country: 'FR', result: null })).status).toBe(204); // A new name counts for all of the player's results.
   expect((await read('all') as any).defense[0]).toMatchObject({ name: 'Dana K', country: 'FR' });
@@ -138,23 +138,34 @@ test('hostile requests are refused and write nothing', async () => {
 
 test('the Early Adopter badge is shown, stays, and moves along to a linked device', async () => {
   const early = async () => (await read('all') as any).olympics.map((r: any) => [r.name, r.early]);
-  await post({ entry: [30], early: true });
+  await post({ entry: [30], early: 1 });
   await post({ key: B, name: 'Noa', entry: [20] });
-  expect(await early()).toEqual([['Dana', true], ['Noa', false]]);
+  expect(await early()).toEqual([['Dana', 1], ['Noa', 0]]);
   await send({ key: A, name: 'Dana', country: 'IL', result: null }); // From an old version left open.
-  expect((await early())[0]).toEqual(['Dana', true]);
+  expect((await early())[0]).toEqual(['Dana', 1]);
   await onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers: { Origin: SITE }, body: JSON.stringify({ key: A, into: B }) }) });
-  expect(await early()).toEqual([['Noa', true]]);
-  for (const odd of ['yes', 1, null]) expect((await post({ early: odd })).status, String(odd)).toBe(400);
+  expect(await early()).toEqual([['Noa', 1]]);
+  for (const odd of ['yes', true, 3, null]) expect((await post({ early: odd })).status, String(odd)).toBe(400);
+});
+
+test('the zombies of the first season are not shown, and an old version cannot add to those of the second', async () => {
+  await post({ entry: [30] });
+  sqlite.prepare("INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, 'defense', 0, 148200, 30, 1)").run(await boardId(A));
+  expect((await read('all') as any).defense).toEqual([]);
+  const ticket = await makeTicket(TICKET_KEY, 'defense', await boardId(A), Date.now() - HOUR), result = { mode: 'defense', entry: [60, 1, 3], ticket };
+  expect((await send({ key: A, name: 'Dana', country: 'IL', result })).status).toBe(400);
+  expect((await send({ key: A, name: 'Dana', country: 'IL', result: { ...result, season: SEASON } })).status).toBe(204);
+  expect((await read('all') as any).defense).toMatchObject([{ value: 60 }]);
+  expect((await read('all') as any).olympics).toHaveLength(1);
 });
 
 test('a board from before the badge gets its column, and keeps its players', async () => {
   await post();
   sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
-  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 30, wave: 0, early: false }]);
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0 }]);
   sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
-  expect((await post({ entry: [31], early: true })).status).toBe(204);
-  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 31, wave: 0, early: true }]);
+  expect((await post({ entry: [31], early: 1 })).status).toBe(204);
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 31, wave: 0, early: 1 }]);
 });
 
 test('leaving erases everything of that player and of nobody else', async () => {
@@ -162,7 +173,7 @@ test('leaving erases everything of that player and of nobody else', async () => 
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa' });
   expect((await leave(A)).status).toBe(204);
-  expect(await read('all')).toEqual({ defense: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0, early: false }] });
+  expect(await read('all')).toEqual({ defense: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0, early: 0 }] });
   expect([count('board_players'), count('board')]).toEqual([1, 2]);
   expect((await leave(A)).status).toBe(204); // Another synced device says so too.
 });
@@ -173,7 +184,7 @@ test('the results of a linked device go to the key it takes over, the better one
   await post({ entry: [30] });
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa', entry: [50] });
-  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: false }], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0, early: false }] };
+  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0 }], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0, early: 0 }] };
   expect((await move(B, A)).status).toBe(204);
   for (const span of ['week', 'all']) expect(await read(span)).toEqual(both);
   expect((await move(B, A)).status).toBe(204); // The answer got lost, so it is asked again.

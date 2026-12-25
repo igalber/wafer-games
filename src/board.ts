@@ -1,11 +1,11 @@
 import { achievements, element } from './achievements';
-import { EARLY } from './badges';
+import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
 import { newKey } from './save';
 import { progress } from './progress';
 import { boardChosen, change, settings } from './settings';
 import { $ } from './stage';
-import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, weekOf } from './world';
+import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, SEASON, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
@@ -99,10 +99,10 @@ export async function reportResult(mode: BoardMode, place: HTMLElement) {
   place.textContent = state.lost || (told.waiting[mode] ? LATER : '');
 }
 
-const isEarly = () => achievements.earned.includes('early');
+const earlyAs = () => (achievements.earned.includes('cog') ? 2 : achievements.earned.includes('early') ? 1 : 0);
 /** Sends a result, or only the name, the flag and the badge; returns whether it was accepted. */
 async function post(key: string, result: { mode: BoardMode } & Played | null) {
-  const { name, country } = settings, answer = await send('POST', { key, name, country, early: isEarly(), result });
+  const { name, country } = settings, answer = await send('POST', { key, name, country, early: earlyAs(), result: result && { ...result, season: SEASON } });
   // 400: it will not be accepted the next time either.
   if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
   return answer.ok;
@@ -133,7 +133,7 @@ async function level() {
   if (told.key !== key) await forget();
   if (!key) return;
   // The month, so that the server hears once a month from those who still play, and keeps them.
-  const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7), isEarly()]);
+  const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7), earlyAs()]);
   if (told.key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
   for (const mode of BOARDS) {
     const played = told.waiting[mode];
@@ -199,22 +199,22 @@ export function flag(code: string) {
   f.title = nameOf(code);
   return f;
 }
-function pin() {
-  const p = element('span', '', 'pin');
+function pin(early: number) {
+  const cog = early === 2, p = element('span', '', cog ? 'pin cog' : 'pin');
   p.setAttribute('role', 'img');
-  p.setAttribute('aria-label', p.title = 'Early Adopter');
-  p.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EARLY}"/></svg>`;
+  p.setAttribute('aria-label', p.title = cog ? 'Cog of the Month Award' : 'Early Adopter');
+  p.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${cog ? COG : EARLY}"/></svg>`;
   return p;
 }
-function player(name: string, country: string, early: boolean) {
+function player(name: string, country: string, early: number) {
   const b = element('b', name); // Typed by a stranger: only ever as text.
-  return [...(country ? [flag(country)] : []), b, ...(early ? [pin()] : [])];
+  return [...(country ? [flag(country)] : []), b, ...(early ? [pin(early)] : [])];
 }
 async function drawMe() {
   const name = await shownName();
   $('world-out').hidden = !!settings.board;
   $('world-in').hidden = !settings.board;
-  for (const id of ['world-preview', 'world-me']) $(id).replaceChildren(...player(name, settings.country, isEarly()));
+  for (const id of ['world-preview', 'world-me']) $(id).replaceChildren(...player(name, settings.country, earlyAs()));
 }
 function list(title: string, head: string[], rows: Row[], me: string, cells: (r: Row) => string[]) {
   if (!rows.length) return [element('h2', title), element('p', 'Nobody yet. Be the first.')];
@@ -228,7 +228,7 @@ function list(title: string, head: string[], rows: Row[], me: string, cells: (r:
   thead.append(top);
   body.append(...rows.map((r, i) => {
     const tr = element('tr'), who = element('td');
-    who.append(...player(r.name, r.country, r.early === true));
+    who.append(...player(r.name, r.country, r.early));
     // Names are not unique, so together with the flag.
     if (settings.board && r.name === me && r.country === settings.country) tr.className = 'me';
     tr.append(element('td', String(i + 1)), who, ...cells(r).map((c) => element('td', c)));

@@ -3,7 +3,7 @@ import { carryOver } from './board';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
-import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, SEASON_ERA, total, unseal } from './save';
 import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { openWhatsApp, shareButtons, SITE_URL } from './share';
@@ -89,7 +89,7 @@ async function ask(method: 'POST' | 'PUT' | 'DELETE', body: object) {
 }
 async function read(answer: Response, k: Keys) {
   const { version, data } = await answer.json() as { version: number; data: string };
-  return { version, save: await unseal(k, data) };
+  return { version, save: renew(await unseal(k, data)) };
 }
 
 /** The shell. `free`: whether progress may change now; `changed`: shows it once it has, and ends a run that is under way. */
@@ -173,7 +173,7 @@ function button(id: string, press: () => unknown) {
 button('sync-on', async () => {
   say('Creating the link…');
   try {
-    const l: Link = { key: newKey(), device: newDevice(), era: 0, since: 0, others: {} };
+    const l: Link = { key: newKey(), device: newDevice(), era: SEASON_ERA, since: SEASON_ERA, others: {} };
     const k = await cached(l.key), save = collect(l);
     const { version } = await (await ask('PUT', { id: k.id, version: 0, data: await seal(k, save) })).json() as { version: number };
     setLink(l);
@@ -230,11 +230,11 @@ shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own device
   await navigator.share({ text: `${text} ${address()}` }).catch(() => {}); // Closed by the player.
 }, address);
 
-/** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices, but for the achievements if they are to stay. */
-export function startOver(keepAchievements = false) {
+/** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
+export function startOver() {
   if (!link) return;
   const era = link.era + 1;
-  setLink({ ...link, era, since: keepAchievements ? link.since : era, others: {} });
+  setLink({ ...link, era, since: era, others: {} });
   link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
 }
 

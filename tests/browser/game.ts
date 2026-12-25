@@ -11,6 +11,8 @@ async function prepare(page: Page, graphics: boolean) {
     const gl = WebGL2RenderingContext.prototype;
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
   });
+  // Everything is saved by the second season, but in the tests of its beginning.
+  await page.addInitScript(() => { try { localStorage['wafer-games.season'] ??= '2'; } catch { /* a page without storage */ } });
   await page.addInitScript(() => {
     // Several browsers draw at once, and the cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
     Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });

@@ -1,4 +1,4 @@
-import { STOCK, STOCK_IDS, type StockId, TRACKS, type TrackId, VETERAN, WEB, type WebNode } from './balance';
+import { STOCK, STOCK_IDS, type StockId, type TrackId, WEB, type WebNode } from './balance';
 import type { Save } from './save';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
@@ -20,8 +20,6 @@ let cheating = false;
 
 /** FOUPs and supplies bought on top of the free first ones. */
 let stock: Partial<Record<StockId, number>> = {};
-/** Had many upgrades already when the storeroom came, and may start afresh to play it from the beginning. */
-let veteran = false;
 
 /** Whoever has a node keeps it, even when what leads to it is missing: the web has been rearranged since it was bought. */
 function own(ids: unknown[]) {
@@ -38,29 +36,22 @@ function store(from: unknown) {
 /** What the storeroom has cost. */
 const stocked = () => STOCK_IDS.reduce((sum, id) => sum + (stock[id] ?? 0) * STOCK[id].price, 0);
 function load() {
-  let saved: { ram?: unknown; owned?: unknown; levels?: Record<string, unknown>; stock?: unknown; veteran?: unknown } = {};
+  let saved: { ram?: unknown; owned?: unknown; stock?: unknown } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
+  if (!saved.stock) return; // From the first season: a tab with the old version was still open.
   ram = whole(saved.ram);
   store(saved.stock);
   if (Array.isArray(saved.owned)) own(saved.owned);
-  else if (saved.levels) {
-    // Saved by the earlier tree, which had levels: give the RAM back to spend again.
-    for (const track of Object.keys(TRACKS)) {
-      for (const n of nodes.filter((o) => o.track === track).slice(0, whole(saved.levels[track]))) ram += n.price;
-    }
-    save();
-  }
-  veteran = saved.stock ? saved.veteran === true : owned.size >= VETERAN;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ ram, owned: [...owned].map((n) => n.id), stock, ...(veteran && { veteran }) })); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ram, owned: [...owned].map((n) => n.id), stock })); } catch { /* storage may be blocked */ }
 }
 load();
 try { cheating = localStorage.getItem(CHEAT) !== null; } catch { /* storage may be blocked */ }
 
-/** Everything the player has reached, but for the achievements if they are to stay. The options and the id for the statistics stay too. The page must be reloaded after it. */
-export function wipe(keepAchievements = false) {
-  for (const key of [KEY, CHEAT, ...(keepAchievements ? [] : ['wafer-games.achievements']), 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores']) {
+/** Everything the player has reached. The options and the id for the statistics stay too. The page must be reloaded after it. */
+export function wipe() {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores']) {
     try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
   }
 }
@@ -75,7 +66,6 @@ export const progress = {
   get bought() { return [...owned].map((n) => n.id); },
   /** All RAM ever earned: what is left, and what the unlocked nodes and the storeroom cost. */
   get lifetime() { return [...owned].reduce((sum, n) => sum + n.price, ram + stocked()); },
-  get veteran() { return veteran && !cheating; },
   get cheating() { return cheating; },
   cheat(on: boolean) {
     cheating = on;
@@ -99,7 +89,6 @@ export const progress = {
     owned.clear();
     own(ids);
     store(bought);
-    if (owned.size < VETERAN) veteran = false; // Has started over on another device.
     ram = 0;
     ram = Math.max(0, lifetime - this.lifetime);
     save();

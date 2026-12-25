@@ -9,7 +9,7 @@ export type MarkRow = [at: number, value: number];
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
   era: number;
-  /** The first era whose achievements still count: a fresh start keeps them, a reset does not. */
+  /** The first era whose achievements still count: a new season keeps them, starting over does not. */
   since: number;
   /** Each device counts apart, and only up. So no device's part is lost or counted twice, whatever the order of the saves. */
   devices: Record<string, Share>;
@@ -54,6 +54,13 @@ function pick(all: RunRow[]) {
   const kept = new Set([...best(all), ...all.slice(-NEWEST)]);
   return all.filter((r) => kept.has(r));
 }
+
+/** The era in which the second season began, far above any from before it. The same on all devices, so that each can begin it by itself. */
+export const SEASON_ERA = 1000;
+/** The achievements of those who owned so many of the 55 upgrades of the first season. */
+export const honours = (upgrades: number) => [...(upgrades >= 55 * 0.3 ? ['early'] : []), ...(upgrades >= 55 * 0.8 ? ['cog'] : [])];
+/** A save from the first season as it is in the second: only the achievements and the options are left. */
+export const renew = (s: Save) => (s.era >= SEASON_ERA ? s : clean({ era: SEASON_ERA, since: s.since, done: [...s.done, ...honours(s.owned.length)], settings: s.settings }));
 
 /** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. */
 export function clean(v: unknown): Save {

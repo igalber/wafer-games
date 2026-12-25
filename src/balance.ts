@@ -44,6 +44,8 @@ export const isBossWave = (n: number) => n % (n > BOSS_RUSH.from ? BOSS_RUSH.eve
 const STEADY = { from: 8, count: 1, speed: 0.02 };
 /** The first waves are easier for players who have never got past wave `until`. For each of these waves: what is left of the crowd and of its speed, and how much longer the next zombie takes. */
 export const GENTLE = { until: 5, crowd: [0.6, 0.6, 0.6, 0.75, 0.9], speed: [0.7, 0.7, 0.75, 0.85, 0.95], gap: [1.8, 1.8, 1.7, 1.4, 1.1] };
+/** Makes everyone walk faster, bosses included. */
+const HURRY = 1.2;
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
 export const wavePlan = (n: number, gentle = false) => {
   const more = Math.max(0, n - STEADY.from), m = n - more, boss = isBossWave(n);
@@ -51,7 +53,7 @@ export const wavePlan = (n: number, gentle = false) => {
   return {
     count: Math.floor((3 + 2 * m + Math.floor(m * m * 0.2) + STEADY.count * more) * (boss ? 0.4 : 1) * ease(GENTLE.crowd)),
     interval: 3 * 0.86 ** (m - 1) * (boss ? 2.5 : 1) * ease(GENTLE.gap),
-    speed: (4.5 + 0.17 * (m - 1) + STEADY.speed * more) * ease(GENTLE.speed),
+    speed: HURRY * (4.5 + 0.17 * (m - 1) + STEADY.speed * more) * ease(GENTLE.speed),
   };
 };
 /** How some get in behind the ionizer, which then never slows them: up through the raised floor, or down from the ceiling. */
@@ -80,7 +82,7 @@ export const bossPlan = (n: number) => {
   const look = before % BOSSES.length, might = n / BOSS_EVERY;
   // Past wave 30 health and speed grow slowly, as the ambushes come on top.
   const first = Math.min(might, 3), more = might - first;
-  return { name: BOSSES[look], look, hp: Math.round(34 * first ** 1.4 + 8 * more), speed: 3.1 + 0.5 * first + 0.2 * more, calls: Math.floor(3 + 2 * might) };
+  return { name: BOSSES[look], look, hp: Math.round(34 * first ** 1.4 + 8 * more), speed: HURRY * (3.1 + 0.5 * first + 0.2 * more), calls: Math.floor(3 + 2 * might) };
 };
 /** GB of RAM in a wave, shared among its zombies; those whom a boss calls in bring none. So a weapon that drops a whole crowd is not worth more than the wave. */
 export const waveRam = (n: number) => 15 + 12 * Math.min(n, 10);
@@ -224,8 +226,6 @@ export const STOCK: Record<StockId, { name: string; price: number; quota: TrackI
 export const STOCK_IDS = Object.keys(STOCK) as StockId[];
 /** How often a weapon can be used with one supply. */
 export const SHOTS: Record<SupplyId, number> = { laser: 6, xray: 4, cryo: 2 };
-/** Players from before there was a storeroom are offered a fresh start if they have this many of the 55 upgrades of that time. */
-export const VETERAN = 28;
 
 /* What the levels do. Index 0 is without the upgrade. */
 export const HOIST_PACE = [1, 1.3, 1.6, 2, 2.4, 2.8];

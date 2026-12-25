@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { onRequestPost as onEvent } from '../../functions/api/diagnostics';
 import { SITE } from '../../functions/shared';
-import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal } from '../../src/save';
+import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal, honours, renew, SEASON_ERA } from '../../src/save';
 import { database } from './d1';
 
 /* Syncing: how saves are put together and encrypted, and the server side. The game's part is in tests/browser/sync.spec.ts. */
@@ -45,7 +45,7 @@ test('starting over wins against any progress from before, but not against the s
   expect(merge(fresh, old)).toEqual(merge(old, fresh));
 });
 
-test('a fresh start keeps the achievements of every device, and a reset after it does not', () => {
+test('a new season keeps the achievements of every device, and a reset after it does not', () => {
   const phone = save({ done: ['first'], owned: ['servo1'], stock: { laser: 3 } });
   const fresh = save({ era: 1, since: 0, done: ['early'] });
   expect(merge(phone, fresh)).toEqual(save({ era: 1, since: 0, done: ['early', 'first'] }));
@@ -55,6 +55,17 @@ test('a fresh start keeps the achievements of every device, and a reset after it
   expect(merge(phone, save({ era: 3, since: 2, done: ['early'] })).done).toEqual(['early']); // Reset in between.
   expect(clean({ era: 4 }).since).toBe(4);
   expect(clean({ era: 1, since: 9 }).since).toBe(1);
+});
+
+test('a save from the first season keeps the achievements and the options, whichever device brings it', () => {
+  const upgrades = (n: number) => Array.from({ length: n }, (_, i) => `servo${i}`);
+  const old = save({ era: 3, since: 1, devices: { dphone: [9000, 900] }, owned: upgrades(44), done: ['first'], score: 9000, runs: [[1, 9000, 20, 300, 900, 44]], settings: { volume: [0.5, 20] } });
+  expect(renew(old)).toEqual(save({ era: SEASON_ERA, since: 1, done: ['cog', 'early', 'first'], settings: { volume: [0.5, 20] } }));
+  expect(renew(renew(old))).toEqual(renew(old));
+  // A device that had begun the season by itself, and has played since, loses nothing.
+  const played = save({ era: SEASON_ERA, since: 3, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['edge'] });
+  expect(merge(played, renew(old))).toEqual(save({ era: SEASON_ERA, since: 1, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['cog', 'early', 'edge', 'first'], settings: { volume: [0.5, 20] } }));
+  for (const [n, got] of [[16, []], [17, ['early']], [43, ['early']], [44, ['early', 'cog']], [55, ['early', 'cog']]] as const) expect(honours(n), String(n)).toEqual(got);
 });
 
 test('of what two devices have in the storeroom, the larger number of each counts', () => {

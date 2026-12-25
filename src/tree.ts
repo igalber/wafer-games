@@ -4,7 +4,6 @@ import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
 import { write } from './formula';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
-import { offerFresh } from './fresh';
 import { storeroom } from './storeroom';
 import { $ } from './stage';
 
@@ -224,7 +223,6 @@ export const tree = {
     draw();
     panel.hidden = false;
     show([chosen ?? WEB], false);
-    if (web.clientWidth) offerFresh(); // Not behind the menu.
   },
   close() { panel.hidden = true; },
 };

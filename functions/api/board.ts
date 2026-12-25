@@ -4,7 +4,7 @@
 
 import { acceptCountry } from '../../src/countries';
 import { nameProblem, tidyName } from '../../src/names';
-import { aliasOf, boardId, BOARDS, type BoardMode, LINES, possible, quickest, weekOf } from '../../src/world';
+import { aliasOf, boardId, BOARDS, type BoardMode, LINES, possible, quickest, SEASON, stored, weekOf } from '../../src/world';
 import { BOARD_KEY, DAY, type Database, fromGame, readBody, readTicket, reply, run, SITE, takePlace } from '../shared';
 
 interface Context { request: Request; env: { DB?: Database; TICKET_KEY?: string } }
@@ -32,25 +32,25 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
   if (!DB) return reply(503, { error: 'not configured' });
   const week = url.searchParams.get('span') === 'all' ? 0 : weekOf(Date.now());
   try {
-    const lists = await run(DB, BOARDS.map((mode) => DB.prepare(LIST).bind(mode, week)));
-    return reply(200, Object.fromEntries(BOARDS.map((mode, i) => [mode, lists[i].results.map((r) => ({ ...r, early: !!r.early }))])));
+    const lists = await run(DB, BOARDS.map((mode) => DB.prepare(LIST).bind(stored(mode), week)));
+    return reply(200, Object.fromEntries(BOARDS.map((mode, i) => [mode, lists[i].results])));
   } catch (e) {
     console.error('board', e);
     return reply(502, { error: 'database' });
   }
 }
 
-/** Takes a name, a flag and whether the player has the Early Adopter badge, which stays once it is there, and with `result` also what a player has reached: `entry`, and the `ticket` from api/ticket.ts of the run or lot. */
+/** Takes a name, a flag and `early`, which only goes up (see `Row`), and with `result` also what a player has reached: `entry`, and the `ticket` from api/ticket.ts of the run or lot. */
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   const { DB, TICKET_KEY } = env;
   if (!DB) return reply(503, { error: 'not configured' });
   const body = await readBody(request, MAX_BODY);
   if (body instanceof Response) return body;
-  const { key, name, country, early = false } = body, result = body.result === null ? null : Object(body.result) as Record<string, unknown>;
+  const { key, name, country, early = 0 } = body, result = body.result === null ? null : Object(body.result) as Record<string, unknown>;
   const at = Date.now(), thisWeek = weekOf(at), mode = result?.mode as BoardMode, entry = result?.entry;
-  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && !BOARDS.includes(mode))
-    || typeof name !== 'string' || name !== tidyName(name) || nameProblem(name) || country !== acceptCountry(country) || typeof early !== 'boolean') return reply(400, { error: 'bad request' });
+  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && (!BOARDS.includes(mode) || (mode === 'defense' && result.season !== SEASON)))
+    || typeof name !== 'string' || name !== tidyName(name) || nameProblem(name) || country !== acceptCountry(country) || ![0, 1, 2].includes(early as number)) return reply(400, { error: 'bad request' });
   const id = await boardId(key), shown = name || aliasOf(id), today = Math.floor(at / DAY);
   let week = 0;
   if (result) {
@@ -70,16 +70,16 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     ]);
     if (!result) {
       // Only for those who are there already: without a result there is nothing to show.
-      await run(DB, [DB.prepare('UPDATE board_players SET name = ?, country = ?, day = ?, early = MAX(early, ?) WHERE id = ?').bind(shown, country, today, Number(early), id)]);
+      await run(DB, [DB.prepare('UPDATE board_players SET name = ?, country = ?, day = ?, early = MAX(early, ?) WHERE id = ?').bind(shown, country, today, early, id)]);
       return new Response(null, { status: 204 });
     }
     const [value, wave = 0] = entry as number[];
     const put = (span: number) => DB.prepare(`INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at WHERE excluded.value > value`).bind(id, mode, span, value, wave, at);
+      ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at WHERE excluded.value > value`).bind(id, stored(mode), span, value, wave, at);
     await run(DB, [
       // `hidden` stays as the owner has set it.
       DB.prepare(`INSERT INTO board_players (id, name, country, hidden, day, early) VALUES (?, ?, ?, 0, ?, ?)
-        ON CONFLICT (id) DO UPDATE SET name = excluded.name, country = excluded.country, day = excluded.day, early = MAX(early, excluded.early)`).bind(id, shown, country, today, Number(early)),
+        ON CONFLICT (id) DO UPDATE SET name = excluded.name, country = excluded.country, day = excluded.day, early = MAX(early, excluded.early)`).bind(id, shown, country, today, early),
       put(0), put(week),
     ]);
   } catch (e) {

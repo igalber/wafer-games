@@ -92,59 +92,51 @@ test('on a small screen the storeroom is a dialog, and moves next to the web whe
   await expect(page.locator('#shelf [data-id=explosive] .owned')).toHaveText('2 of 5');
 });
 
-/* ---------- The offer of a fresh start ---------- */
+/* ---------- The second season ---------- */
 
-const OLD = ['servo1', 'port1', 'port2', 'port3', 'hoist1', 'hoist2', 'auto1', 'servo2', 'servo3', 'toss1', 'toss2', 'align1', 'yield1', 'arm1', 'curtain1', 'ionizer1', 'bar1', 'explosive1', 'blast1', 'blast2', 'explosive2', 'ricochet1', 'ricochet2', 'laser1', 'laser2', 'cryo1', 'xray1', 'litho1'];
+const OLD = ['servo1', 'port1', 'port2', 'port3', 'hoist1', 'hoist2', 'hoist3', 'hoist4', 'hoist5', 'auto1', 'auto2', 'servo2', 'servo3', 'servo4', 'servo5', 'servo6', 'toss1', 'toss2', 'toss3', 'toss4', 'align1', 'align2', 'align3',
+  'yield1', 'yield2', 'yield3', 'arm1', 'curtain1', 'ionizer1', 'bar1', 'mat1', 'explosive1', 'blast1', 'blast2', 'explosive2', 'explosive3', 'ricochet1', 'ricochet2', 'laser1', 'laser2', 'laser3', 'cryo1', 'cryo2', 'xray1'];
 
-test('a player with half of the old upgrades is asked once, and may keep everything', async ({ page }) => {
-  await open(page, { ram: 70, owned: OLD, stock: undefined });
-  await expect(page.locator('#fresh')).toBeHidden(); // Not behind the menu.
-  await page.click('#play-defense');
-  await expect(page.locator('#fresh')).toBeVisible();
-  await page.keyboard.press('Escape'); // Later.
-  await page.reload();
-  await loaded(page);
-  await page.click('#play-defense');
-  await page.click('#fresh-no');
-  await expect(page.locator('#fresh')).toBeHidden();
-  expect(await progress(page)).toEqual({ ram: 70, count: 28 });
-  await page.reload();
-  await loaded(page);
-  await page.click('#play-defense');
-  await expect(page.locator('#tree')).toBeVisible();
-  await expect(page.locator('#fresh')).toBeHidden();
-});
+for (const [count, got] of [[16, ['first']], [17, ['early', 'first']], [44, ['cog', 'early', 'first']]] as const) {
+  test(`with the second season a player with ${count} upgrades starts from scratch, but for the achievements and options`, async ({ page }) => {
+    await page.addInitScript((owned) => {
+      if (sessionStorage.given) return; // The reload keeps what the game left.
+      sessionStorage.given = '1';
+      localStorage.clear();
+      const give = {
+        achievements: '{"done":["first"],"bonks":7}', 'best-score': '5000', best: '20', 'best-streak': '4', scores: '{"throws":[{"at":5,"value":20}]}', progress: JSON.stringify({ ram: 70, owned }), options: '{"volume":0.4}',
+        board: JSON.stringify({ key: 'k'.repeat(22), profile: '', sent: { defense: [2900, 5000], olympics: [2900, 20] }, waiting: { defense: { ticket: 'x', entry: [1, 1, 1] } }, into: '' }),
+      };
+      for (const [k, v] of Object.entries(give)) localStorage[`wafer-games.${k}`] = v;
+    }, OLD.slice(0, count));
+    await page.route('**/api/board', (route) => route.fulfill({ status: 204 }));
+    await open(page);
+    await expect(page.locator('#season')).toBeVisible();
+    await expect(page.locator('#season-early')).toBeVisible({ visible: count >= 17 });
+    await expect(page.locator('#season-cog')).toBeVisible({ visible: count >= 44 });
+    expect(await progress(page)).toEqual({ ram: 0, count: 0 });
+    const kept = () => page.evaluate(() => {
+      const read = (k: string) => JSON.parse(localStorage[`wafer-games.${k}`] ?? 'null');
+      return { done: read('achievements').done.sort(), records: ['best-score', 'best', 'best-streak', 'scores'].map(read), volume: read('options').volume, sent: read('board').sent, waiting: read('board').waiting };
+    });
+    // Nothing better could be sent to the new World board while it remembers the old result.
+    expect(await kept()).toEqual({ done: got, records: [null, null, null, null], volume: 0.4, sent: { olympics: [2900, 20] }, waiting: {} });
+    await page.reload(); // Until it has been read.
+    await loaded(page);
+    await page.click('#season-close');
+    await page.click('#play-defense');
+    await expect(page.locator('#tree')).toBeHidden(); // As in a very first run.
+    await page.evaluate(() => (window as any).game.progress.earn(50));
+    await page.reload();
+    await loaded(page);
+    await expect(page.locator('#season')).toBeHidden();
+    expect((await progress(page)).ram).toBe(50); // Only once.
+  });
+}
 
-test('nobody else is asked: not with fewer upgrades, nor with those bought since', async ({ page }) => {
-  await open(page, { ram: 1000, owned: OLD.slice(0, -1), stock: undefined });
-  await page.evaluate(() => (window as any).game.progress.restock('explosive', 1));
-  await page.reload();
-  await loaded(page);
-  await page.click('#play-defense');
-  await page.click('#buy');
-  await page.reload();
-  await loaded(page);
-  expect((await progress(page)).count).toBe(28);
-  await page.click('#play-defense');
-  await expect(page.locator('#tree')).toBeVisible();
-  await expect(page.locator('#fresh')).toBeHidden();
-});
-
-test('a fresh start leaves the achievements and adds one, and everything else is as for a new player', async ({ page }) => {
-  await page.addInitScript((owned) => {
-    if (sessionStorage.given) return; // The reload keeps what the game left.
-    sessionStorage.given = '1';
-    const give = { achievements: '{"done":["first"],"bonks":7}', 'best-score': '5000', best: '40', progress: JSON.stringify({ ram: 70, owned }) };
-    for (const [k, v] of Object.entries(give)) localStorage[`wafer-games.${k}`] = v;
-  }, OLD);
+test('a new player hears nothing of seasons', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('wafer-games.season'));
   await open(page);
-  await page.click('#play-defense');
-  await Promise.all([page.waitForEvent('load'), page.click('#fresh-yes')]);
-  await loaded(page);
-  const kept = await page.evaluate(() => ({ badges: JSON.parse(localStorage['wafer-games.achievements']).done, score: localStorage['wafer-games.best-score'], best: localStorage['wafer-games.best'] }));
-  expect(kept.badges).toEqual(expect.arrayContaining(['first', 'early']));
-  expect([kept.score, kept.best]).toEqual([undefined, undefined]);
-  expect(await progress(page)).toEqual({ ram: 0, count: 0 });
-  await page.click('#play-defense');
-  await expect(page.locator('#tree')).toBeHidden(); // As in a very first run.
+  await expect(page.locator('#season')).toBeHidden();
+  expect(await page.evaluate(() => localStorage['wafer-games.season'])).toBe('2');
 });

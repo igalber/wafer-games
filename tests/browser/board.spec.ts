@@ -60,17 +60,17 @@ async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
   }, [key, JSON.stringify({ key, profile: '', sent: {}, waiting })]);
 }
 
-test('the Early Adopter badge stands next to the nickname', async ({ page }) => {
+for (const [done, early, title] of [['"early"', 1, 'Early Adopter'], ['"early","cog"', 2, 'Cog of the Month Award']] as const) test(`the badge of the ${title} stands next to the nickname`, async ({ page }) => {
   await connect(page);
-  await page.addInitScript(() => { localStorage['wafer-games.achievements'] ??= '{"done":["early"],"bonks":0}'; });
+  await page.addInitScript((done) => { localStorage['wafer-games.achievements'] ??= `{"done":[${done}],"bonks":0}`; }, done);
   await open(page);
   await page.click('#open-options');
   await page.fill('#name', 'Dana');
   await page.press('#name', 'Enter');
-  await expect.poll(() => sent.at(-1)?.body.early).toBe(true);
+  await expect.poll(() => sent.at(-1)?.body.early).toBe(early);
   await page.click('#options-close');
   await openWorld(page);
-  await expect(page.locator('#world-me').getByRole('img', { name: 'Early Adopter' })).toBeVisible();
+  await expect(page.locator('#world-me').getByRole('img', { name: title })).toBeVisible();
 });
 
 test('entering a name joins the board, with the flag, and leaving erases the results for good', async ({ page }) => {
@@ -199,7 +199,7 @@ test('a run is sent when it ends, and takes longer than the server asks for', as
   expect(wave).toBeGreaterThan(1);
   expect(seconds).toBeGreaterThan(quickest('defense', [score, wave, kills]));
   await expect.poll(() => sent.at(-1)!.body.result?.entry).toEqual([score, wave, kills]);
-  await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense' AND week = 0").get()!.value).toBe(score);
+  await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense-2' AND week = 0").get()!.value).toBe(score);
   await expect(page.locator('#over-board')).toBeEmpty();
 });
 
