@@ -119,7 +119,7 @@
           <button id="install" type="button" title="Install the game" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5L12 14l4.500-4.500M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Install</button>
         </div>
         <footer><button id="open-tfs" class="corner" type="button" title="Report a bug or an idea">Open TFS</button><p id="about">Made with AI Love by Igal Livne</p></footer>
-        <p id="privacy">Anonymous play statistics are collected to improve the game. <a href="privacy.html" target="_blank">Privacy</a></p>
+        <p id="privacy">Play statistics are collected to improve the game. <a href="privacy.html" target="_blank">Privacy</a></p>
       </section>
       <aside id="sync-hint" aria-labelledby="sync-hint-title" hidden>
         <div><b id="sync-hint-title">Got another device?</b><p>Sync it, and your progress comes along.</p></div>
@@ -194,6 +194,7 @@
         <p><b>Cheating:</b> <span id="cheat-list"></span> Achievements, records and RAM are locked.</p>
         <button id="cheat-off" class="secondary" type="button">Turn cheats off</button>
       </div>
+      <div class="option"><label for="send-stats">Play statistics</label><input id="send-stats" type="checkbox" role="switch" aria-describedby="send-stats-about" /><p id="send-stats-about"><span id="send-stats-note">Sends how you play in this browser, to improve the game.</span> <a href="privacy.html" target="_blank">Privacy</a></p></div>
       <div class="option">
         <button id="reset" class="secondary" type="button">Reset progress</button>
         <div id="reset-sure" class="halves" role="group" aria-labelledby="reset-text" hidden>
