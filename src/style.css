@@ -231,7 +231,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #badges li progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--red); }
 .badge { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 3px solid #6b5a2c; border-radius: 50%; color: #5a4a20; }
 .done .badge { border-color: var(--ink); background: var(--red); color: #fff; }
+#badges [data-id=cog].done .badge { background: var(--yellow); color: var(--ink); }
 .badge svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#badges :is([data-id=early], [data-id=cog]) .badge svg { width: 32px; height: 32px; stroke-width: 1.1; }
 #toasts { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 52px); right: 16px; }
 .toast { display: flex; align-items: center; gap: 12px; width: 330px; max-width: calc(100vw - 24px); padding: 10px 14px; border: 4px solid var(--ink); border-radius: 6px; background: var(--dots), var(--yellow); color: var(--ink); box-shadow: 5px 5px 0 var(--ink); animation: toast 4.5s ease-out forwards; }
 #fresh-note { animation-duration: 9s; }
@@ -420,9 +422,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 /* See formula.ts. */
 b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 .formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
-.pin { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
+.pin { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
 .pin.cog { background: var(--yellow); color: var(--ink); }
-.pin svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Motion ---------- */
 
