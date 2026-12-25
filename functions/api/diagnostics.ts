@@ -42,7 +42,8 @@ const plain = (v: unknown, bytes: number) => JSON.stringify(Object.fromEntries(f
   .filter(([k, x]) => typeof x === (TEXTS.includes(k) ? 'string' : 'number') && (k !== 'wave' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) <= LAST_WAVE)))
   .map(([k, x]) => [k.slice(0, 24), typeof x === 'string' ? x.slice(0, 300) : number(x)]), bytes)));
 
-export async function onRequestPost({ request, env, waitUntil }: Context): Promise<Response> {
+export async function onRequestPost(context: Context): Promise<Response> {
+  const { request, env } = context;
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   const { DB } = env;
   if (!DB) return reply(503, { error: 'not configured' });
@@ -73,7 +74,7 @@ export async function onRequestPost({ request, env, waitUntil }: Context): Promi
   };
   try {
     const work = store();
-    waitUntil?.(work.catch(() => {})); // The page may be closed already, but the upkeep of the day should not stop halfway.
+    context.waitUntil?.(work.catch(() => {})); // The page may be closed already, but the upkeep of the day should not stop halfway. Not taken out of the context, as it may not work without it.
     return await work;
   } catch (e) {
     console.error('diagnostics', e);

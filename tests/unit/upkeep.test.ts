@@ -330,7 +330,15 @@ test('the rows that D1 charges for a look are counted', async () => {
 
 test('the upkeep goes on when the page is closed', async () => {
   const kept: Promise<unknown>[] = [];
-  const answer = onRequestPost({ env: { DB }, request: ask('POST', { player: ANN, name: 'visit' }), waitUntil: (work) => kept.push(work) });
+  // Like that of Cloudflare, it only works when it is called on its context.
+  const context = {
+    env: { DB }, request: ask('POST', { player: ANN, name: 'visit' }),
+    waitUntil(this: unknown, work: Promise<unknown>) {
+      if (this !== context) throw new TypeError('Illegal invocation');
+      kept.push(work);
+    },
+  };
+  const answer = onRequestPost(context);
   expect((await answer).status).toBe(204);
   expect(kept).toHaveLength(1);
   await kept[0];
