@@ -8,6 +8,7 @@ export type Share = [ram: number, bonks: number];
 /** Result first, then what else is shown of it. All start with the time, which also tells one from another; 0 for a best from before they were listed. */
 export type RunRow = [at: number, score: number, wave: number, kills: number, ram: number, upgrades: number];
 export type MarkRow = [at: number, value: number];
+/** A later version may add a field, or a setting: `clean` and `merge` keep those that they do not know, within limits (see `foreign`). Whatever is added inside another field gets lost on a device that does not know it. */
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
   era: number;
@@ -38,23 +39,59 @@ const whole = (v: unknown) => Math.floor(amount(v));
 const ids = (v: unknown) => [...new Set(Array.isArray(v) ? v : [])].filter((s): s is string => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s)).sort();
 const entries = (v: unknown, key: RegExp) => Object.entries(Object(v) as Record<string, unknown>).filter(([k]) => key.test(k)).sort(([a], [b]) => (a < b ? -1 : 1));
 
-/** How many of the best are listed, and how many of the newest runs go along. A save must stay below what the server takes; see DATA in functions/api/save.ts. */
+/** How many of the best are listed, and how many of the newest runs go along if there is room. */
 export const TOP = 10, NEWEST = 15;
-/** Rows of so many numbers, oldest first. Of those with the same time only the better one: a streak grows. */
-function rows<T extends number[]>(v: unknown, length: T['length']) {
+/** Rows of so many numbers, oldest first. Of those with the same time only the better one: a streak grows. `longest`: characters of a row, without the brackets. */
+function rows<T extends number[]>(v: unknown, length: T['length'], longest = Infinity) {
   const all = new Map<number, T>();
   for (const row of Array.isArray(v) ? v : []) {
     if (!Array.isArray(row)) continue;
     const r = Array.from({ length }, (_, i) => (i === 1 ? amount : whole)(row[i])) as T, other = all.get(r[0]);
+    if (String(r).length > longest) continue;
     if (!other || r[1] > other[1] || (r[1] === other[1] && String(r) > String(other))) all.set(r[0], r);
   }
   return [...all.values()].sort((a, b) => a[0] - b[0]);
 }
-const best = <T extends number[]>(all: T[]) => [...all].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, TOP);
-/** The runs that go into a save. */
-function pick(all: RunRow[]) {
-  const kept = new Set([...best(all), ...all.slice(-NEWEST)]);
+const best = <T extends number[]>(all: T[], most = TOP) => [...all].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, most);
+/** The runs that go into a save, at most so many: the best ones first, then the newest. */
+function pick(all: RunRow[], most: number) {
+  const kept = new Set([...best(all, Math.min(most, TOP)), ...(most > TOP ? all.slice(TOP - most) : [])]);
   return all.filter((r) => kept.has(r));
+}
+
+/* A save must always fit, so the more there is in it, the fewer runs go along; each device keeps its own anyway. All devices must leave out the same ones, whatever the order in which
+   they put the saves together, or they would send them to each other for ever. So the room for runs only ever shrinks when something is added: it depends neither on the runs that are
+   there nor on the unknown fields, and what can also get shorter, such as a name, counts as much as the game can make of it. (More than that must have been put there by hand. It still
+   fits, and the devices still end up level, as the room is the same for all once they agree on the rest.) */
+
+/** Characters that the server takes (DATA in functions/api/save.ts), and how many bytes of text that is: 6 bits each, without the 28 bytes that the encryption adds. */
+const SEALED = 5_000, ROOM = SEALED * 6 / 8 - 28;
+/** The most that a run takes, with 25 digits after its time. A longer one is not from the game, and left out. */
+const RUN = 46;
+/** The most that the game puts into the fields that can also get shorter, even with a name of 64 letters. */
+const REST = 1_010;
+/** The most that an unknown field may take, with its name. */
+const FIELD = 160;
+const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+const named = (key: string) => /^[\w-]{1,24}$/.test(key) && !(key in Object.prototype);
+/** Whether it is JSON, of so many levels, without names that mean something in JavaScript. */
+const plain = (v: unknown, levels = 4): boolean => (v && typeof v === 'object'
+  ? levels > 0 && Object.entries(v).every(([key, x]) => (Array.isArray(v) || named(key)) && plain(x, levels - 1))
+  : v === null || typeof v === 'string' || typeof v === 'boolean' || Number.isFinite(v));
+/** The fields that only a later version knows, to be passed on as they are, never used or shown. Each is kept whole or not at all, in the order of their names, for as long as there would be room for one of the full size.
+    So whenever one is left out, those before it still show why, and all devices leave out the same ones here too. */
+function foreign(s: Record<string, unknown>, known: Save, room: number) {
+  const kept: Record<string, unknown> = {};
+  let used = 0;
+  for (const [name, v] of entries(s, /^[a-z]/i)) {
+    if (Object.hasOwn(known, name) || !named(name) || !plain(v)) continue;
+    const size = bytes({ [name]: v });
+    if (size > FIELD || used + FIELD > room) continue;
+    kept[name] = JSON.parse(JSON.stringify(v));
+    used += size;
+  }
+  return kept;
 }
 
 /** The era in which the fresh start began, far above any from before it. The same on all devices, so that each can begin it by itself. */
@@ -66,30 +103,34 @@ export const honours = (upgrades: number) => [...(upgrades >= FIRST_UPGRADES * 0
 /** What is left of the achievements of a player who had so many upgrades. */
 export const keepDone = (done: string[], upgrades: number) => [...new Set([...done.filter((id) => !TAKEN_BACK.includes(id)), ...honours(upgrades)])];
 /** A save from the first release as it is in the second: nothing of Zombie attack is left. */
-export const renew = (s: Save) => (s.era >= FRESH_ERA ? s : clean({
-  era: FRESH_ERA, since: s.since, done: keepDone(s.done, s.owned.length), settings: s.settings, metres: s.metres, streak: s.streak, throws: s.throws, streaks: s.streaks,
-}));
+export const renew = (s: Save) => (s.era >= FRESH_ERA ? s : clean({ ...s, era: FRESH_ERA, done: keepDone(s.done, s.owned.length), devices: {}, owned: [], stock: {}, score: 0, runs: [] }));
 
-/** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. `every`: with all runs, as only a device keeps them. */
+/** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text, and leaves out what does not fit.
+    `every`: with all runs, as only a device keeps them. */
 export function clean(v: unknown, every = false): Save {
-  const s = Object(v) as Record<string, unknown>, era = whole(s.era), runs = rows<RunRow>(s.runs, 6);
-  return {
+  const s = Object(v) as Record<string, unknown>, era = whole(s.era);
+  const known: Save = {
     // Saved by a version that did not know it: only its own achievements.
     era, since: typeof s.since === 'number' ? Math.min(whole(s.since), era) : era,
-    devices: Object.fromEntries(entries(s.devices, /^d[a-z0-9]{1,12}$/).map(([id, n]) => {
-      const of = Array.isArray(n) ? n : [];
-      return [id, [whole(of[0]), whole(of[1])] satisfies Share];
+    // One that has added nothing is as good as one that is not there: it comes back with its first GB.
+    devices: Object.fromEntries(entries(s.devices, /^d[a-z0-9]{1,12}$/).flatMap(([id, n]) => {
+      const of = Array.isArray(n) ? n : [], share: Share = [whole(of[0]), whole(of[1])];
+      return share.some(Boolean) ? [[id, share]] : [];
     })),
     owned: ids(s.owned), done: ids(s.done),
     stock: Object.fromEntries(entries(s.stock, /^[a-z]{1,16}$/).flatMap(([id, n]) => (whole(n) ? [[id, Math.min(whole(n), 99)]] : []))),
     score: whole(s.score), metres: amount(s.metres), streak: whole(s.streak),
-    runs: every ? runs : pick(runs), throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
+    runs: [], throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
     settings: Object.fromEntries(entries(s.settings, /^[a-zA-Z]{1,20}$/).flatMap(([key, pair]) => {
       const [value, at] = Array.isArray(pair) ? pair : [];
       const fits = typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 64);
       return fits ? [[key, [value, whole(at)]]] : [];
     })),
   };
+  const { devices, owned, done, stock, ...rest } = known;
+  const room = ROOM - bytes({ devices, owned, done, stock }) - Math.max(REST, bytes(rest));
+  known.runs = every ? rows(s.runs, 6) : pick(rows(s.runs, 6, RUN - 3), Math.min(TOP + NEWEST, Math.max(0, Math.floor(room / RUN))));
+  return { ...known, ...foreign(s, known, room - (TOP + NEWEST) * RUN) }; // Never in the place of a run, so what is known does not depend on what is not.
 }
 
 /** All devices together. */
@@ -102,12 +143,17 @@ function union<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, y: 
 }
 /** The same whichever comes first and however often, so devices end up level in the end. */
 export function merge(a: Save, b: Save): Save {
-  const settings = union(a.settings, b.settings, (x, y) => (x[1] !== y[1] ? (x[1] > y[1] ? x : y) : String(x[0]) > String(y[0]) ? x : y));
+  const settings = union(a.settings, b.settings, (x, y) => {
+    const [v, w] = x[1] === y[1] ? [String(x[0]), String(y[0])] : [x[1], y[1]];
+    return v === w ? (typeof x[0] > typeof y[0] ? x : y) : v > w ? x : y; // Of true and 'true', always the same one.
+  });
   if (a.era !== b.era) {
     const [last, before] = a.era > b.era ? [a, b] : [b, a];
     return clean({ ...last, done: before.era >= last.since ? [...last.done, ...before.done] : last.done, settings });
   }
   return clean({
+    // This is for the unknown fields, where the longer text wins; the known ones follow.
+    ...union<unknown>({ ...a }, { ...b }, (x, y) => (bytes(x) - bytes(y) || (JSON.stringify(x) > JSON.stringify(y) ? 1 : -1)) > 0 ? x : y),
     era: a.era, since: Math.min(a.since, b.since),
     devices: union(a.devices, b.devices, (x, y) => x.map((n, i) => Math.max(n, y[i])) as Share),
     owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done], stock: union(a.stock, b.stock, Math.max),
@@ -145,13 +191,16 @@ export async function keysOf(key: string): Promise<Keys> {
 }
 
 const IV = 12;
+/** Fails with a RangeError if the save is more than the server takes. That needs some fifty devices which have all added something, as everything else that is large is left out before. */
 export async function seal({ cipher }: Keys, save: Save) {
   const iv = crypto.getRandomValues(new Uint8Array(IV));
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cipher, new TextEncoder().encode(JSON.stringify(save))));
   const all = new Uint8Array(IV + data.length);
   all.set(iv);
   all.set(data, IV);
-  return toText(all);
+  const text = toText(all);
+  if (text.length > SEALED) throw new RangeError('save too large');
+  return text;
 }
 /** Fails if it was made with another key, or changed since. */
 export async function unseal({ cipher }: Keys, text: string) {

@@ -179,6 +179,10 @@ export async function sync() {
     if (link?.key === l.key) say('Synced.');
   } catch (e) {
     if (link?.key !== l.key) return;
+    if (e instanceof RangeError) { // From `seal`. What the others have is here by now, and nothing is asked of the server before something changes.
+      arrived();
+      return say('This link is full: too many devices have joined it. To sync again, delete it and create a new one. Your progress is still on this device.');
+    }
     stale = true;
     if (e instanceof Refused && e.status === 410) {
       forget();

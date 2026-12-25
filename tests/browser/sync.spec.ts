@@ -166,7 +166,7 @@ test('what two devices earn at the same time is added up, once', async ({ page, 
   allowRefusals(other);
   await start(page, { ram: 100, owned: ['servo1'] });
   const link = await createLink(page);
-  await start(other, {}, link);
+  await start(other, { bonks: 1 }, link); // With nothing at all it would not be listed yet.
   await other.click('#join-yes');
   await expect.poll(stored).toBe(2); // The link, and the second device in it.
   expect((await progress(other)).ram).toBe(100);
