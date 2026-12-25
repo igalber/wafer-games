@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { SITE } from '../../functions/shared';
 import { keysOf, total, unseal } from '../../src/save';
+import { type Item, SAVED } from '../../src/storage';
 import { database } from '../unit/d1';
 import { atSite, expect, loaded, state, test } from './game';
 
@@ -122,6 +123,48 @@ test('a link brings progress, options and the name to another device, which adds
   // The server has seen neither the key nor anything that can be read.
   const seen = JSON.stringify(requests) + JSON.stringify(db.sqlite.prepare('SELECT * FROM saves').all());
   for (const secret of [link.slice(-22), 'Dana', 'servo1']) expect(seen).not.toContain(secret);
+});
+
+test('everything that the list of saved items marks as synced reaches the other device', async ({ page, other }) => {
+  /** For each item something that no new device has, in every field. */
+  const GIVEN: Record<string, any> = {
+    progress: { ram: 70, owned: ['laser1', 'port1', 'power1', 'servo1'], stock: { laser: 2 } },
+    achievements: { bonks: 7, done: ['edge', 'first'] },
+    score: 900, metres: 20.5, streak: 6,
+    scores: { runs: [{ at: 5, score: 900, wave: 6, kills: 40, ram: 30, upgrades: 2 }], throws: [{ at: 6, value: 20.5 }], streaks: [{ at: 7, value: 6 }] },
+    options: { volume: 0.4, hideTips: true, camera: 'tactical', name: 'Dana', country: 'IL', board: 'k'.repeat(22), freshTold: true, times: { volume: 1, hideTips: 2, camera: 3, name: 4, country: 5, board: 6, freshTold: 7 } },
+  };
+  const synced = Object.entries<Item>(SAVED).filter(([, item]) => item.sync.length);
+  expect(Object.keys(GIVEN).sort(), 'src/storage.ts marks these items as synced, so each needs an example in this test').toEqual(synced.map(([key]) => key).sort());
+  await page.addInitScript((items) => {
+    if (sessionStorage.filled) return;
+    sessionStorage.filled = 'yes';
+    for (const [name, value] of Object.entries(items)) localStorage[name] = JSON.stringify(value);
+  }, Object.fromEntries(synced.map(([key, { name }]) => [name, GIVEN[key]])));
+  /** What is saved, with all lists of words in the same order. */
+  const there = (p: Page) => p.evaluate((names) => Object.fromEntries(names.map(([key, name]) => [key, JSON.parse(localStorage[name] ?? 'null', (_, v) => (Array.isArray(v) && typeof v[0] === 'string' ? v.sort() : v))])), synced.map(([key, { name }]) => [key, name]));
+  await connect(page);
+  await page.goto('/');
+  await loaded(page);
+  // Those with several fields are saved once more by the game, with all that it knows.
+  await page.evaluate(() => { const { progress, scores } = (window as any).game; progress.earn(0); scores.keepStreak(1, null); });
+  await page.click('#open-options');
+  await page.fill('#volume', '40');
+  await page.click('#options-close');
+  const had = await there(page);
+  await start(other, {}, await createLink(page));
+  await other.click('#join-yes');
+  const got = await there(other);
+  for (const key of ['progress', 'achievements']) { // How much of the counter is from the others is another number on each device.
+    expect(got[key].others).toEqual([expect.any(Number), expect.any(String)]); // Sorted, as all lists here.
+    delete got[key].others;
+  }
+  for (const [key, { name, sync }] of synced) {
+    if (Object(GIVEN[key]) === GIVEN[key]) expect(Object.keys(had[key]).sort(), `${name} has other fields than this test: give the new ones an example`).toEqual(Object.keys(GIVEN[key]).sort());
+    expect(got[key], `${name} is marked as synced in src/storage.ts (${sync.join(', ')}), but not all of it has arrived. It must be in \`clean\` and \`merge\` (save.ts), and in \`collect\` and \`put\` (sync.ts)`).toEqual(had[key]);
+  }
+  const { options, scores } = GIVEN;
+  expect(had, 'the game has taken all examples').toMatchObject({ ...GIVEN, options: { ...options, times: { ...options.times, volume: expect.any(Number) } }, scores: { ...scores, streaks: [...scores.streaks, { value: 1 }] } });
 });
 
 test('a name against the rules is refused where it is typed, and dropped when it comes with a link', async ({ page, other }) => {
@@ -756,6 +799,7 @@ test('going back ends the run that is paused, and a cheat gets into neither the 
 });
 
 test('who starts over or deletes everything has no backup left, whatever another tab still knows', async ({ page, other }) => {
+  allowRefusals(other); // The other tab is loaded again too, and both sync at the same time.
   await start(page, { ram: 100, owned: ['servo1'] });
   const link = await createLink(page);
   await start(other, { ram: 20 });
@@ -836,4 +880,159 @@ test('a damaged backup counts as none, and one that cannot be stored stops nothi
   await other.click('#options-close');
   await join(other, link);
   expect(JSON.parse((await backup(other))!).save.devices.dhere[0]).toBe(108);
+});
+
+/* ---------- Two tabs on one device ---------- */
+
+/** Opens the game in another tab of this device. */
+async function another(page: Page) {
+  const tab = await page.context().newPage();
+  for (const p of [page, tab]) allowRefusals(p); // One is faster than the other, which is answered with 409.
+  await connect(tab);
+  await tab.goto('/');
+  await loaded(tab);
+  return tab;
+}
+/** Has the tabs sync at the same time, and more than once. */
+async function level(...tabs: Page[]) {
+  for (const hidden of [true, false, true, false]) {
+    await Promise.all(tabs.map((p) => hide(p, hidden)));
+    for (const p of tabs) await expect(p.locator('#sync-status')).toHaveText('Synced.');
+  }
+}
+const lifetime = (page: Page) => page.evaluate(() => (window as any).game.progress.lifetime as number);
+
+test('what is earned in two tabs of a synced device is counted once', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], bonks: 40 });
+  const link = await createLink(page);
+  await start(other, { ram: 20, bonks: 5 });
+  await join(other, link);
+  const tab = await another(other);
+  let all = 108;
+  for (let i = 0; i < 3; i++) {
+    for (const [p, gb] of [[other, 5], [tab, 7], [page, 3], [other, 2]] as const) {
+      await earn(p, gb);
+      all += gb;
+      await expect.poll(() => lifetime(p)).toBeGreaterThanOrEqual(gb);
+      if (p !== page) for (const q of [other, tab]) await expect.poll(() => lifetime(q)).toBe(await lifetime(p));
+    }
+    await level(page);
+    await level(other, tab);
+    await expect.poll(() => savedRam(link)).toBe(all);
+    for (const p of [other, tab]) await expect.poll(() => lifetime(p)).toBe(all);
+  }
+  expect(await bonks(tab)).toBe(40);
+  await level(page);
+  for (const p of [page, other, tab]) {
+    await p.reload();
+    await loaded(p);
+    await expect.poll(() => lifetime(p)).toBe(all);
+  }
+  expect(await savedRam(link)).toBe(all);
+});
+
+test('while one tab saves what it takes over, others see at any moment how much is from this device', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], bonks: 40 });
+  const link = await createLink(page);
+  await start(other, { ram: 20 });
+  await join(other, link);
+  const tab = await another(other);
+  const bonk = (p: Page, times: number) => p.evaluate(async (times) => {
+    const { countBonk } = await import('/src/achievements.ts' as string);
+    for (let i = 0; i < times; i++) countBonk();
+  }, times);
+  await earn(other, 14); // Not synced yet.
+  await bonk(other, 2);
+  await earn(page, 3);
+  await bonk(page, 5);
+  await level(page);
+  await expect.poll(() => savedRam(link)).toBe(111);
+  // Each item gets to another tab on its own. Here it looks after each of them, as if only so much had arrived.
+  const steps = await other.evaluate(async () => {
+    const steps: Record<string, string | null>[] = [], names = () => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage[k]])), set = Storage.prototype.setItem;
+    steps.push(names());
+    Storage.prototype.setItem = function (key, value) { set.call(this, key, value); steps.push(names()); };
+    document.dispatchEvent(new Event('visibilitychange'));
+    const until = Date.now() + 10_000;
+    while (Date.now() < until && JSON.parse(localStorage['wafer-games.progress-2']).ram !== 117) await new Promise((done) => setTimeout(done, 20));
+    Storage.prototype.setItem = set;
+    return steps;
+  });
+  await tab.close();
+  expect(steps.length).toBeGreaterThan(3);
+  const shares = await page.evaluate(async (steps) => {
+    const [{ progress }, { achievements }, { total }] = await Promise.all(['progress', 'achievements', 'save'].map((name) => import(`/src/${name}.ts` as string)));
+    return steps.map((step) => {
+      Object.assign(localStorage, step);
+      const { device, others } = JSON.parse(step['wafer-games.sync-2']!), [ram, bonks] = total(others);
+      return [progress.share(device, ram), achievements.share(device, bonks)];
+    });
+  }, steps);
+  expect(shares).toEqual(steps.map(() => [14, 2]));
+});
+
+test('a link that is opened or left in one tab counts in the others', async ({ page, other }) => {
+  await start(page, { ram: 100, owned: ['servo1'] });
+  const link = await createLink(page);
+  await start(other, { ram: 20 });
+  const tab = await another(other);
+  await tab.click('#play-defense');
+  await tab.click('#run');
+  await expect.poll(async () => (await state(tab)).phase).toBe('ready');
+  await join(other, link);
+  await expect(tab.locator('#sync-off')).toHaveAttribute('hidden');
+  expect((await state(tab)).phase).toBe('ready'); // The run goes on.
+  await earn(tab, 6);
+  await level(tab);
+  await expect.poll(() => savedRam(link)).toBe(114);
+  await expect.poll(() => lifetime(other)).toBe(114);
+  await other.click('#open-options');
+  await other.click('#sync-leave');
+  await expect(tab.locator('#sync-off')).not.toHaveAttribute('hidden');
+  const before = requests.length;
+  await earn(tab, 1);
+  for (const p of [other, tab]) { await hide(p, true); await hide(p, false); }
+  await tab.waitForTimeout(300);
+  expect(requests).toHaveLength(before);
+  expect(await savedRam(link)).toBe(114);
+  await expect.poll(() => lifetime(other)).toBe(115);
+});
+
+test('starting over with a link is not undone by another tab, here or on the other device', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], done: ['first'], bonks: 7, score: 900 });
+  const link = await createLink(page);
+  await start(other, { ram: 3 });
+  await join(other, link);
+  const tab = await another(other);
+  await tab.click('#play-defense');
+  await tab.click('#run');
+  await earn(tab, 4);
+  await startOver(other);
+  await expect(tab.locator('#menu-score')).toHaveText('Best 0'); // It has been loaded again.
+  await loaded(tab);
+  await level(other, tab);
+  await expect.poll(() => savedRam(link)).toBe(0);
+
+  // Now on the first device, with both tabs of the second one open, and a run in one of them.
+  await earn(tab, 50);
+  await level(other, tab);
+  await level(page);
+  await expect.poll(() => lifetime(page)).toBe(50);
+  await tab.click('#play-defense');
+  await expect(tab.locator('#tree')).toBeVisible();
+  await tab.click('#run');
+  await expect.poll(async () => (await state(tab)).phase).toBe('ready');
+  await startOver(page);
+  await synced(page);
+  await level(other);
+  await expect.poll(() => lifetime(other)).toBe(0);
+  await earn(tab, 2); // In the run that began before.
+  await level(tab, other);
+  for (const p of [other, tab]) await expect.poll(() => lifetime(p)).toBe(2);
+  await expect.poll(() => savedRam(link)).toBe(2);
+  expect(JSON.parse((await backup(other))!).save.devices.dhere[0]).toBe(50);
+  expect(await era(tab)).toBe(await era(page));
 });

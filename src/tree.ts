@@ -5,7 +5,7 @@ import { write } from './formula';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
 import { storeroom } from './storeroom';
-import { $ } from './stage';
+import { $ } from './dom';
 
 /** The upgrade web shown before every run: drag to move around, pinch or scroll to zoom. */
 const panel = $('tree'), web = $('web'), world = $('world'), links = $('links'), offer = $('offer'), detail = $('detail');
@@ -118,7 +118,8 @@ function draw() {
 }
 buy.addEventListener('click', () => {
   const n = chosen;
-  if (!n || !progress.buy(n)) return;
+  if (!n) return;
+  if (!progress.buy(n)) return draw(); // The RAM has just been spent in another tab.
   sfx.buy();
   checkProgress();
   n.next.forEach((c, i) => {
@@ -224,5 +225,7 @@ export const tree = {
     panel.hidden = false;
     show([chosen ?? WEB], false);
   },
+  /** Shows what has been earned or bought in another tab. */
+  refresh() { if (!panel.hidden) draw(); },
   close() { panel.hidden = true; },
 };

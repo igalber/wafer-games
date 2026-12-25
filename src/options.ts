@@ -6,7 +6,7 @@ import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
-import { $ } from './stage';
+import { $ } from './dom';
 import { eraseLink, startOver } from './sync';
 
 /* The options in the menu: player name, volume, tips, camera, cheat codes, play statistics, starting over, and the build number. The sync has its part in sync.ts. */
@@ -29,12 +29,16 @@ function showVolume() {
   volume.style.setProperty('--at', `${percent}%`);
   $('volume-level').textContent = percent ? `${percent}%` : 'Off';
 }
-/** Puts the settings into effect, but for the camera. */
-export function applySettings() {
+/** Puts the settings into effect on this page, but for the camera. */
+export function showSettings() {
   setVolume(settings.volume);
   $('hud').classList.toggle('no-tips', settings.hideTips);
   $('menu-name').textContent = settings.name;
   $('menu-name').hidden = !settings.name;
+}
+/** To be called where they were changed: the World board hears of it too. */
+export function applySettings() {
+  showSettings();
   void updateBoard(); // The name and the flag are on it.
 }
 function judgeName(problem: string) {
@@ -52,7 +56,7 @@ function showStats() {
   stats.disabled = fixed;
   statsNote.textContent = why || STATS_NOTE;
 }
-function showSettings() {
+function fillIn() {
   name.value = settings.name;
   showFlag();
   world.checked = onBoard();
@@ -79,7 +83,7 @@ function askReset(asking: boolean) {
 /** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when a cheat is turned on or off, which ends the game that is paused. */
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
-    showSettings();
+    fillIn();
     codeStatus.textContent = '';
     code.value = '';
     showCheat();

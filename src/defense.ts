@@ -14,7 +14,9 @@ import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -88,7 +90,7 @@ let gentle = false;
 /** Seconds this run has lasted. */
 let lasted = 0;
 let shake = 0;
-const BEST_KEY = 'wafer-games.best-score-2';
+const BEST_KEY = SAVED.score.name;
 let best = readNumber(BEST_KEY);
 /** Whether the run that just ended set the best score. */
 let record = false;
@@ -159,6 +161,7 @@ function earn(base: number) {
 /** Clears the floor and sets up the robot with the upgrades bought so far. */
 function reset() {
   cancelTweens(); // Abandons every running sequence.
+  progress.renew();
   tosses.clear();
   effects.clear();
   ui.pops.replaceChildren();
@@ -279,12 +282,13 @@ function gameOver() {
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
+  best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   record = score > best && !progress.cheating;
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
   }
-  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   recordForBoard('defense', [score, wave, kills]);
   void reportResult('defense', ui.overBoard);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
@@ -531,6 +535,7 @@ if (import.meta.env.DEV) {
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, gentle, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
+      set score(n: number) { score = n; refresh(); },
     },
   });
 }

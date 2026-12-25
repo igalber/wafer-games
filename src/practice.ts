@@ -12,7 +12,9 @@ import { practiceLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 
@@ -36,7 +38,7 @@ let spent: Debris[] = [];
 const MAX_SPENT = 12;
 /** Throws that have landed, and how many of them closed a message. */
 let thrown = 0, closed = 0, streak = 0;
-const BEST_KEY = 'wafer-games.best-streak';
+const BEST_KEY = SAVED.streak.name;
 let best = 0;
 /** The entry of the current streak in the high scores. */
 let kept: ReturnType<typeof scores.keepStreak> = null;
@@ -121,8 +123,9 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     closed++;
     count('closed');
     streak++;
-    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     kept = scores.keepStreak(streak, kept);
+    best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
+    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');

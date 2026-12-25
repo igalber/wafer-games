@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { $, camera } from './stage';
+import { $ } from './dom';
+import { camera } from './stage';
 import { Zombie, type Zombies } from './zombies';
 
 /* Zombies that wander about behind the menu, and what goes on in their heads. Only scenery, on screens with room beside the menu. */

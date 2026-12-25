@@ -13,7 +13,9 @@ import { showLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -56,7 +58,7 @@ let lotRecord = false;
 const INJURY_PENALTY = 20;
 const velocity = new THREE.Vector3();
 let debris: Debris[] = [];
-const BEST_KEY = 'wafer-games.best';
+const BEST_KEY = SAVED.metres.name;
 let best = readNumber(BEST_KEY);
 const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 
@@ -226,6 +228,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     recordForBoard('olympics', [Math.round(d * 100) / 100]);
     if (d > AT.metres) award('die-shot');
   }
+  best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   const record = !victim && d > best && !progress.cheating;
   if (record) {
     best = d;

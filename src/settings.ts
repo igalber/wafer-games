@@ -1,9 +1,10 @@
 import { acceptCountry } from './countries';
 import { acceptName } from './names';
+import { keep, look, SAVED } from './storage';
 
 /* What the player sets in the options. Saved apart from the progress, so that a reset keeps it. */
 
-const KEY = 'wafer-games.options';
+const KEY = SAVED.options.name;
 /** Cameras for an upright screen; what they are is in aim.ts. */
 export const CAMERAS = ['auto', 'overview', 'tactical', 'shoulder', 'dynamic'] as const;
 export type CameraId = (typeof CAMERAS)[number];
@@ -23,9 +24,12 @@ export const settings = {
   freshTold: false,
 };
 type Settings = typeof settings;
+const DEFAULTS = { ...settings };
 const KEYS = Object.keys(settings) as (keyof Settings)[];
 /** When each was changed, for the sync; those never changed are missing. */
 let times: Partial<Record<keyof Settings, number>> = {};
+/** All fields as they were read. A later version may have saved more in another tab, and that stays. */
+let rest: Record<string, any> = {};
 
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
@@ -38,12 +42,19 @@ function take(saved: Record<string, unknown>) {
   if (typeof country === 'string') settings.country = acceptCountry(country);
   if (typeof board === 'string') settings.board = /^[\w-]{22}$/.test(board) ? board : '';
 }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...settings, times })); } catch { /* storage may be blocked */ }
-}
+const save = () => keep(KEY, { ...rest, ...settings, times: { ...Object(rest.times), ...times } });
+/** Takes over what was changed in another tab; whoever uses it has to be told, see `catchUp` in main.ts. */
+export const refreshSettings = () => look(KEY, (saved) => {
+  rest = saved;
+  Object.assign(settings, DEFAULTS);
+  take(saved);
+  times = {};
+  for (const k of KEYS) if (saved.times?.[k] > 0) times[k] = Number(saved.times[k]);
+});
 
 /** Changes one of them and saves it; whoever uses it has to be told. */
 export function change<K extends keyof Settings>(key: K, value: Settings[K]) {
+  refreshSettings();
   settings[key] = value;
   times[key] = Math.max(Date.now(), (times[key] ?? 0) + 1); // Later than before, whatever the clock says.
   save();
@@ -53,15 +64,15 @@ export function change<K extends keyof Settings>(key: K, value: Settings[K]) {
 export const boardChosen = () => !!times.board;
 
 /** All of them, each with the time it was changed, as the sync has them. */
-export const settingsNow = () => Object.fromEntries(KEYS.map((k) => [k, [settings[k], times[k] ?? 0] as [Settings[typeof k], number]]));
+export function settingsNow() {
+  refreshSettings();
+  return Object.fromEntries(KEYS.map((k) => [k, [settings[k], times[k] ?? 0] as [Settings[typeof k], number]]));
+}
 export function adoptSettings(from: Record<string, [unknown, number]>) {
+  refreshSettings();
   take(Object.fromEntries(Object.entries(from).map(([k, [value]]) => [k, value])));
   times = Object.fromEntries(KEYS.map((k) => [k, from[k]?.[1] ?? 0]));
   save();
 }
 
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
-  take(saved);
-  for (const k of KEYS) if (saved.times?.[k] > 0) times[k] = Number(saved.times[k]);
-} catch { /* blocked or damaged storage: the defaults */ }
+refreshSettings();

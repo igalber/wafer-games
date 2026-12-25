@@ -1,6 +1,6 @@
 import { drawCard, type Result } from './card';
 import { track } from './diagnostics';
-import { $ } from './stage';
+import { $ } from './dom';
 
 /* Share buttons for the menu, and the dialog that shows a result as a picture. */
 
