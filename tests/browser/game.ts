@@ -6,7 +6,7 @@ import { expect, type Page, test as base } from '@playwright/test';
 async function prepare(page: Page, graphics: boolean) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim()); });
   if (!graphics) await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
