@@ -3,7 +3,7 @@ import { type Effect, isEffect } from './cheats';
 import type { Save } from './save';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
-const KEY = 'wafer-games.progress', CHEAT = 'wafer-games.cheat';
+const KEY = 'wafer-games.progress-2', CHEAT = 'wafer-games.cheat';
 export const nodes: WebNode[] = [];
 const parents = new Map<WebNode, WebNode>();
 (function collect(n: WebNode) {
@@ -39,7 +39,6 @@ const stocked = () => STOCK_IDS.reduce((sum, id) => sum + (stock[id] ?? 0) * STO
 function load() {
   let saved: { ram?: unknown; owned?: unknown; stock?: unknown } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
-  if (!saved.stock) return; // From the first release: a tab with the old version was still open.
   ram = whole(saved.ram);
   store(saved.stock);
   if (Array.isArray(saved.owned)) own(saved.owned);
@@ -50,9 +49,11 @@ function save() {
 load();
 try { cheats = (localStorage.getItem(CHEAT) ?? '').split(',').filter(isEffect); } catch { /* storage may be blocked */ }
 
+/** What the first release has left; see fresh.ts. */
+const FIRST_KEYS = ['progress', 'achievements', 'best-score', 'scores'].map((key) => `wafer-games.${key}`);
 /** Everything the player has reached. The options and the id for the statistics stay too. The page must be reloaded after it. */
 export function wipe() {
-  for (const key of [KEY, CHEAT, 'wafer-games.achievements', 'wafer-games.best-score', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores']) {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements-2', 'wafer-games.best-score-2', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores-2', ...FIRST_KEYS]) {
     try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
   }
 }

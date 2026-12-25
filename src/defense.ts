@@ -102,7 +102,7 @@ let marked: Zombie | null = null;
 let flights: Flight[] = [];
 let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
-const BEST_KEY = 'wafer-games.best-score';
+const BEST_KEY = 'wafer-games.best-score-2';
 let best = readNumber(BEST_KEY);
 /** Whether the run that just ended set the best score. */
 let record = false;

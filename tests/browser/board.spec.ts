@@ -46,7 +46,7 @@ async function openWorld(page: Page) {
 const scored = (page: Page) => page.addInitScript(() => {
   if (sessionStorage.scored) return;
   sessionStorage.scored = 'yes';
-  localStorage['wafer-games.scores'] = JSON.stringify({ runs: [{ at: Date.now(), score: 60, wave: 1, kills: 3, ram: 3, upgrades: 0 }], throws: [{ at: Date.now(), value: 31.25 }] });
+  localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at: Date.now(), score: 60, wave: 1, kills: 3, ram: 3, upgrades: 0 }], throws: [{ at: Date.now(), value: 31.25 }] });
 });
 /** On the board already, with a result of each mode that is still to be sent. */
 async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
@@ -56,13 +56,13 @@ async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
     if (sessionStorage.given) return;
     sessionStorage.given = 'yes';
     localStorage['wafer-games.options'] = JSON.stringify({ board: key, times: { board: 5 } });
-    localStorage['wafer-games.board'] = board;
+    localStorage['wafer-games.board-2'] = board;
   }, [key, JSON.stringify({ key, profile: '', sent: {}, waiting })]);
 }
 
 for (const [done, early, title] of [['"early"', 1, 'Early Adopter'], ['"early","cog"', 2, 'Cog of the Month Award']] as const) test(`the badge of the ${title} stands next to the nickname`, async ({ page }) => {
   await connect(page);
-  await page.addInitScript((done) => { localStorage['wafer-games.achievements'] ??= `{"done":[${done}],"bonks":0}`; }, done);
+  await page.addInitScript((done) => { localStorage['wafer-games.achievements-2'] ??= `{"done":[${done}],"bonks":0}`; }, done);
   await open(page);
   await page.click('#open-options');
   await page.fill('#name', 'Dana');
@@ -262,7 +262,7 @@ test('a player of the first version of the board stays on it', async ({ page }) 
   await page.addInitScript(() => {
     const key = 'k'.repeat(22);
     localStorage['wafer-games.options'] ??= JSON.stringify({ board: key, times: { board: 5 } });
-    localStorage['wafer-games.board'] ??= JSON.stringify({ key, sent: { olympics: '["Dana","IL",[31.25],[2972,[31.25]],"2026-12"]' } });
+    localStorage['wafer-games.board-2'] ??= JSON.stringify({ key, sent: { olympics: '["Dana","IL",[31.25],[2972,[31.25]],"2026-12"]' } });
   });
   await open(page);
   await page.click('#play-olympics');
@@ -310,7 +310,7 @@ test('deleting all data erases it on the server and in the browser, or nothing h
   await page.evaluate(() => { const real = fetch; window.fetch = (url, how) => (how?.method === 'DELETE' && String(url).includes('diagnostics') ? Promise.reject(new Error('offline')) : real(url, how)); (window as any).back = () => { window.fetch = real; }; });
   await page.click('#erase-yes');
   await expect(page.locator('#erase-status')).toContainText('Not everything could be deleted');
-  expect(await page.evaluate(() => [localStorage['wafer-games.player'], !!localStorage['wafer-games.scores']])).toEqual([player, true]);
+  expect(await page.evaluate(() => [localStorage['wafer-games.player'], !!localStorage['wafer-games.scores-2']])).toEqual([player, true]);
   await page.evaluate(() => (window as any).back());
 
   await Promise.all([page.waitForEvent('load'), page.click('#erase-yes')]);
@@ -409,7 +409,7 @@ test('two devices that were both on the board keep the best of both when they ar
   await other.goto(`/${new URL(link).hash}`);
   await loaded(other);
   await other.click('#join-yes');
-  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage['wafer-games.board']).into)).toBe(KEY);
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage['wafer-games.board-2']).into)).toBe(KEY);
   expect(lines()).toEqual([31.25]);
   await other.evaluate(() => (window as any).back());
   await openWorld(other);

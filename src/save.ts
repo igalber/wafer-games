@@ -1,3 +1,5 @@
+import { TAKEN_BACK } from './badges';
+
 /* What is synced between the devices of a player, how two copies of it are put together, and how it is encrypted.
    Touches neither the page nor the network; those are in sync.ts. */
 
@@ -61,8 +63,12 @@ export const FRESH_ERA = 1000;
 export const FIRST_UPGRADES = 55;
 /** The achievements of those who owned so many of them, the best one last. */
 export const honours = (upgrades: number) => [...(upgrades >= FIRST_UPGRADES * 0.3 ? ['early'] : []), ...(upgrades >= FIRST_UPGRADES * 0.8 ? ['cog'] : [])];
-/** A save from the first release as it is in the second: only the achievements and the options are left. */
-export const renew = (s: Save) => (s.era >= FRESH_ERA ? s : clean({ era: FRESH_ERA, since: s.since, done: [...s.done, ...honours(s.owned.length)], settings: s.settings }));
+/** What is left of the achievements of a player who had so many upgrades. */
+export const keepDone = (done: string[], upgrades: number) => [...new Set([...done.filter((id) => !TAKEN_BACK.includes(id)), ...honours(upgrades)])];
+/** A save from the first release as it is in the second: nothing of Zombie attack is left. */
+export const renew = (s: Save) => (s.era >= FRESH_ERA ? s : clean({
+  era: FRESH_ERA, since: s.since, done: keepDone(s.done, s.owned.length), settings: s.settings, metres: s.metres, streak: s.streak, throws: s.throws, streaks: s.streaks,
+}));
 
 /** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. */
 export function clean(v: unknown): Save {

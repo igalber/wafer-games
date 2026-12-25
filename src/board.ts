@@ -12,7 +12,7 @@ import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE
    Leaving, in the options or here, erases the player's lines there; so does starting over. When the sync brings the lines of another device, those of this one are added to them.
    The game never waits for this: what could not be sent now goes the next time. */
 
-const KEY = 'wafer-games.board';
+const KEY = 'wafer-games.board-2';
 /** A result with the ticket of the run or lot that it is from. */
 type Played = { ticket: string; entry: Entry };
 type Told = {

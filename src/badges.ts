@@ -43,8 +43,7 @@ export type Badge = {
 };
 const circle = (r: number) => `M${12 - r} 12a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
 
-/** Also next to the nickname on the World board. */
-/** A flag in the wind. */
+/** Also next to the nickname on the World board: a flag in the wind. */
 export const EARLY = 'M6 21.5V2.5M6 4c3-1.5 5 1.5 8 .5 2-.7 3.5-.8 5-.3v9c-1.5-.5-3-.4-5 .3-3 1-5-2-8-.5';
 /** A cog with eight teeth, and a star in it. */
 export const COG = 'M10.42 4.26L10.64 1.69L13.36 1.69L13.58 4.26A7.9 7.9 0 0 1 16.36 5.41L18.33 3.75L20.25 5.67L18.59 7.64A7.9 7.9 0 0 1 19.74 10.42L22.31 10.64L22.31 13.36L19.74 13.58A7.9 7.9 0 0 1 18.59 16.36L20.25 18.33L18.33 20.25L16.36 18.59A7.9 7.9 0 0 1 13.58 19.74L13.36 22.31L10.64 22.31L10.42 19.74A7.9 7.9 0 0 1 7.64 18.59L5.67 20.25L3.75 18.33L5.41 16.36A7.9 7.9 0 0 1 4.26 13.58L1.69 13.36L1.69 10.64L4.26 10.42A7.9 7.9 0 0 1 5.41 7.64L3.75 5.67L5.67 3.75L7.64 5.41A7.9 7.9 0 0 1 10.42 4.26ZM12.00 7.40L13.23 10.30L16.37 10.58L14.00 12.65L14.70 15.72L12.00 14.10L9.30 15.72L10.00 12.65L7.63 10.58L10.77 10.30Z';
@@ -93,3 +92,8 @@ export const BADGES = [
   { id: 'wont-fix', group: 'Hidden', title: "Known Issue, Won't Fix", how: `Leave an error message open for ${AT.ignored / 60} minutes`, icon: 'M4 5h16v14H4zM4 9h16M9 12l6 5M15 12l-6 5' },
 ] as const satisfies readonly Badge[];
 export type BadgeId = (typeof BADGES)[number]['id'];
+
+/** The hidden ones of Zombie attack. */
+const HIDDEN_ZOMBIES = ['scrapped', 'queue-time', 'fly'];
+/** Those of Zombie attack, which the fresh start took back. The two for the players of the first release stay. */
+export const TAKEN_BACK: readonly string[] = BADGES.filter((b) => (b.group.startsWith('Zombie attack') && !('past' in b)) || HIDDEN_ZOMBIES.includes(b.id)).map((b) => b.id);

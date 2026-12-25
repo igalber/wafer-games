@@ -14,14 +14,14 @@ test('an upgrade from before the web was rearranged stays, and shows with the wa
 });
 
 test('damaged storage starts afresh', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wafer-games.progress', '{oops'));
+  await page.addInitScript(() => localStorage.setItem('wafer-games.progress-2', '{oops'));
   await open(page);
   expect(await progress(page)).toEqual({ ram: 0, count: 0 });
 });
 
 /* ---------- The storeroom ---------- */
 
-const saved = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.progress']));
+const saved = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.progress-2']));
 
 test('the sliders of the storeroom go up to the quota, and what is bought stays', async ({ page }) => {
   await open(page, { ram: 1000, owned: ['servo1', 'explosive1', 'laser1', 'power1'] });
@@ -97,14 +97,14 @@ test('on a small screen the storeroom is a dialog, and moves next to the web whe
 const OLD = ['servo1', 'port1', 'port2', 'port3', 'hoist1', 'hoist2', 'hoist3', 'hoist4', 'hoist5', 'auto1', 'auto2', 'servo2', 'servo3', 'servo4', 'servo5', 'servo6', 'toss1', 'toss2', 'toss3', 'toss4', 'align1', 'align2', 'align3',
   'yield1', 'yield2', 'yield3', 'arm1', 'curtain1', 'ionizer1', 'bar1', 'mat1', 'explosive1', 'blast1', 'blast2', 'explosive2', 'explosive3', 'ricochet1', 'ricochet2', 'laser1', 'laser2', 'laser3', 'cryo1', 'cryo2', 'xray1'];
 
-for (const [count, got, praise] of [[0, ['first'], ''], [11, ['first'], ''], [12, ['first'], ''], [16, ['first'], ''], [17, ['early', 'first'], 'Early Adopter award for beating 30%'], [44, ['cog', 'early', 'first'], 'Cog of the Month Award for beating 80%']] as const) {
-  test(`with the fresh start a player with ${count} upgrades starts from scratch, but for the achievements and options`, async ({ page }) => {
+for (const [count, got, praise] of [[0, ['z-max'], ''], [11, ['z-max'], ''], [12, ['z-max'], ''], [16, ['z-max'], ''], [17, ['early', 'z-max'], 'Early Adopter award for beating 30%'], [44, ['cog', 'early', 'z-max'], 'Cog of the Month Award for beating 80%']] as const) {
+  test(`with the fresh start a player with ${count} upgrades starts Zombie attack from scratch, and keeps the rest`, async ({ page }) => {
     await page.addInitScript((owned) => {
       if (sessionStorage.given) return; // The reload keeps what the game left.
       sessionStorage.given = '1';
       localStorage.clear();
       const give = {
-        achievements: '{"done":["first"],"bonks":7}', 'best-score': '5000', best: '20', 'best-streak': '4', scores: '{"throws":[{"at":5,"value":20}]}', progress: JSON.stringify({ ram: 70, owned }), options: JSON.stringify({ volume: 0.4, board: 'k'.repeat(22), times: { board: 5 } }),
+        achievements: '{"done":["first","fly","z-max"],"bonks":7}', 'best-score': '5000', best: '20', 'best-streak': '4', scores: '{"runs":[{"at":4,"score":5000,"wave":9,"kills":90,"ram":70,"upgrades":3}],"throws":[{"at":5,"value":20}]}', progress: JSON.stringify({ ram: 70, owned }), options: JSON.stringify({ volume: 0.4, board: 'k'.repeat(22), times: { board: 5 } }),
         board: JSON.stringify({ key: 'k'.repeat(22), profile: '', sent: { defense: [2900, 5000], olympics: [2900, 20] }, waiting: { defense: { ticket: 'x', entry: [1, 1, 1] } }, into: '' }),
       };
       for (const [k, v] of Object.entries(give)) localStorage[`wafer-games.${k}`] = v;
@@ -120,10 +120,15 @@ for (const [count, got, praise] of [[0, ['first'], ''], [11, ['first'], ''], [12
     expect(await progress(page)).toEqual({ ram: 0, count: 0 });
     const kept = () => page.evaluate(() => {
       const read = (k: string) => JSON.parse(localStorage[`wafer-games.${k}`] ?? 'null');
-      return { done: read('achievements').done.sort(), records: ['best-score', 'best', 'best-streak', 'scores'].map(read), volume: read('options').volume, sent: read('board').sent, waiting: read('board').waiting };
+      return { done: read('achievements-2').done.sort(), records: ['best-score-2', 'best', 'best-streak', 'scores-2'].map(read), volume: read('options').volume, sent: read('board-2').sent, waiting: read('board-2').waiting };
     });
     // Nothing better could be sent to the new World board while it remembers the old result.
-    expect(await kept()).toEqual({ done: got, records: [null, null, null, null], volume: 0.4, sent: { olympics: [2900, 20] }, waiting: {} });
+    expect(await kept()).toEqual({ done: got, records: [null, 20, 4, { runs: [], throws: [{ at: 5, value: 20 }] }], volume: 0.4, sent: { olympics: [2900, 20] }, waiting: {} });
+    // The old save stays as it was, as a backup.
+    const old = () => page.evaluate(() => ['progress', 'achievements', 'best-score', 'scores', 'board'].map((k) => localStorage[`wafer-games.${k}`]));
+    const backup = await old();
+    expect(JSON.parse(backup[0])).toEqual({ ram: 70, owned: OLD.slice(0, count) });
+    expect(JSON.parse(backup[1]).bonks).toBe(7);
     await page.reload(); // The dialog comes back until it has been closed, and the note does not.
     await loaded(page);
     await expect(page.locator('#fresh')).toBeVisible({ visible: !small });
@@ -132,6 +137,9 @@ for (const [count, got, praise] of [[0, ['first'], ''], [11, ['first'], ''], [12
     await page.click('#play-defense');
     await expect(page.locator('#tree')).toBeHidden(); // As in a very first run.
     await page.evaluate(() => (window as any).game.progress.earn(50));
+    expect(await old()).toEqual(backup);
+    // A tab with the old version is still open, and earns something there.
+    await page.evaluate(() => { localStorage['wafer-games.progress'] = '{"ram":999,"owned":["servo1"]}'; });
     await page.reload();
     await loaded(page);
     await expect(page.locator('#fresh')).toBeHidden();

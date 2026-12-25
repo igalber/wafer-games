@@ -57,14 +57,15 @@ test('a fresh start keeps the achievements of every device, and a reset after it
   expect(clean({ era: 1, since: 9 }).since).toBe(1);
 });
 
-test('a save from the first release keeps the achievements and the options, whichever device brings it', () => {
+test('a save from the first release keeps all but Zombie attack, whichever device brings it', () => {
   const upgrades = (n: number) => Array.from({ length: n }, (_, i) => `servo${i}`);
-  const old = save({ era: 3, since: 1, devices: { dphone: [9000, 900] }, owned: upgrades(44), done: ['first'], score: 9000, runs: [[1, 9000, 20, 300, 900, 44]], settings: { volume: [0.5, 20] } });
-  expect(renew(old)).toEqual(save({ era: FRESH_ERA, since: 1, done: ['cog', 'early', 'first'], settings: { volume: [0.5, 20] } }));
+  const old = save({ era: 3, since: 1, devices: { dphone: [9000, 900] }, owned: upgrades(44), done: ['ehs', 'first', 'fly', 'z-max'], score: 9000, metres: 31, streak: 6, runs: [[1, 9000, 20, 300, 900, 44]], throws: [[2, 31]], streaks: [[3, 6]], settings: { volume: [0.5, 20] } });
+  const others = { metres: 31, streak: 6, throws: [[2, 31]], streaks: [[3, 6]] } satisfies Partial<Save>;
+  expect(renew(old)).toEqual(save({ era: FRESH_ERA, since: 1, done: ['cog', 'early', 'ehs', 'z-max'], ...others, settings: { volume: [0.5, 20] } }));
   expect(renew(renew(old))).toEqual(renew(old));
   // A device that had begun the fresh start by itself, and has played since, loses nothing.
   const played = save({ era: FRESH_ERA, since: 3, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['edge'] });
-  expect(merge(played, renew(old))).toEqual(save({ era: FRESH_ERA, since: 1, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['cog', 'early', 'edge', 'first'], settings: { volume: [0.5, 20] } }));
+  expect(merge(played, renew(old))).toEqual(save({ era: FRESH_ERA, since: 1, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['cog', 'early', 'edge', 'ehs', 'z-max'], ...others, settings: { volume: [0.5, 20] } }));
   for (const [n, got] of [[16, []], [17, ['early']], [43, ['early']], [44, ['early', 'cog']], [55, ['early', 'cog']]] as const) expect(honours(n), String(n)).toEqual(got);
 });
 

@@ -48,7 +48,7 @@ function draw(s: Record<string, Row[]>) {
   for (const [name, text] of [
     ['Players', whole(total.players)], ['New players', whole(total.fresh)], ['Came back another day', whole(total.returned)],
     ['Visits', whole(total.visits)], ['Time played', span(s.modes.reduce((sum, m) => sum + m.seconds, 0))], ['Average load', `${(total.load ?? 0).toFixed(1)} s`],
-    ['Best score', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
+    ['Best score since the fresh start', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
     ['Wafers tossed', whole(tossed)], ['Zombies bonked', whole(counts.bonked)], ['Workers hit', whole(counts.injured)],
   ]) {
     const div = element('div');
@@ -67,13 +67,14 @@ function draw(s: Record<string, Row[]>) {
   stats.replaceChildren(tiles,
     section('Modes', 'Players, times started, time played', s.modes.map((m) => [MODES[m.mode] ?? m.mode, m.players, `${whole(m.players)} · ${whole(m.plays)}× · ${span(m.seconds)}`])),
     section('Players per day', 'Days in UTC', s.days.map((d) => [d.day, d.players, whole(d.players)])),
-    section('Zombie attack: where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies. Runs that ended there, and their average time`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, `${whole(w.runs)} · ${span(w.seconds)}`])),
-    section('Zombie attack: length of a run', 'Finished runs, without pauses', s.lengths.map((l) => [l.minutes ? `From ${l.minutes} min` : 'Under 1 min', l.runs, `${whole(l.runs)} · ${share(l.runs, runs.runs)}`])),
-    section('Zombie attack: time to progress', 'Average time in finished runs until each was reached, and players who did', [...milestones('wave', (n) => `Wave ${n}`), ...milestones('upgrades', (n) => `${n} ${n === '1' ? 'upgrade' : 'upgrades'}`)]),
-    section('Zombie attack: weapons used', 'Times fired, players who fired it, players who own it', WEAPONS.map((w) => [TRACKS[w].name, weapons[w] ?? 0, `${whole(weapons[w])}× · ${whole(weapons[`${w}_players`])} of ${whole(s.upgrades.find((u) => u.id === `${w}1`)?.players)}`])),
+    // The four on how runs go and the upgrades count only what was played since the fresh start; see SINCE in the function.
+    section('Zombie attack: where runs end', `Since the fresh start: ${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies. Runs that ended there, and their average time`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, `${whole(w.runs)} · ${span(w.seconds)}`])),
+    section('Zombie attack: length of a run', 'Finished runs since the fresh start, without pauses', s.lengths.map((l) => [l.minutes ? `From ${l.minutes} min` : 'Under 1 min', l.runs, `${whole(l.runs)} · ${share(l.runs, runs.runs)}`])),
+    section('Zombie attack: time to progress', 'Average time in finished runs since the fresh start until each was reached, and players who did', [...milestones('wave', (n) => `Wave ${n}`), ...milestones('upgrades', (n) => `${n} ${n === '1' ? 'upgrade' : 'upgrades'}`)]),
+    section('Zombie attack: weapons used', 'Since the fresh start: times fired, players who fired it, players who own it', WEAPONS.map((w) => [TRACKS[w].name, weapons[w] ?? 0, `${whole(weapons[w])}× · ${whole(weapons[`${w}_players`])} of ${whole(s.upgrades.find((u) => u.id === `${w}1`)?.players)}`])),
     section('Wafers tossed', 'By type, in all modes', wafers.map(({ name, n }) => [name, n, `${whole(n)} · ${share(n, tossed)}`])),
     section('Achievements', 'Players who have earned each', reached(BADGES.map((b) => ({ id: b.id, name: b.title })), s.badges)),
-    section('Upgrades', 'Players who have unlocked each', reached(upgrades, s.upgrades)),
+    section('Upgrades', 'Players who have unlocked each since the fresh start', reached(upgrades, s.upgrades)),
     section('Olympics and Practice', 'Totals and averages', [
       ['Olympics: lots finished', 0, whole(lots.lots)], ['Olympics: longest throw of a lot', 0, `${(lots.best ?? 0).toFixed(1)} m`], ['Olympics: injured in a lot', 0, (lots.injured ?? 0).toFixed(1)],
       ['Practice: throws', 0, whole(practice.thrown)], ['Practice: accuracy', 0, share(practice.closed ?? 0, practice.thrown ?? 0)],

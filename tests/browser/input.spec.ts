@@ -55,7 +55,7 @@ for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgra
         n.next.forEach((o: any) => walk(o, to));
       };
       walk(WEB, []);
-      localStorage['wafer-games.progress'] = JSON.stringify({ ram: 0, owned: [...new Set(owned)], stock: {} });
+      localStorage['wafer-games.progress-2'] = JSON.stringify({ ram: 0, owned: [...new Set(owned)], stock: {} });
     }, ALL);
     await page.reload();
     await ready(page);

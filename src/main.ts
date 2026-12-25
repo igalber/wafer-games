@@ -10,6 +10,7 @@ import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { RELEASE } from './world';
 import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
 
@@ -24,7 +25,7 @@ const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === prac
 
 /** What has been reached so far, on the menu. */
 function showRecords() {
-  $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score')}`;
+  $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score-2')}`;
   $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
   $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
   achievements.count();
@@ -86,16 +87,17 @@ function modeText() {
 reportButton($('open-tfs'), () => [
   `Build: ${BUILD}`,
   `Mode: ${playing ? modeText() : 'not started'}`,
-  `Best: ${readNumber('wafer-games.best-score')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
+  `Best: ${readNumber('wafer-games.best-score-2')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
   `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', cheating' : ''}`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
 ].join('\n'));
 
 describe(() => ({
+  release: RELEASE,
   badges: achievements.earned,
   upgrades: progress.bought,
-  score: readNumber('wafer-games.best-score'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
+  score: readNumber('wafer-games.best-score-2'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
 }));
 // The last event that a phone reliably gives before the page is closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });

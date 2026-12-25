@@ -7,7 +7,7 @@ export { AT };
 
 /* Which achievements have been earned, the toast for a new one, and the list of them all. */
 
-const KEY = 'wafer-games.achievements';
+const KEY = 'wafer-games.achievements-2';
 const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
@@ -133,6 +133,6 @@ dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes
 
 load();
 // What was achieved before there were achievements, as far as it was saved.
-if (readNumber('wafer-games.best-score') > 0) award('first', true);
+if (readNumber('wafer-games.best-score-2') > 0) award('first', true);
 if (readNumber('wafer-games.best') > AT.metres) award('die-shot', true);
 checkProgress(true);

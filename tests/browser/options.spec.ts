@@ -185,10 +185,10 @@ test('a cheat code unlocks every upgrade, and nothing that is reached with it co
   await expect(page.locator('#over-ram')).toHaveText('Cheating, so nothing was saved');
   await expect(page.locator('#over-text')).toContainText(`Score: ${end.score}`);
   await expect(page.locator('.toast')).toHaveCount(0);
-  expect(JSON.parse((await saved(page, 'progress'))!)).toEqual({ ram: 5, owned: ['servo1'], stock: {} });
-  expect(await saved(page, 'best-score')).toBeUndefined();
-  expect(await saved(page, 'achievements')).toBeUndefined();
-  expect(await saved(page, 'scores')).toBeUndefined();
+  expect(JSON.parse((await saved(page, 'progress-2'))!)).toEqual({ ram: 5, owned: ['servo1'], stock: {} });
+  expect(await saved(page, 'best-score-2')).toBeUndefined();
+  expect(await saved(page, 'achievements-2')).toBeUndefined();
+  expect(await saved(page, 'scores-2')).toBeUndefined();
 
   await page.click('#pause');
   await page.click('#open-badges');
@@ -221,7 +221,7 @@ test('cheats add up: a later first wave, and a robot that zombies cannot stop', 
   // Nobody throws anything, and still the wave with its boss is over in the end.
   for (let i = 0; i < 20 && (await state(page)).phase !== 'over' && await page.locator('#wave').textContent() === '10'; i++) await pass(page, 'game', 20);
   await expect(page.locator('#wave')).toHaveText('11');
-  expect(JSON.parse((await saved(page, 'progress'))!)).toEqual({ ram: 5, owned: ['servo1'], stock: {} });
+  expect(JSON.parse((await saved(page, 'progress-2'))!)).toEqual({ ram: 5, owned: ['servo1'], stock: {} });
 
   await page.click('#pause');
   await page.click('#open-options');
@@ -256,14 +256,14 @@ test('records of Olympics and Practice are locked while cheating', async ({ page
     await pass(page, 'practice', 1.5);
   }
   expect((await page.evaluate(() => (window as any).practice.state)).closed).toBeGreaterThan(0);
-  for (const key of ['best', 'best-streak', 'achievements', 'scores']) expect(await saved(page, key), key).toBeUndefined();
+  for (const key of ['best', 'best-streak', 'achievements-2', 'scores-2']) expect(await saved(page, key), key).toBeUndefined();
 });
 
 test('starting over erases what was reached, after a question, and keeps the options', async ({ page }) => {
   await open(page);
   await save(page, {
-    progress: { ram: 300, owned: ['servo1'] }, achievements: { done: ['first'], bonks: 7 }, cheat: 'upgrades',
-    'best-score': '900', best: '41.5', 'best-streak': '6', scores: { runs: [{ at: 1, score: 900, wave: 4, kills: 7, ram: 9, upgrades: 1 }] }, options: { volume: 0.5, hideTips: true, camera: 'tactical' },
+    progress: { ram: 70, owned: ['laser1'] }, 'progress-2': { ram: 300, owned: ['servo1'] }, 'achievements-2': { done: ['first'], bonks: 7 }, cheat: 'upgrades',
+    'best-score-2': '900', best: '41.5', 'best-streak': '6', 'scores-2': { runs: [{ at: 1, score: 900, wave: 4, kills: 7, ram: 9, upgrades: 1 }] }, options: { volume: 0.5, hideTips: true, camera: 'tactical' },
   });
   await page.reload();
   await loaded(page);
@@ -271,14 +271,14 @@ test('starting over erases what was reached, after a question, and keeps the opt
   await page.click('#reset');
   await page.click('#reset-no');
   await expect(page.locator('#reset')).toBeVisible();
-  expect(await saved(page, 'best-score')).toBe('900');
+  expect(await saved(page, 'best-score-2')).toBe('900');
   await page.click('#reset');
   await Promise.all([page.waitForEvent('load'), page.click('#reset-yes')]);
   await loaded(page);
   for (const id of ['#menu-score', '#menu-streak']) await expect(page.locator(id)).toHaveText(/ 0$/);
   await expect(page.locator('#menu-far')).toHaveText('Best 0.0 m');
   await expect(page.locator('#badge-count')).toContainText('0 of');
-  for (const key of ['progress', 'cheat', 'achievements', 'best-score', 'best', 'best-streak', 'scores']) expect(await saved(page, key), key).toBeUndefined();
+  for (const key of ['progress', 'progress-2', 'cheat', 'achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2']) expect(await saved(page, key), key).toBeUndefined();
   await page.click('#open-options');
   await expect(page.locator('#volume')).toHaveValue('50');
   await expect(page.locator('#hide-tips')).toBeChecked();

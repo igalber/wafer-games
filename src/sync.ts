@@ -13,8 +13,8 @@ import { $, readNumber, saveNumber } from './stage';
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
-const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
+const KEY = 'wafer-games.sync-2', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
+const RECORDS = { score: 'wafer-games.best-score-2', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
 
@@ -41,7 +41,7 @@ function setLink(next: Link | null) {
     if (next) {
       localStorage.setItem(KEY, JSON.stringify(next));
       localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
-    } else localStorage.removeItem(KEY);
+    } else for (const key of [KEY, 'wafer-games.sync']) localStorage.removeItem(key); // Also the one of the first release.
   } catch { /* storage may be blocked: synced until the page is closed */ }
 }
 function cached(key: string) {

@@ -45,7 +45,7 @@ async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, sc
     if (sessionStorage.given) return; // A reload keeps what the game saved, or erased.
     sessionStorage.given = 'yes';
     for (const [key, value] of Object.entries(items)) localStorage[`wafer-games.${key}`] = value;
-  }, { progress: JSON.stringify({ ram, owned, stock: {} }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres), ...(scores && { scores: JSON.stringify(scores) }) });
+  }, { 'progress-2': JSON.stringify({ ram, owned, stock: {} }), 'achievements-2': JSON.stringify({ done, bonks }), 'best-score-2': String(score), best: String(metres), ...(scores && { 'scores-2': JSON.stringify(scores) }) });
   await page.goto(address);
   await loaded(page);
 }
@@ -64,7 +64,7 @@ const progress = (page: Page) => page.evaluate(() => {
   const p = (window as any).game.progress;
   return { ram: p.ram as number, owned: [...p.bought].sort() as string[] };
 });
-const bonks = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).bonks as number);
+const bonks = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2']).bonks as number);
 const earn = (page: Page, gb: number) => page.evaluate((gb) => (window as any).game.progress.earn(gb), gb);
 /** As when the player goes to another app, and comes back after some minutes. */
 const hide = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
@@ -227,7 +227,7 @@ test('starting over on one device starts all of them over', async ({ page, other
 for (const upgrades of [44, 5]) test(`linked devices with ${upgrades} old upgrades make the fresh start one after the other, are told of it once, and lose nothing played since`, async ({ page, other }) => {
   await start(page, { ram: 100, owned: ['servo1'], done: ['first'], score: 900 });
   const link = await createLink(page);
-  await start(other, { done: ['edge'] }, link);
+  await start(other, { done: ['z-max'] }, link);
   await other.click('#join-yes');
   await expect(other.locator('#menu-score')).toHaveText('Best 900');
   // Both, and what the server has, as the first release left them.
@@ -236,18 +236,19 @@ for (const upgrades of [44, 5]) test(`linked devices with ${upgrades} old upgrad
   const old = (device: Page) => device.evaluate(async ([key, upgrades]) => {
     const { clean, keysOf, seal } = await import(/* @vite-ignore */ String('/src/save.ts'));
     window.stop();
-    const l = JSON.parse(localStorage['wafer-games.sync']);
+    const l = JSON.parse(localStorage['wafer-games.sync-2']);
     localStorage['wafer-games.sync'] = JSON.stringify({ ...l, era: 2, since: 0 });
     localStorage['wafer-games.progress'] = JSON.stringify({ ram: 100, owned: ['servo1'] });
+    localStorage['wafer-games.achievements'] = localStorage['wafer-games.achievements-2'];
     sessionStorage.old = '1';
-    return seal(await keysOf(key), clean({ era: 2, since: 0, devices: { dold: [108, 5] }, owned: Array.from({ length: upgrades }, (_, i) => `u${i}`), done: ['first', 'edge'], score: 900 })) as Promise<string>;
+    return seal(await keysOf(key), clean({ era: 2, since: 0, devices: { dold: [108, 5] }, owned: Array.from({ length: upgrades }, (_, i) => `u${i}`), done: ['first', 'z-max'], score: 900 })) as Promise<string>;
   }, [link.slice(-22), upgrades] as const);
-  const forget = (device: Page) => device.addInitScript(() => { if (sessionStorage.old === '1') { sessionStorage.old = '2'; localStorage.removeItem('wafer-games.fresh-start'); } });
+  const forget = (device: Page) => device.addInitScript(() => { if (sessionStorage.old === '1') { sessionStorage.old = '2'; for (const key of Object.keys(localStorage)) if (key.endsWith('-2') || key.endsWith('fresh-start')) localStorage.removeItem(key); } });
   const data = await old(page);
   await old(other);
   db.sqlite.prepare('UPDATE saves SET data = ?, version = version + 1 WHERE id = ?').run(data, id);
   for (const device of [page, other]) await forget(device);
-  const dialog = '#fresh', note = '#fresh-note', done = upgrades === 44 ? ['cog', 'early', 'edge', 'first'] : ['edge', 'first'];
+  const dialog = '#fresh', note = '#fresh-note', done = upgrades === 44 ? ['cog', 'early', 'z-max'] : ['z-max'];
   // Without the server a device cannot know whether another one has told it already.
   for (const device of [page, other]) allowRefusals(device);
   broken = 500;
@@ -279,7 +280,7 @@ for (const upgrades of [44, 5]) test(`linked devices with ${upgrades} old upgrad
     await device.waitForTimeout(500);
     for (const what of [dialog, note]) await expect(device.locator(what)).toBeHidden();
   }
-  for (const device of [page, other]) expect(await device.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).done.sort())).toEqual(done);
+  for (const device of [page, other]) expect(await device.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2']).done.sort())).toEqual(done);
 });
 
 test('a deleted link opens nothing, and the devices keep their progress', async ({ page, other }) => {
@@ -462,7 +463,7 @@ test('the link goes to the share sheet on a phone, and is never counted as shari
 });
 
 test('high scores and finished runs reach the other device, once, and starting over erases them there too', async ({ page, other }) => {
-  const lists = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.scores'] ?? '{}'));
+  const lists = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.scores-2'] ?? '{}'));
   const run = (at: number, score: number) => ({ at, score, wave: 5, kills: 30, ram: 90, upgrades: 2 });
   // More runs than a save holds. The newest are also the best, so only 14 of them go along with the two of the other device.
   const old = Array.from({ length: 40 }, (_, i) => run(1000 + i, 1 + i));

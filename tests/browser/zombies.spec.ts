@@ -187,7 +187,7 @@ test('a wafer to the head scores double, says so, and earns its achievement', as
     const pop = document.querySelector('#pops i')!;
     return { score: g.state.score - score, ram: g.state.earned - earned, text: pop.textContent, marked: pop.classList.contains('headshot') };
   }, loft);
-  const badges = () => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.achievements') ?? '{}').done as string[]);
+  const badges = () => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.achievements-2') ?? '{}').done as string[]);
   const body = await toss(0.5);
   expect(await badges()).not.toContain('headshot');
   const head = await toss(1);
@@ -357,7 +357,7 @@ test('with the target lock every toss is a headshot with twice the damage, but n
   expect(seen.walker.kills).toBe(1);
   expect(seen.lost).toBe(2);
   expect(seen.rest).toBe(2); // One wave later; it takes 3.
-  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements'] ?? '{}').done ?? [])).not.toContain('headshot');
+  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2'] ?? '{}').done ?? [])).not.toContain('headshot');
 });
 
 test('Kill All works once in a run, the scanner every few waves, and the others as often as there are supplies', async ({ page }) => {
