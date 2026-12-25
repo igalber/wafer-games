@@ -107,6 +107,7 @@ test.describe('on a phone', () => {
   test('the FOUP buttons stay at the top, without the keys', async ({ page }) => {
     await begin(page);
     await page.keyboard.press('Escape');
+    await expect(page.locator('#lots')).toBeVisible(); // Drawn with the next frame.
     const lots = await box(page, '#lots');
     expect(lots.y + lots.height).toBeLessThan(844 / 2);
     await expect(page.locator('kbd:visible')).toHaveCount(0);
