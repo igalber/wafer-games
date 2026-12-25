@@ -3,7 +3,8 @@ import { groundAt, MAX_YAW } from './aim';
 import { sfx } from './audio';
 import { LASER } from './balance';
 import { ICONS } from './icons';
-import { $, camera, canvas, castFrom, markKey } from './stage';
+import { $, markKey } from './dom';
+import { camera, canvas, castFrom } from './stage';
 import type { Weapons } from './weapons';
 import { bearing, type Zombie, type Zombies } from './zombies';
 

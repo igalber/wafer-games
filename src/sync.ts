@@ -8,7 +8,8 @@ import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, rene
 import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { shareButtons, SITE_URL } from './share';
-import { $, readNumber, saveNumber } from './stage';
+import { $ } from './dom';
+import { readNumber, saveNumber } from './storage';
 
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */

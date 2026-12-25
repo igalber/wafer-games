@@ -12,7 +12,9 @@ import { practiceLot } from './lots';
 import { Traffic } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, saveNumber } from './storage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 

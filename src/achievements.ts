@@ -1,7 +1,8 @@
 import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
 import { gb, nodes, progress } from './progress';
-import { $, readNumber } from './stage';
+import { $ } from './dom';
+import { readNumber } from './storage';
 
 export { AT };
 

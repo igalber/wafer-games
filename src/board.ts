@@ -4,7 +4,7 @@ import { flagOf } from './countries';
 import { newKey } from './save';
 import { progress } from './progress';
 import { boardChosen, change, settings } from './settings';
-import { $ } from './stage';
+import { $ } from './dom';
 import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.

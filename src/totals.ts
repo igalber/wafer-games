@@ -1,5 +1,5 @@
 import { played, real } from './diagnostics';
-import { $ } from './stage';
+import { $ } from './dom';
 
 /* The two counters on the menu: wafers shattered and zombies bonked by all players, from functions/api/totals.ts. */
 

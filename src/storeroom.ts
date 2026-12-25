@@ -4,7 +4,7 @@ import { SHOTS, STOCK, STOCK_IDS, type StockId, type SupplyId, TRACKS } from './
 import { write } from './formula';
 import { ICONS } from './icons';
 import { gb, progress } from './progress';
-import { $ } from './stage';
+import { $ } from './dom';
 
 /* The storeroom, next to the upgrades on a large screen and in a dialog on others: FOUPs of special wafers and supplies for the weapons, bought before a run and kept. What they cost and how many there may be is in `STOCK`. */
 

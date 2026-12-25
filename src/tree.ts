@@ -5,7 +5,7 @@ import { write } from './formula';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
 import { storeroom } from './storeroom';
-import { $ } from './stage';
+import { $ } from './dom';
 
 /** The upgrade web shown before every run: drag to move around, pinch or scroll to zoom. */
 const panel = $('tree'), web = $('web'), world = $('world'), links = $('links'), offer = $('offer'), detail = $('detail');

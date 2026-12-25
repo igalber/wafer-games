@@ -1,7 +1,8 @@
 import { element } from './achievements';
 import { gb, progress } from './progress';
 import { type MarkRow, type RunRow, type Save, TOP } from './save';
-import { $, readNumber } from './stage';
+import { $ } from './dom';
+import { readNumber } from './storage';
 
 /* What the player has reached: every finished run of Zombie attack, the best throws and the best streaks; and the dialog that lists them. */
 

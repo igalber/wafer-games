@@ -6,7 +6,7 @@ import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
-import { $ } from './stage';
+import { $ } from './dom';
 import { eraseLink, startOver } from './sync';
 
 /* The options in the menu: player name, volume, tips, camera, cheat codes, play statistics, starting over, and the build number. The sync has its part in sync.ts. */
