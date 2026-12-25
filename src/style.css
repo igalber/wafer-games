@@ -118,6 +118,13 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #killall svg { display: block; width: 78px; margin: 0 auto 2px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 #killall b { position: static; transform: none; font: 700 15px/1.3 Consolas, Menlo, monospace; letter-spacing: 0; -webkit-text-stroke: 0; }
 #killall:disabled { background: #7d8b96; }
+#emo { left: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 192px); --c: #c4161c; }
+#lock { right: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 296px); --c: #1f8a4c; rotate: 5deg; }
+/* While it lasts. */
+.weapon.running { --ring: var(--yellow); color: #fff; }
+/* How often it can still be used, or until when it cannot. */
+.weapon em { position: absolute; right: -8px; top: -8px; min-width: 24px; padding: 3px 5px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-style: normal; font-size: 14px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.weapon em:empty { display: none; }
 
 /* ---------- Pages: the menu, the results and the dialogs ---------- */
 
@@ -129,7 +136,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
 /* The long ones keep the title and Close in view. */
-:is(#badges, #options, #scores) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
+:is(#badges, #options, #scores, #stock) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
 .board-note { font-weight: 700; }
 .board-note:empty { display: none; }
 #over-ram { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -224,9 +231,12 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #badges li progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--red); }
 .badge { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 3px solid #6b5a2c; border-radius: 50%; color: #5a4a20; }
 .done .badge { border-color: var(--ink); background: var(--red); color: #fff; }
+#badges [data-id=cog].done .badge { background: var(--yellow); color: var(--ink); }
 .badge svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#badges :is([data-id=early], [data-id=cog]) .badge svg { width: 32px; height: 32px; stroke-width: 1.1; }
 #toasts { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 52px); right: 16px; }
 .toast { display: flex; align-items: center; gap: 12px; width: 330px; max-width: calc(100vw - 24px); padding: 10px 14px; border: 4px solid var(--ink); border-radius: 6px; background: var(--dots), var(--yellow); color: var(--ink); box-shadow: 5px 5px 0 var(--ink); animation: toast 4.5s ease-out forwards; }
+#fresh-note { animation-duration: 9s; }
 .toast span { display: block; font-size: 13px; font-weight: 700; color: #8c0d15; }
 .toast b { display: block; font: 400 24px/1 var(--shout); letter-spacing: 0.03em; }
 .toast p { margin: 2px 0 0; font-size: 14px; line-height: 1.3; }
@@ -265,7 +275,6 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .entry { display: flex; gap: 8px; margin-top: 6px; }
 .entry .corner { flex: none; }
 #options :is(#code, #name, #sync-link) { flex: 1; width: 0; min-height: 44px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; }
-#code { text-transform: uppercase; }
 :is(#name, #sync-link)::placeholder { color: #5b6872; font-weight: 500; }
 /* The list lies unseen over the flag, as no system shows a flag in the closed list alike. */
 .country { position: relative; flex: none; width: 62px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
@@ -362,6 +371,61 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #buy { flex: none; width: 124px; min-height: 56px; padding: 4px 8px; border: 4px solid var(--ink); border-radius: 8px; background: #3ddc6a; font: 400 20px/1 var(--shout); letter-spacing: 0.01em; text-wrap: balance; box-shadow: 3px 3px 0 var(--ink); }
 #buy:disabled { background: #c6d0d6; box-shadow: none; cursor: default; }
 
+#go { display: flex; gap: 10px; }
+#go button { flex: 1; margin: 0; min-width: 0; }
+/* The way in: a door with hazard stripes. */
+#run { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
+#run span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); }
+
+/* ---------- The storeroom, and the news of the fresh start ---------- */
+
+#stock { width: min(620px, calc(100% - 24px)); }
+#stock-body p { margin: 14px 0 0; font-size: 15px; line-height: 1.35; }
+#stock-body #stock-ram { font: 400 30px/1 var(--shout); letter-spacing: 0.02em; }
+#stock-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+#stock-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 4px solid var(--ink); border-radius: 4px; background: #fff; }
+#stock-list svg { flex: none; width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#stock-list li div { flex: 1; min-width: 0; }
+#stock-list li b { font: 400 24px/1 var(--shout); letter-spacing: 0.03em; }
+#stock-list .owned { float: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#stock-list li p { margin: 2px 0 0; font-size: 14px; }
+#stock-list button { flex: none; width: 78px; min-height: 52px; padding: 4px; border: 4px solid var(--ink); border-radius: 8px; background: #3ddc6a; color: var(--ink); font: 400 22px/1 var(--shout); box-shadow: 3px 3px 0 var(--ink); }
+#stock-list button:disabled { background: #c6d0d6; box-shadow: none; cursor: default; }
+#stock-list small { display: block; margin-top: 2px; font: 700 12px/1 Rubik, sans-serif; white-space: nowrap; }
+/* Red: owned. Striped: what the button would add. The whole width is the quota. */
+#stock-list input { --thumb: 24px; --at: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--own)); --end: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--to)); display: block; width: 100%; height: 30px; margin: 2px 0 0; appearance: none; background: none; cursor: pointer; }
+#stock-list input::-webkit-slider-runnable-track { height: 14px; border: 3px solid var(--ink); border-radius: 7px; background: linear-gradient(90deg, var(--red) var(--at), #0000 0), linear-gradient(90deg, #0000 var(--end), #dfe6ea 0), repeating-linear-gradient(-45deg, #3ddc6a 0 5px, #fff 5px 9px); }
+#stock-list input::-moz-range-track { height: 8px; border: 3px solid var(--ink); border-radius: 7px; background: linear-gradient(90deg, var(--red) var(--at), #0000 0), linear-gradient(90deg, #0000 var(--end), #dfe6ea 0), repeating-linear-gradient(-45deg, #3ddc6a 0 5px, #fff 5px 9px); }
+#stock-list input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -8px; border: 4px solid var(--ink); border-radius: 50%; background: var(--yellow); }
+#stock-list input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 4px solid var(--ink); border-radius: 50%; background: var(--yellow); }
+#stock-list input:disabled { cursor: default; }
+#stock-list input:disabled::-webkit-slider-thumb { background: #c6d0d6; }
+#stock-list input:disabled::-moz-range-thumb { background: #c6d0d6; }
+/* A large screen has room for it next to the web; the width is also in storeroom.ts. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  #tree:has(#shelf:not([hidden])) { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 430px; }
+  #shelf:not([hidden]) { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; align-self: start; max-height: calc(100% - 92px); --focus: var(--ink); margin: 76px 16px 16px 0; padding: 12px; min-height: 0; overflow-y: auto; border: 5px solid var(--ink); border-radius: 6px; background: var(--dots), var(--yellow); color: var(--ink); }
+  #shelf h2 { margin: 0; font: 400 34px/1 var(--shout); letter-spacing: 0.02em; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+  #shelf #stock-body > p:first-child { margin-top: 8px; font-size: 13px; }
+  #shelf #stock-ram { display: none; }
+  #shelf #stock-list { gap: 4px; margin-top: 6px; }
+  #shelf #stock-list li { gap: 10px; padding: 1px 8px; border-width: 3px; }
+  #shelf #stock-list b { font-size: 20px; }
+  #shelf #stock-list .owned { font-size: 14px; }
+  #shelf #stock-list li p { margin: 0; font-size: 12px; line-height: 1.2; }
+  #shelf #stock-list svg { width: 26px; height: 26px; }
+  #shelf #stock-list button { min-height: 48px; border-width: 3px; font-size: 20px; }
+  #shelf #stock-list input { --thumb: 20px; height: 22px; margin: 0; }
+  #shelf #stock-list input::-webkit-slider-runnable-track { height: 12px; }
+  #shelf #stock-list input::-webkit-slider-thumb { margin-top: -7px; border-width: 3px; }
+}
+/* See formula.ts. */
+b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
+.formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
+.pin { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
+.pin.cog { background: var(--yellow); color: var(--ink); }
+.pin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
 /* ---------- Motion ---------- */
 
 @keyframes pop { from { opacity: 1; margin-top: 0; } 60% { opacity: 1; } to { opacity: 0; margin-top: -56px; } }
@@ -390,6 +454,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
   #tally svg { width: 46px; height: 46px; margin-top: -4px; }
   #tally span { font-size: 13px; letter-spacing: 0.02em; }
   .corner { padding: 0 10px; }
+  #run { font-size: 24px; }
+  #stock-list svg { display: none; }
+  #stock-list li b { font-size: 21px; letter-spacing: 0; }
   #hud-olympics .stats { gap: 10px; }
   #hud-olympics .stats span { font-size: 13px; }
   #hud-olympics .stats b { font-size: 25px; }
@@ -412,19 +479,27 @@ button { color: inherit; font: inherit; cursor: pointer; }
 /* Kill All goes between the laser and the X-ray. */
 @media (max-width: 700px) and (min-aspect-ratio: 4/5) {
   #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); }
+  #emo { left: 112px; bottom: max(24px, env(safe-area-inset-bottom)); }
+  #lock { right: 112px; bottom: max(24px, env(safe-area-inset-bottom)); }
   #hint { bottom: 124px; }
   #hud:has(#litho:not([hidden]), #cryo:not([hidden])) #hint { bottom: 216px; }
 }
 /* Upright: the weapons share one row at the bottom, so that the robot can stand right above it. `aim.ts` counts on these heights. */
 @media (max-aspect-ratio: 4/5) {
   #hud { --low: max(24px, env(safe-area-inset-bottom)); --w: min(84px, (100vw - 134px) / 4); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  .weapon, #cryo, #litho, #killall { bottom: var(--low); }
-  .weapon { width: var(--w); height: var(--w); margin: 0; box-shadow: 0 0 0 2px var(--ring, #fff), 0 0 0 4px var(--ink); }
+  #weapons { position: absolute; left: 10px; right: 10px; bottom: var(--low); display: flex; justify-content: center; align-items: end; gap: 7px; }
+  #weapons .weapon { position: relative; left: auto; right: auto; bottom: auto; }
+  .weapon { flex: 0 1 var(--w); min-width: 0; height: auto; aspect-ratio: 1; margin: 0; box-shadow: 0 0 0 2px var(--ring, #fff), 0 0 0 4px var(--ink); }
   .weapon .ico { width: 32px; height: 32px; }
   .weapon b { font-size: 19px; }
-  #cryo { left: calc(22px + var(--w)); }
-  #litho { right: calc(22px + var(--w)); }
-  #killall { right: calc(50% - 39px); width: 78px; height: var(--w); }
+  .weapon em { right: -5px; top: -10px; font-size: 13px; }
+  /* With all seven they are small. */
+  #weapons:not(:has([hidden])) { gap: 6px; & .ico { width: 24px; height: 24px; } & b { font-size: 16px; -webkit-text-stroke-width: 5px; } & #killall { flex-basis: 64px; height: 50px; } & #killall svg { display: none; } & #killall b { font-size: 11px; -webkit-text-stroke: 0; } }
+  /* From left to right as on a wide screen. */
+  #cryo, #emo { order: 1; }
+  #killall { order: 2; flex: 0 0 78px; height: var(--w); aspect-ratio: auto; }
+  #lock, #litho { order: 3; }
+  #xray { order: 4; }
   #killall svg { width: 60px; }
   #killall b { font-size: 12px; line-height: 1.2; }
   #hint { bottom: var(--low); }
@@ -462,13 +537,21 @@ button { color: inherit; font: inherit; cursor: pointer; }
   .choices button { padding-block: 10px; }
   #spread span { flex-basis: auto; align-self: center; margin-right: 6px; }
 }
-@media (min-width: 701px) and (max-height: 640px) { #cryo { left: 112px; bottom: max(24px, env(safe-area-inset-bottom)); } }
+@media (min-width: 701px) and (max-height: 700px) {
+  #cryo { left: 112px; bottom: max(24px, env(safe-area-inset-bottom)); }
+  #emo { left: 208px; bottom: max(24px, env(safe-area-inset-bottom)); }
+  #lock { right: 112px; bottom: max(24px, env(safe-area-inset-bottom)); }
+}
+@media (min-width: 701px) and (max-height: 700px) and (pointer: coarse) { #hud:has(#emo:not([hidden]), #lock:not([hidden])) #hint { bottom: 124px; } }
+/* On a computer the FOUP buttons are in the way there, and the left edge is free. */
+@media (min-width: 900px) and (min-height: 521px) and (max-height: 700px) and (pointer: fine) { #emo { left: 16px; bottom: calc(max(24px, env(safe-area-inset-bottom)) + 96px); } }
 /* On its side too: the web on the left, the offer and the start button on the right. */
 @media (max-height: 520px) and (min-width: 600px) {
   #tree { flex-direction: row; }
   #tree footer { width: 240px; margin: 0; padding: 64px 12px 12px 0; grid-template-rows: 1fr auto; }
   #offer { flex-direction: column; align-items: stretch; }
-  #run { grid-row: 2; }
+  #go { grid-row: 2; flex-direction: column; }
+  #go button { flex: none; }
   #buy { width: 100%; }
 }
 /* The chosen cameras show more of the corridor at the top: the numbers get smaller, and the FOUP buttons go down the left edge. */

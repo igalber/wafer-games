@@ -28,11 +28,11 @@ export function stepFlight(p: Vector3, v: Vector3, dt: number) {
   p.addScaledVector(v, dt);
 }
 
-/** Sets v so that a wafer at p comes down to chest height at the target, moving at this ground speed. */
-export function aimAt(v: Vector3, p: Vector3, target: Vector3, speed: number) {
+/** Sets v so that a wafer at p comes down to this height at the target, by default that of the chest, moving at this ground speed. */
+export function aimAt(v: Vector3, p: Vector3, target: Vector3, speed: number, height = 3) {
   const dx = target.x - p.x, dz = target.z - p.z, d = Math.max(0.01, Math.hypot(dx, dz)), t = d / speed;
   const fall = GRAVITY - Math.min(MAX_LIFT, LIFT * speed * speed);
-  v.set((dx / d) * speed, (3 - p.y) / t + (fall * t) / 2, (dz / d) * speed);
+  v.set((dx / d) * speed, (height - p.y) / t + (fall * t) / 2, (dz / d) * speed);
 }
 
 /* ---------- Curves, for TAIKO wafers ---------- */

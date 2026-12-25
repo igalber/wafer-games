@@ -24,7 +24,8 @@ function identify() {
   try { localStorage.setItem(ID, player); } catch { /* storage may be blocked: a new player on every visit */ }
 }
 
-type State = { badges: string[]; upgrades: string[]; score: number; metres: number; streak: number };
+/** `release`: that of Zombie attack; see world.ts. */
+type State = { release: number; badges: string[]; upgrades: string[]; score: number; metres: number; streak: number };
 let state: (() => State) | null = null;
 /** Tells how to find out what the player has reached. It goes with every event, so a lost one does no harm. */
 export function describe(how: () => State) { state = how; }

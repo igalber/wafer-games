@@ -40,7 +40,7 @@ async function swipeUp(page: Page, touch: boolean) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-const ALL = ['port1', 'port2', 'port3', 'laser1', 'xray1', 'litho1', 'cryo1', 'killall1', 'explosive1'];
+const ALL = ['port1', 'port2', 'port3', 'laser1', 'xray1', 'litho1', 'cryo1', 'emo1', 'lock1', 'killall1', 'explosive1'];
 for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgraded ? 'with all ports and weapons' : 'without upgrades'}`, async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'Only the phone is upright.');
   await open(page);
@@ -55,7 +55,7 @@ for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgra
         n.next.forEach((o: any) => walk(o, to));
       };
       walk(WEB, []);
-      localStorage['wafer-games.progress'] = JSON.stringify({ ram: 0, owned: [...new Set(owned)] });
+      localStorage['wafer-games.progress-2'] = JSON.stringify({ ram: 0, owned: [...new Set(owned)], stock: {} });
     }, ALL);
     await page.reload();
     await ready(page);
@@ -76,7 +76,7 @@ for (const upgraded of [false, true]) test(`an upright screen is filled, ${upgra
     const floor = weapons ? (await page.locator('#laser').boundingBox())!.y : height;
     expect(f.low, `${mode}: the ports are clear of the buttons`).toBeLessThan(floor - 40);
     expect(f.low, `${mode}: the ports are low`).toBeGreaterThan(height * (weapons ? 0.68 : 0.72));
-    if (weapons) for (const id of ['laser', 'cryo', 'killall', 'litho', 'xray']) {
+    if (weapons) for (const id of ['laser', 'cryo', 'emo', 'killall', 'litho', 'lock', 'xray']) {
       const b = (await page.locator(`#${id}`).boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(width);

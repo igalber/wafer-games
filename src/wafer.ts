@@ -250,7 +250,7 @@ export const SPECIAL_KINDS = ['explosive', 'ricochet', 'sic', 'taiko'] as const;
 export type SpecialKind = (typeof SPECIAL_KINDS)[number];
 /** glow is strong enough to tell the kinds apart at the flat angle they are seen from. */
 const SPECIALS: Record<SpecialKind, { label: string; die: DieFn; hue: number; color: number; glow: number; band?: number }> = {
-  explosive: { label: 'Explosive wafer: throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
+  explosive: { label: 'GaN wafer: it blows up, so throw it at a crowd', die: mems, hue: 45, color: 0xffd76a, glow: 0xc07800 },
   ricochet: { label: 'AlTiC wafer: bounces to two more', die: photonics, hue: 315, color: 0xff9ae0, glow: 0xb0208a },
   sic: { label: 'Silicon carbide wafer: cuts through a whole line', die: nand, hue: 130, color: 0xa8ffb0, glow: 0x138a3a },
   taiko: { label: 'TAIKO wafer: swipe a curve, and it flies one', die: sensor, hue: 195, color: 0x9fe9ff, glow: 0x0b7fa8, band: 0.2 },
@@ -330,6 +330,21 @@ export function plainLot() {
 }
 export const specialLot = (kind: SpecialKind, size: number) =>
   Array.from({ length: size }, () => new Wafer(SPECIALS[kind].label, partsOfSpecial(kind), kind));
+/** No pattern: only a smooth film, which changes colour with the angle. */
+let blanketParts: THREE.Material[] | undefined;
+const partsOfBlanket = () => blanketParts ??= [
+  new THREE.MeshPhysicalMaterial({
+    color: 0x7d93b5, metalness: 0.85, roughness: 0.16, envMapIntensity: 1.1,
+    iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 320, iridescenceThicknessMaximum: 320,
+  }),
+  silicon,
+];
+/** size: its share of 300 mm. */
+export const blanketLot = (size: number) => DESIGNS.map(() => {
+  const wafer = new Wafer(`Blanket wafer, ${Math.round(size * 300)} mm`, partsOfBlanket());
+  wafer.scale.set(size, 1, size);
+  return wafer;
+});
 export const dummyLot = () => DESIGNS.map(() => new Wafer('Carbon fiber calibration wafer', partsOfDummy()));
 
 /* ---------- Breakage ---------- */
@@ -378,6 +393,7 @@ export class Debris {
       const mesh = new THREE.Mesh(prism(p, c[0], c[1]), wafer.material);
       mesh.position.set(c[0], 0, c[1]).applyMatrix4(wafer.matrixWorld);
       mesh.quaternion.copy(wafer.quaternion);
+      mesh.scale.copy(wafer.scale);
       mesh.castShadow = true;
       const out = mesh.position.clone().sub(wafer.position).multiplyScalar(rnd(3, 9));
       const v = velocity.clone().multiplyScalar(rnd(0.12, 0.42)).add(out);

@@ -19,6 +19,8 @@ export const settings = {
   country: '',
   /** The key of the player's lines on the World board, empty for those who are not on it. Here, so that synced devices have the same lines. Whoever has it can change them, so it goes only to api/board. */
   board: '',
+  /** Whether the player has been told of the fresh start; see fresh.ts. Here, so that it is told on one of the synced devices only. */
+  freshTold: false,
 };
 type Settings = typeof settings;
 const KEYS = Object.keys(settings) as (keyof Settings)[];
@@ -27,9 +29,10 @@ let times: Partial<Record<keyof Settings, number>> = {};
 
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
-  const { volume, hideTips, camera, name, country, board } = saved;
+  const { volume, hideTips, camera, name, country, board, freshTold } = saved;
   if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
   if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
+  if (typeof freshTold === 'boolean') settings.freshTold = freshTold;
   if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
   if (typeof name === 'string') settings.name = acceptName(name);
   if (typeof country === 'string') settings.country = acceptCountry(country);

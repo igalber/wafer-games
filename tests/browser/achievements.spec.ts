@@ -4,7 +4,7 @@ import { expect, loaded, open, pass, play, test } from './game';
 
 const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
 const everything = { ram: 0, owned: all(WEB) };
-const earned = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('wafer-games.achievements') ?? '{}').done ?? []) as string[]);
+const earned = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('wafer-games.achievements-2') ?? '{}').done ?? []) as string[]);
 
 /** Starts a wave of a new run, with this many zombies of a kind standing in a row. The wave's own come later, and far away. */
 async function face(page: Page, wave: number, count: number, { kind = 'walker', first = 22, gap = 5 } = {}) {
@@ -84,7 +84,7 @@ test('a first bonk shows a toast, and is kept in the list', async ({ page }) => 
 test('what was reached before is granted without toasts', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('wafer-games.best', '36');
-    localStorage.setItem('wafer-games.best-score', '500');
+    localStorage.setItem('wafer-games.best-score-2', '500');
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
@@ -93,7 +93,7 @@ test('what was reached before is granted without toasts', async ({ page }) => {
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
+  await page.addInitScript(() => localStorage.setItem('wafer-games.achievements-2', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
   await expect(page.locator('#badge-count')).toHaveText('1 of 35');
 });
@@ -109,7 +109,7 @@ test('buying the second arm earns its achievement', async ({ page }) => {
 });
 
 test('1000 bonks are counted over several runs', async ({ page }) => {
-  await page.addInitScript(() => { localStorage['wafer-games.achievements'] ??= '{"done":["first"],"bonks":998}'; });
+  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= '{"done":["first"],"bonks":998}'; });
   await begin(page);
   await face(page, 2, 1);
   await fire(page, 'killall');
@@ -135,10 +135,10 @@ test('special wafers', async ({ page }) => {
   await toss(page, 'ricochet');
   expect(await earned(page)).toContain('altic');
 
-  await face(page, 8, 5, { gap: 1 });
+  await face(page, 8, 3, { gap: 1 });
   await toss(page, 'explosive');
   expect(await earned(page)).not.toContain('blast');
-  await face(page, 8, 6, { gap: 1 });
+  await face(page, 8, 4, { gap: 1 });
   await toss(page, 'explosive');
   expect(await earned(page)).toContain('blast');
 });
@@ -146,7 +146,7 @@ test('special wafers', async ({ page }) => {
 test('weapons', async ({ page }) => {
   await begin(page);
   for (const [id, weapon, enough, kind] of [
-    ['plasma', 'laser', 3, 'plasma'], ['xray', 'xray', 8, 'walker'], ['litho', 'litho', 20, 'walker'], ['kill-all', 'killall', 30, 'walker'],
+    ['plasma', 'laser', 3, 'plasma'], ['xray', 'xray', 5, 'walker'], ['litho', 'litho', 12, 'walker'], ['kill-all', 'killall', 15, 'walker'],
   ] as const) {
     await face(page, 8, enough - 1, { kind, gap: 1 });
     await fire(page, weapon, 4);
@@ -210,7 +210,7 @@ const finish = (page: Page) => page.evaluate(async () => {
   const g = (window as any).game;
   const wave = g.state.wave;
   for (let i = 0; i < 6000 && g.state.wave === wave && g.state.phase !== 'over'; i++) {
-    g.weapons.killall.cool = 0;
+    g.weapons.killall.shots = 1; // Otherwise once per run.
     if (g.state.walking) g.fire('killall');
     g.update(1 / 30);
     for (let k = 0; k < 8; k++) await null;
@@ -259,7 +259,7 @@ test('wave 5 with one upgrade, but not with two', async ({ page }) => {
   await page.click('#buy');
   await face(page, 5, 0);
   expect(await earned(page)).not.toContain('legacy');
-  await page.evaluate(() => localStorage.setItem('wafer-games.progress', '{"ram":0,"owned":["servo1"]}'));
+  await page.evaluate(() => localStorage.setItem('wafer-games.progress-2', '{"ram":0,"owned":["servo1"]}'));
   await page.reload();
   await loaded(page);
   await face(page, 5, 0);

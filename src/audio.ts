@@ -107,6 +107,9 @@ export const sfx = {
   },
   /** A safety device strikes. */
   zap: () => { tone('square', 1200, 90, 0.3, 0.2); noise(2600, 0.25, 1); },
+  /** Emergency machine off: a slam, and all the motors run down. */
+  emo: () => { tone('sine', 150, 50, 0.2, 1); noise(700, 0.15, 1); tone('sawtooth', 520, 40, 1.1, 0.16, 0.08); },
+  lock: () => [660, 880, 1320].forEach((f, i) => tone('square', f, f, 0.09, 0.09, i * 0.09)),
   /** Everything powers down at once. */
   killall: () => { tone('square', 990, 990, 0.08, 0.15); tone('sawtooth', 700, 28, 1.3, 0.3, 0.1); tone('sine', 120, 26, 1, 1, 0.1); },
   /** A zombie passes the ionizer. */

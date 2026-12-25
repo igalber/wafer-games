@@ -55,9 +55,9 @@ export interface Database {
 }
 
 const SCHEMA = [
-  // What a player has reached, as of the last event.
+  // What a player has reached, as of the last event. release is that of Zombie attack, and 0 for those who have not played since the first.
   `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, first INTEGER, last INTEGER, country TEXT, touch INTEGER,
-    badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL)`,
+    badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL, release INTEGER NOT NULL DEFAULT 0)`,
   // data is a JSON object, with what src/diagnostics.ts sends for that name.
   'CREATE TABLE IF NOT EXISTS events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT)',
   // What events up to that rowid add up to, for totals.ts; a single row. Delete it to have everything counted again.
@@ -66,20 +66,27 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID',
   // Encrypted saves; see api/save.ts. day is when it was last stored.
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
-  // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner.
-  'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER) WITHOUT ROWID',
-  // The best of a player in a week, and with week 0 the best of all time. value is the score or the metres.
+  // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner, early is 1 or 2 for those who had come far in the first release.
+  'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER, early INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
+  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score or the metres.
   'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',
 ];
 
-/** Runs the statements, and creates the tables first if they are not there yet. */
+/** Columns that a table got later than the first players. */
+const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0'];
+
+/** Runs the statements, and creates the tables first if they are not there yet, or adds the columns that are missing. */
 export async function run(db: Database, statements: Statement[]) {
   try {
     return await db.batch(statements);
   } catch (e) {
-    if (!String(e).includes('no such table')) throw e;
-    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+    if (/no such column|has no column/.test(String(e))) {
+      for (const sql of ADDED) await db.batch([db.prepare(sql)]).catch((e) => {
+        if (!/duplicate column|no such table/.test(String(e))) throw e; // Another request was faster, or the table is still to come, with the column.
+      });
+    } else if (String(e).includes('no such table')) await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+    else throw e;
     return db.batch(statements);
   }
 }

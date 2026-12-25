@@ -1,7 +1,7 @@
-import { RESTOCK, SPECIAL_LOT, STOCK_MOST } from './balance';
+import { SILICON, SPECIAL_LOT } from './balance';
 import { progress } from './progress';
 import { $, markKey } from './stage';
-import { dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
+import { blanketLot, dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
 
 /** What a FOUP brings. */
 export type Lot = { wafers: Wafer[]; color: number };
@@ -10,7 +10,7 @@ type LotKind = 'silicon' | SpecialKind;
 /** Silicon is grey, so that the special ones stand out by the colour of their FOUP. */
 const LOOKS: Record<LotKind, { name: string; color: number }> = {
   silicon: { name: 'Silicon', color: 0xc4d2dc },
-  explosive: { name: 'Explosive', color: 0xff9a1f },
+  explosive: { name: 'GaN', color: 0xff9a1f },
   ricochet: { name: 'AlTiC', color: 0xff5fc8 },
   sic: { name: 'SiC', color: 0x3ddc6a },
   taiko: { name: 'TAIKO', color: 0x35c9f0 },
@@ -22,10 +22,8 @@ export const showLot = (): Lot => ({ wafers: mixedLot(), color: 0xffa726 });
 /** For Practice: calibration wafers only. */
 export const practiceLot = (): Lot => ({ wafers: dummyLot(), color: 0x4fc3f7 });
 
-/** FOUPs waiting in the stocker, and the buttons to order them with. Silicon never runs out; the others do. */
+/** FOUPs left for this run, and the buttons to order them with. Silicon never runs out; of the others there are as many as were bought (see `STOCK`). */
 const stock = {} as Record<SpecialKind, number>;
-/** Zombies dropped since a kind was last restocked. */
-const count = {} as Record<SpecialKind, number>;
 let order: LotKind | null = null;
 
 const bar = $('lots');
@@ -55,10 +53,7 @@ export const lots = {
   get stock() { return { ...stock }; },
   reset() {
     order = null;
-    for (const k of SPECIAL_KINDS) {
-      stock[k] = progress.level(k) ? 1 : 0;
-      count[k] = 0;
-    }
+    for (const k of SPECIAL_KINDS) stock[k] = progress.stock(k);
   },
   /** The next free port gets this kind. Until then the order can be changed or taken back. */
   order(kind: LotKind | null) { if (!kind || inStock(kind)) order = kind; },
@@ -75,17 +70,12 @@ export const lots = {
     order = null;
     if (!kind) return null;
     const { color } = LOOKS[kind];
-    if (kind === 'silicon') return { wafers: plainLot(), color };
+    if (kind === 'silicon') {
+      const level = progress.level('wafer');
+      return { wafers: level > 1 ? plainLot() : blanketLot(SILICON.size[level]), color };
+    }
     stock[kind]--;
     return { wafers: specialLot(kind, SPECIAL_LOT[kind][progress.level(kind)]), color };
-  },
-  /** Every zombie dropped brings the next special FOUPs closer. */
-  drop() {
-    for (const k of unlocked()) {
-      if (stock[k] >= STOCK_MOST || ++count[k] < RESTOCK[k]) continue;
-      count[k] = 0;
-      stock[k]++;
-    }
   },
   /** waiting: a port is free and needs an order. */
   draw(shown: boolean, waiting: boolean) {
@@ -99,7 +89,7 @@ export const lots = {
       button.setAttribute('aria-pressed', String(order === kind));
       const text = plain ? '∞' : String(stock[kind]);
       if (left.textContent !== text) left.textContent = text;
-      button.style.setProperty('--charge', String(plain || stock[kind] >= STOCK_MOST ? 1 : count[kind] / RESTOCK[kind]));
+      button.style.setProperty('--charge', String(plain ? 1 : stock[kind] / Math.max(1, progress.stock(kind))));
     }
   },
 };

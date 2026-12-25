@@ -5,6 +5,7 @@ import { onRequestGet as readTotals } from '../../functions/api/totals';
 import { SITE } from '../../functions/shared';
 import { BADGES } from '../../src/badges';
 import { WEB, type WebNode } from '../../src/balance';
+import { RELEASE } from '../../src/world';
 import { database } from './d1';
 
 /* The server side of the play statistics. */
@@ -14,7 +15,7 @@ test.beforeEach(() => { ({ sqlite, DB } = database()); });
 test.afterEach(() => sqlite.close());
 
 const ANN = '00000000-0000-4000-8000-000000000001', BOB = '00000000-0000-4000-8000-000000000002';
-const nothing = { badges: [], upgrades: [], score: 0, metres: 0, streak: 0 };
+const nothing = { release: RELEASE, badges: [], upgrades: [], score: 0, metres: 0, streak: 0 };
 const send = async (body: unknown, origin = SITE, env: object = { DB }) => (await onRequestPost({
   env, request: new Request(`${SITE}/api/diagnostics`, { method: 'POST', headers: { Origin: origin }, body: typeof body === 'string' ? body : JSON.stringify(body) }),
 })).status;
@@ -73,10 +74,10 @@ test('events are summed up per player, mode and result', async () => {
 
 test('weapons are summed up, with the players who fired them', async () => {
   const time = (player: string, data: object, mode = 'defense') => send({ player, name: 'time', mode, data: { seconds: 60, fps: 60, silicon: 1, explosive: 1, ricochet: 1, sic: 1, taiko: 1, bonked: 1, ...data }, state: nothing });
-  await time(ANN, { laser: 3, xray: 1, litho: 1, cryo: 1, killall: 2 });
+  await time(ANN, { laser: 3, xray: 1, litho: 1, cryo: 1, killall: 2, emo: 2, lock: 3 });
   await time(ANN, { laser: 2 });
   await time(BOB, { laser: 1 });
-  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1 }]);
+  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1, emo: 2, emo_players: 1, lock: 3, lock_players: 1 }]);
 });
 
 test('runs are grouped by length, and the time to each wave and upgrade is added up over the runs of a player', async () => {
@@ -99,6 +100,39 @@ test('runs are grouped by length, and the time to each wave and upgrade is added
   // Earlier runs still count for whoever played in the period, and nobody else does.
   sqlite.exec(`UPDATE events SET at = at - 40 * 86400000 WHERE player = '${BOB}' OR json_extract(data, '$.wave') < 10`);
   expect((await read('?days=30')).progress[0]).toMatchObject({ wave5: 200, wave5_players: 1, wave10: 2300 });
+});
+
+test('after the fresh start the numbers on runs begin again, and all others go on', async () => {
+  // As the first release left the database, without the new column.
+  sqlite.exec(`CREATE TABLE players (id TEXT PRIMARY KEY, first INTEGER, last INTEGER, country TEXT, touch INTEGER, badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL);
+    CREATE TABLE events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT);
+    CREATE TABLE totals (id INTEGER PRIMARY KEY, at INTEGER, upto INTEGER, shattered INTEGER, bonked INTEGER);
+    CREATE TABLE limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID;
+    INSERT INTO players VALUES ('${ANN}', 1, ${Date.now()}, 'IL', 0, '["first","ehs","fly"]', '["servo1","laser1"]', 9000, 30, 4), ('${BOB}', 1, ${Date.now()}, 'IL', 0, '["first","z-max"]', '["servo1"]', 8000, 20, 3)`);
+  const old = (name: string, data: object) => sqlite.prepare('INSERT INTO events VALUES (?, ?, ?, ?, ?)').run(Date.now(), ANN, name, 'defense', JSON.stringify(data));
+  old('visit', { load: 1 });
+  old('run', { wave: 20, score: 9000, kills: 500, seconds: 900, upgrades: 40 });
+  old('time', { seconds: 900, fps: 60, silicon: 300, laser: 9, bonked: 500 });
+  const empty = await read();
+  expect(empty.runs[0].runs).toBe(0);
+  expect(empty.totals[0]).toMatchObject({ players: 2, visits: 1, score: null, metres: 30, streak: 4 });
+
+  // A tab that still has the old version open.
+  await send({ player: BOB, name: 'run', mode: 'defense', data: { wave: 9, score: 1, kills: 90, seconds: 300, upgrades: 9 }, state: { ...nothing, release: undefined, badges: ['first', 'z-max'], upgrades: ['servo1'], score: 8000, metres: 20 } });
+  await send({ player: ANN, name: 'run', mode: 'defense', data: { wave: 5, score: 700, kills: 30, seconds: 100, upgrades: 0 }, state: { ...nothing, badges: ['first', 'ehs'], upgrades: ['port1'], score: 700, metres: 30 } });
+  await send({ player: ANN, name: 'time', mode: 'defense', data: { seconds: 100, fps: 60, silicon: 20, laser: 2, bonked: 30 }, state: { ...nothing, badges: ['first', 'ehs'], upgrades: ['port1'], score: 700, metres: 30 } });
+  const s = await read();
+  expect(s.runs).toEqual([{ runs: 1, seconds: 100, kills: 30 }]);
+  expect(s.waves).toEqual([{ wave: 5, runs: 1, seconds: 100 }]);
+  expect(s.lengths).toEqual([{ minutes: 1, runs: 1 }]);
+  expect(s.progress[0]).toMatchObject({ wave5: 100, wave5_players: 1, wave10_players: 0 });
+  expect(s.weapons[0]).toMatchObject({ laser: 2, laser_players: 1 });
+  expect(s.upgrades).toEqual([{ id: 'port1', players: 1 }]);
+  expect([...s.badges].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))).toEqual([{ id: 'ehs', players: 1 }, { id: 'first', players: 1 }, { id: 'z-max', players: 1 }]);
+  expect(s.totals[0]).toMatchObject({ players: 2, visits: 1, score: 700, metres: 30 });
+  expect(s.modes).toEqual([{ mode: 'defense', players: 1, plays: 0, seconds: 1000 }]);
+  expect(s.counts[0]).toMatchObject({ silicon: 320, bonked: 530 });
+  expect(await (await readTotals({ env: { DB }, request: new Request(`${SITE}/api/totals`) })).json()).toEqual({ shattered: 320, bonked: 530 });
 });
 
 test('a period leaves out what is older, and coming back on another day is noticed', async () => {
@@ -129,7 +163,7 @@ test('bad requests store nothing, and odd values are left out', async () => {
   await send({ ...good, mode: 'chess', data: { load: { a: 1 }, seconds: '9e999', other: 'text', message: 'x'.repeat(1000) }, state: { ...nothing, badges: ['first', 'first', '<b>', 7] } });
   const row = sqlite.prepare('SELECT mode, data FROM events').get() as { mode: string; data: string };
   expect(row.mode).toBe('');
-  expect(JSON.parse(row.data)).toEqual({ message: 'x'.repeat(300) });
+  expect(JSON.parse(row.data)).toEqual({ release: RELEASE, message: 'x'.repeat(300) });
   expect((await read()).badges).toEqual([{ id: 'first', players: 1 }]);
 });
 
@@ -168,7 +202,7 @@ test('other deployments store nothing, even from their own page', async () => {
 
 test('the event of a player who has everything fits', async () => {
   const all = (n: WebNode): string[] => [n.id, ...n.next.flatMap(all)];
-  const state = { badges: BADGES.map((b) => b.id), upgrades: all(WEB), score: 1234567, metres: 123.45678901234567, streak: 1234 };
+  const state = { release: RELEASE, badges: BADGES.map((b) => b.id), upgrades: all(WEB), score: 1234567, metres: 123.45678901234567, streak: 1234 };
   // Quotes and line breaks take twice the room in JSON.
   expect(await send({ player: ANN, name: 'error', mode: 'defense', data: { message: '"'.repeat(200), stack: '\n'.repeat(300) }, touch: true, state })).toBe(204);
   const s = await read();

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, loaded, open, pass, play, state, test } from './game';
 
-const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.scores') ?? 'null'));
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.scores-2') ?? 'null'));
 const rows = (page: Page, table: string) => page.locator(`#scores table[aria-label="${table}"] tbody tr`);
 /** Plays a run from this wave on without a throw, until a zombie arrives. */
 const lose = (page: Page, wave: number) => page.evaluate(async (wave) => {
@@ -87,7 +87,7 @@ test('throws and streaks enter the high scores, best first', async ({ page }) =>
 
 test('only the ten best throws are kept', async ({ page }) => {
   const throws = Array.from({ length: 10 }, (_, i) => ({ at: i + 1, value: 0.001 * (i + 1) }));
-  await page.addInitScript((s) => { localStorage['wafer-games.scores'] ??= s; }, JSON.stringify({ throws }));
+  await page.addInitScript((s) => { localStorage['wafer-games.scores-2'] ??= s; }, JSON.stringify({ throws }));
   await open(page);
   await page.click('#play-olympics');
   await play(page, 'olympics', '#lot', 300);
@@ -99,10 +99,10 @@ test('only the ten best throws are kept', async ({ page }) => {
 
 test('bests from before the list are in it, and damaged storage does no harm', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('wafer-games.best-score', '500');
+    localStorage.setItem('wafer-games.best-score-2', '500');
     localStorage.setItem('wafer-games.best', '21.34');
     localStorage.setItem('wafer-games.best-streak', '6');
-    localStorage.setItem('wafer-games.scores', '{oops');
+    localStorage.setItem('wafer-games.scores-2', '{oops');
   });
   await open(page);
   await page.click('#open-scores');

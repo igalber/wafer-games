@@ -1,8 +1,10 @@
 import { checkProgress } from './achievements';
 import { sfx } from './audio';
 import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
+import { write } from './formula';
 import { ICONS } from './icons';
 import { gb, nodes, progress } from './progress';
+import { storeroom } from './storeroom';
 import { $ } from './stage';
 
 /** The upgrade web shown before every run: drag to move around, pinch or scroll to zoom. */
@@ -10,8 +12,8 @@ const panel = $('tree'), web = $('web'), world = $('world'), links = $('links'),
 const buy = $('buy') as HTMLButtonElement;
 
 /** Tracks that bring something new to do or to throw, rather than better numbers. */
-const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'taiko', 'cryo', 'laser', 'xray', 'litho', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
-const ROMAN = ['', '', ' II', ' III', ' IV'];
+const FEATURES = new Set<TrackId>(['auto', 'arm', 'explosive', 'ricochet', 'sic', 'taiko', 'cryo', 'laser', 'xray', 'litho', 'emo', 'lock', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
+const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI'];
 
 /* ---------- Layout: rings around the first node, each branch getting room for what grows out of it ---------- */
 
@@ -79,11 +81,11 @@ function levelOf(n: WebNode) {
   if (!progress.owns(n)) return progress.level(n.track) + 1;
   return nodes.filter((o) => o.track === n.track && progress.owns(o)).indexOf(n) + 1;
 }
-const nameOf = (n: WebNode) => TRACKS[n.track].name + ROMAN[levelOf(n)];
+const nameOf = (n: WebNode) => TRACKS[n.track].titles?.[levelOf(n) - 1] ?? TRACKS[n.track].name + ROMAN[levelOf(n)];
 
 function draw() {
   $('tree-ram').textContent = gb(progress.ram);
-  $('tree-count').textContent = progress.cheating ? 'IDKFA: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
+  $('tree-count').textContent = progress.unlocked ? 'Cheating: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
   for (const [n, { button, price, line }] of views) {
     const shown = progress.visible(n), owned = progress.owns(n);
     button.hidden = !shown;
@@ -96,13 +98,12 @@ function draw() {
     button.setAttribute('aria-label', `${nameOf(n)}, ${owned ? 'unlocked' : gb(n.price)}`);
     price.textContent = owned ? '' : gb(n.price);
   }
+  storeroom.offer();
   offer.hidden = !chosen;
   if (!chosen) return;
   const track = TRACKS[chosen.track], owned = progress.owns(chosen), level = levelOf(chosen);
   const line = (tag: string, text: string) => {
-    const e = document.createElement(tag);
-    e.textContent = text;
-    return e;
+    return write(document.createElement(tag), text);
   };
   // One short line. What a new thing does is only said once.
   const about = level === 1 && track.about ? `${track.about} ` : '';
@@ -209,6 +210,8 @@ web.addEventListener('wheel', (e) => {
 }, { passive: false });
 web.addEventListener('scroll', () => web.scrollTo(0, 0)); // Focus must not scroll what the transform moves.
 addEventListener('resize', () => { if (!panel.hidden) show(chosen ? [chosen] : [WEB], false); });
+
+storeroom.onBought(draw);
 
 export const tree = {
   open() {

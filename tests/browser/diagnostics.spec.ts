@@ -59,7 +59,7 @@ test('a run with a cheat is not reported as one, and the upgrades stay the real 
   const sent = await listen(page);
   await open(page, { ram: 0, owned: ['servo1'] });
   await page.click('#open-options');
-  await page.fill('#code', 'IDKFA');
+  await page.fill('#code', 'test upgrades');
   await page.press('#code', 'Enter');
   await page.click('#options-close');
   await page.click('#play-defense');
@@ -148,14 +148,14 @@ test('wafers by type, zombies bonked and workers hit are counted, in unfinished 
 
 test('each weapon that fires is counted, but not with a cheat', async ({ page }) => {
   const sent = await listen(page);
-  const weapons = ['laser', 'xray', 'litho', 'cryo', 'killall'];
+  const weapons = ['laser', 'xray', 'litho', 'cryo', 'killall', 'emo', 'lock'];
   const fired = () => sent.filter((e) => e.name === 'time' && e.mode === 'defense').map((e) => weapons.map((w) => e.data[w] ?? 0));
   /** Fires every weapon at a zombie of its own. The second try finds the weapon reloading. */
   const fireAll = () => page.evaluate(async (weapons) => {
     const g = (window as any).game;
     g.startRun();
     g.startWave();
-    weapons.forEach((w: string) => { g.weapons[w].level = 1; });
+    weapons.forEach((w: string) => { Object.assign(g.weapons[w], { level: 1, shots: 9 }); });
     for (const w of weapons) {
       for (let i = 0; i < 300 && !g.zombies.walking.some((z: any) => z.exposed && z.distance < 90); i++) {
         g.update(1 / 30);
@@ -173,11 +173,11 @@ test('each weapon that fires is counted, but not with a cheat', async ({ page })
   await playForReal(page);
   await page.click('#pause');
   await page.click('#play-practice');
-  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1]]);
+  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1, 1, 1]]);
 
   await page.click('#pause');
   await page.click('#open-options');
-  await page.fill('#code', 'IDKFA');
+  await page.fill('#code', 'test upgrades');
   await page.press('#code', 'Enter');
   await page.click('#options-close');
   await page.click('#play-defense');
@@ -185,7 +185,7 @@ test('each weapon that fires is counted, but not with a cheat', async ({ page })
   await playForReal(page);
   await page.click('#pause');
   await page.click('#play-practice');
-  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1], [0, 0, 0, 0, 0]]);
+  await expect.poll(fired).toEqual([[1, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]]);
 });
 
 test('nothing is sent from another address, or from the browser of the owner', async ({ page }) => {
@@ -213,7 +213,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
       runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5, seconds: 45 }, { wave: 4, runs: 40, seconds: 150 }],
       lengths: [{ minutes: 0, runs: 7 }, { minutes: 2, runs: 63 }],
       progress: [{ wave5: 600, wave5_players: 9, wave10: null, wave10_players: 0, upgrades1: 120, upgrades1_players: 20 }],
-      weapons: [{ laser: 90, laser_players: 8, xray: null, xray_players: 0, litho: null, litho_players: 0, cryo: null, cryo_players: 0, killall: null, killall_players: 0 }],
+      weapons: [{ laser: 90, laser_players: 8, xray: null, xray_players: 0, litho: null, litho_players: 0, cryo: null, cryo_players: 0, killall: null, killall_players: 0, emo: null, emo_players: 0, lock: null, lock_players: 0 }],
       lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: 50, closed: 20 }],
       counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, taiko: 6, bonked: 1540, injured: 4 }],
       badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }, { id: 'laser1', players: 10 }],

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOSS_HIT, CHILL, KILL_ALL, LASER, LITHO, XRAY } from './balance';
+import { BOSS_HIT, CHILL, EMO, LASER, LITHO, LOCK, SHOTS, type StockId, type SupplyId, type TrackId, XRAY } from './balance';
 import { CEILING, HALF_WIDTH } from './fab';
 import { tween } from './tween';
 import { turn } from './suit';
@@ -11,7 +11,7 @@ const glow = (color: number, opacity = 1) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
 });
 
-/** Something that fires a burst and then reloads. */
+/** Something that fires a burst and then reloads: for some seconds, or until some waves later. Some also use up what is in the storeroom. */
 class Weapon {
   readonly root = new THREE.Group();
   /** Upgrade level; 0 means not owned. */
@@ -19,17 +19,33 @@ class Weapon {
   /** Seconds until it can fire again, and seconds left of the current burst. */
   cool = 0;
   burst = 0;
-  constructor(private reloads: number[]) { this.root.visible = false; }
-  get reload() { return this.reloads[this.level]; }
-  get ready() { return this.level > 0 && this.cool <= 0; }
-  fire(burst: number) {
-    this.burst = burst;
-    this.cool = this.reload;
+  /** How often it can still be used in this run, and waves until it can be used again. */
+  shots = Infinity;
+  rest = 0;
+  /** Seconds that the last burst was to take. */
+  span = 1;
+  private waves = 0;
+  constructor(private reloads: number[] = []) { this.root.visible = false; }
+  get reload() { return this.reloads[this.level] ?? 0; }
+  get ready() { return this.level > 0 && this.cool <= 0 && this.rest <= 0 && this.shots > 0; }
+  /** How far it has reloaded, from 0 to 1. */
+  get charge() {
+    if (this.shots <= 0) return 0;
+    return this.waves ? 1 - this.rest / this.waves : this.reload ? 1 - this.cool / this.reload : 1;
   }
-  reset(level: number) {
+  fire(burst: number) {
+    this.burst = this.span = burst;
+    this.cool = this.reload;
+    this.rest = this.waves;
+    this.shots--;
+  }
+  /** shots: how often it can be used in a run. waves: how many it then takes to be ready again. */
+  reset(level: number, shots = Infinity, waves = 0) {
     this.level = level;
+    this.shots = shots;
+    this.waves = waves;
     this.root.visible = level > 0;
-    this.cool = this.burst = 0;
+    this.cool = this.burst = this.rest = 0;
   }
 }
 
@@ -134,8 +150,8 @@ class Turret extends Weapon {
   }
   set yaw(y: number) { this.head.rotation.y = -y; }
   get yaw() { return -this.head.rotation.y; }
-  override reset(level: number) {
-    super.reset(level);
+  override reset(level: number, shots?: number) {
+    super.reset(level, shots);
     this.yaw = 0;
   }
 }
@@ -153,7 +169,7 @@ class Scanner extends Weapon {
   private from = new THREE.Vector3();
 
   constructor() {
-    super(LITHO.reload);
+    super();
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.y = y;
@@ -170,8 +186,8 @@ class Scanner extends Weapon {
     this.root.add(this.light);
     this.reset(0);
   }
-  override reset(level: number) {
-    super.reset(level);
+  override reset(level: number, shots?: number, waves?: number) {
+    super.reset(level, shots, waves);
     this.root.position.set(0, HEAD_Y, -16);
     this.light.visible = false;
     this.stop();
@@ -230,8 +246,8 @@ class Chiller extends Weapon {
     this.show();
   }
   get time() { return CHILL.time[this.level]; }
-  override reset(level: number) {
-    super.reset(level);
+  override reset(level: number, shots?: number) {
+    super.reset(level, shots);
     this.show();
   }
   show() {
@@ -250,15 +266,19 @@ export class Weapons {
   readonly xray = new Turret(3.3, CYAN, xrayModel(), XRAY.reload);
   readonly litho = new Scanner();
   readonly cryo = new Chiller();
-  readonly killall = new Weapon(KILL_ALL.reload);
+  readonly emo = new Weapon();
+  readonly lock = new Weapon();
+  readonly killall = new Weapon();
   private beam = new THREE.Group();
-  private cone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private ray: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Health that the X-ray takes from a boss. */
+  private spot = XRAY.boss[0];
   /** What the laser still has to burn, the current one first, and seconds spent on that one. */
   private burning: Zombie[] = [];
   private dwell = 0;
   /** Shown while aiming: a marker over everyone the laser would take, and the floor the X-ray would cover. */
   private marks: THREE.Mesh[];
-  private fan = new THREE.Mesh(new THREE.BufferGeometry(), glow(0x3fd0ff, 0.28));
+  private fan = new THREE.Mesh(new THREE.PlaneGeometry(2, XRAY.range).rotateX(-Math.PI / 2).translate(0, 0, -XRAY.range / 2), glow(0x3fd0ff, 0.28));
 
   constructor(private zombies: Zombies, private hit: (z: Zombie, damage: number, cause: Cause) => void) {
     // Unit-length beam along -Z, stretched to whatever it reaches.
@@ -268,20 +288,20 @@ export class Weapons {
     this.beam.visible = false;
     this.laser.head.add(this.beam);
 
-    const geo = new THREE.ConeGeometry(XRAY.range, XRAY.range, 40, 12, true)
-      .translate(0, -XRAY.range / 2, 0).rotateX(Math.PI / 2);
+    // A straight beam of radius 1, as wide all the way.
+    const geo = new THREE.CylinderGeometry(1, 1, XRAY.range, 40, 12, true).rotateX(-Math.PI / 2).translate(0, 0, -XRAY.range / 2);
     // Fades with distance.
     const p = geo.attributes.position;
     const c: number[] = [];
     for (let i = 0; i < p.count; i++) {
-      const k = (1 + p.getZ(i) / XRAY.range) ** 2;
+      const k = (1 + p.getZ(i) / XRAY.range) ** 1.4;
       c.push(0.25 * k, 0.85 * k, k);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    this.cone = new THREE.Mesh(geo, glow(0xffffff));
-    this.cone.material.vertexColors = true;
-    this.cone.visible = false;
-    this.xray.head.add(this.cone);
+    this.ray = new THREE.Mesh(geo, glow(0xffffff));
+    this.ray.material.vertexColors = true;
+    this.ray.visible = false;
+    this.xray.head.add(this.ray);
     this.fan.position.y = 0.09 - MUZZLE_Y;
     this.xray.head.add(this.fan);
 
@@ -291,25 +311,31 @@ export class Weapons {
     this.root.add(this.laser.root, this.xray.root, this.litho.root, this.cryo.root, ...this.marks);
   }
 
-  reset(laser = 0, xray = 0, litho = 0, cryo = 0, killall = 0) {
-    this.laser.reset(laser);
-    this.xray.reset(xray);
-    this.litho.reset(litho);
-    this.cryo.reset(cryo);
-    this.killall.reset(killall);
-    // The cone was made with a slope of 1.
-    const half = XRAY.halfAngle[xray], spread = Math.tan(half);
-    this.cone.scale.set(spread, spread, 1);
-    this.fan.geometry.dispose();
-    this.fan.geometry = new THREE.CircleGeometry(XRAY.range, 24, Math.PI / 2 - half, half * 2).rotateX(-Math.PI / 2);
-    this.beam.visible = this.cone.visible = false;
+  /** level: of an upgrade, 0 without it. stock: how many of the supplies there are. */
+  reset(level: (track: TrackId) => number, stock: (id: StockId) => number) {
+    const shots = (id: SupplyId) => stock(id) * SHOTS[id];
+    this.laser.reset(level('laser'), shots('laser'));
+    this.xray.reset(level('xray'), shots('xray'));
+    this.cryo.reset(level('cryo'), shots('cryo'));
+    this.litho.reset(level('litho'), Infinity, LITHO.waves[level('stage')]);
+    this.emo.reset(level('emo'), Infinity, EMO.waves[level('standby')]);
+    this.lock.reset(level('lock'), Infinity, LOCK.waves[level('relock')]);
+    this.killall.reset(level('killall'), 1);
+    this.spot = XRAY.boss[level('spot')];
+    const half = XRAY.half[this.xray.level];
+    this.ray.scale.set(half, Math.min(half, 3), 1);
+    this.fan.scale.x = half;
+    this.beam.visible = this.ray.visible = false;
     this.burning = [];
     this.hideAim();
   }
 
+  /** A new wave: those that reload by waves are one nearer. */
+  nextWave() { for (const w of [this.litho, this.emo, this.lock]) w.rest = Math.max(0, w.rest - 1); }
+
   /** Any zombie drops at once; a boss only loses some health. */
   private strike(z: Zombie, cause: 'laser' | 'xray' | 'litho') {
-    this.hit(z, z.kind === 'boss' ? BOSS_HIT[cause] : Infinity, cause);
+    this.hit(z, z.kind === 'boss' ? (cause === 'xray' ? this.spot : BOSS_HIT[cause]) : Infinity, cause);
   }
 
   /** The zombie aimed at and the ones nearest to it. */
@@ -347,13 +373,13 @@ export class Weapons {
   /** Fires where it is aimed, whether or not anyone is there. */
   fireXray(yaw: number) {
     if (!this.xray.ready) return false;
-    const from = this.xray.root.position, half = XRAY.halfAngle[this.xray.level];
+    const from = this.xray.root.position, half = XRAY.half[this.xray.level];
     this.xray.yaw = yaw;
     this.xray.fire(XRAY.burst);
     for (const z of [...this.zombies.walking]) {
-      const d = z.position.distanceTo(from);
+      const d = z.position.distanceTo(from), off = turn(yaw, bearing(from, z.position));
       // Half in the beam is in the beam.
-      if (d < XRAY.range && Math.abs(turn(yaw, bearing(from, z.position))) < half + Math.atan(z.girth * 0.6 / d)) this.strike(z, 'xray');
+      if (d < XRAY.range && Math.cos(off) > 0 && Math.abs(Math.sin(off)) * d < half + z.girth * 0.6) this.strike(z, 'xray');
     }
     return true;
   }
@@ -369,6 +395,18 @@ export class Weapons {
     for (const z of this.zombies.walking) z.chill = this.cryo.time;
     return true;
   }
+  /** Everyone who is in the fab by now stands still, a boss too. Those who come later walk on. */
+  fireEmo() {
+    if (!this.emo.ready || !this.zombies.walking.length) return false;
+    this.emo.fire(EMO.time[this.emo.level]);
+    for (const z of this.zombies.walking) z.halt = this.emo.burst;
+    return true;
+  }
+  fireLock() {
+    if (!this.lock.ready) return false;
+    this.lock.fire(LOCK.time[this.lock.level]);
+    return true;
+  }
   /** Everyone in the fab, a boss included. */
   fireKillAll() {
     if (!this.killall.ready || !this.zombies.walking.length) return false;
@@ -380,16 +418,16 @@ export class Weapons {
   cease() {
     this.burning = [];
     this.litho.stop();
-    this.laser.burst = this.xray.burst = this.cryo.burst = 0;
+    this.laser.burst = this.xray.burst = this.cryo.burst = this.emo.burst = this.lock.burst = 0;
   }
 
   update(dt: number) {
-    for (const t of [this.laser, this.xray, this.litho, this.cryo, this.killall]) {
+    for (const t of [this.laser, this.xray, this.litho, this.cryo, this.emo, this.lock, this.killall]) {
       if (t.burst > 0) t.burst = Math.max(0, t.burst - dt);
       else t.cool = Math.max(0, t.cool - dt);
     }
-    this.cone.visible = this.xray.burst > 0;
-    this.cone.material.opacity = (this.xray.burst / XRAY.burst) * 0.8;
+    this.ray.visible = this.xray.burst > 0;
+    this.ray.material.opacity = (this.xray.burst / XRAY.burst) * 0.8;
     this.burn(dt);
     this.litho.run(dt, this.zombies.walking, (z) => this.strike(z, 'litho'));
     this.cryo.show();

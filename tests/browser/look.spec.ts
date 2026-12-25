@@ -34,7 +34,7 @@ for (const [width, height] of [[1280, 720], [390, 844], [360, 640]]) test(`the c
 
 test('nothing in the menu and the dialogs is wider than a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.addInitScript(() => localStorage.setItem('wafer-games.scores', JSON.stringify({ runs: [{ at: Date.UTC(2026, 11, 28, 12), score: 148200, wave: 30, kills: 1234, ram: 9999, upgrades: 40 }] })));
+  await page.addInitScript(() => localStorage.setItem('wafer-games.scores-2', JSON.stringify({ runs: [{ at: Date.UTC(2026, 11, 28, 12), score: 148200, wave: 30, kills: 1234, ram: 9999, upgrades: 40 }] })));
   await open(page);
   const sideways = (id: string) => page.evaluate((id) => { const e = document.getElementById(id)!; return e.scrollWidth - e.clientWidth; }, id);
   expect(await sideways('menu')).toBe(0);
@@ -57,7 +57,7 @@ test('nothing in the menu and the dialogs is wider than a small phone', async ({
 test('with everything unlocked, the start button keeps its size on a phone on its side', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page);
-  await page.evaluate(() => { localStorage['wafer-games.cheat'] = '1'; });
+  await page.evaluate(() => { localStorage['wafer-games.cheat'] = 'upgrades'; });
   await page.reload();
   await loaded(page);
   await page.click('#play-defense');

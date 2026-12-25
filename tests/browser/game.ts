@@ -11,6 +11,8 @@ async function prepare(page: Page, graphics: boolean) {
     const gl = WebGL2RenderingContext.prototype;
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
   });
+  // Everything is saved by the fresh start, but in the tests of its beginning.
+  await page.addInitScript(() => { try { localStorage['wafer-games.fresh-start'] ??= 'done'; } catch { /* a page without storage */ } });
   await page.addInitScript(() => {
     // Several browsers draw at once, and the cost follows the number of pixels. A coarse picture keeps the layout and leaves time for the game.
     Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.2 });
@@ -59,9 +61,9 @@ export async function atSite(page: Page, totals: unknown = { shattered: 0, bonke
 }
 
 /** Opens the page with this progress saved. */
-export async function open(page: Page, saved?: { ram: number; owned: string[] }) {
+export async function open(page: Page, saved?: { ram: number; owned: string[]; stock?: Record<string, number> }) {
   // Only if there is none yet, so that a reload keeps what the game saved.
-  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress'] ??= s; }, JSON.stringify(saved));
+  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress-2'] ??= s; }, JSON.stringify({ stock: {}, ...saved }));
   await page.goto('/');
   await loaded(page);
 }

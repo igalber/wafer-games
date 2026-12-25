@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, ENTRY, GUARDS, HOIST_PACE, IONIZER, isBossWave, KILL_ALL, kindFor, LASER, LITHO, RAM_YIELD, SERVO_PACE, sneakPlan, SPECIAL_LOT, SWERVE,
-  TOSS_BOOST, TRACKS, type TrackId, wavePlan, WEB, type WebNode, XRAY,
+  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
+  TOSS_BOOST, TRACKS, type TrackId, wavePlan, waveRam, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 import { BADGES } from '../../src/badges';
 
@@ -15,8 +15,17 @@ const before = new Map<string, string[]>();
 })(WEB, []);
 
 test.describe('upgrade web', () => {
-  test('every node has three nodes after it or none', () => {
-    for (const n of nodes) expect([0, 3], n.id).toContain(n.next.length);
+  test('the levels of every track come one after the other', () => {
+    for (const n of nodes) {
+      const level = Number(n.id.slice(n.track.length));
+      if (level > 1) expect(before.get(n.id), n.id).toContain(`${n.track}${level - 1}`);
+    }
+  });
+
+  test('every wafer and ability comes before its quota and its reload', () => {
+    for (const [track, first] of Object.entries({ xquota: 'explosive1', aquota: 'ricochet1', squota: 'sic1', tquota: 'taiko1', power: 'laser1', vacuum: 'xray1', cda: 'cryo1', spot: 'xray1', stage: 'litho1', standby: 'emo1', relock: 'lock1' })) {
+      expect(before.get(`${track}1`), track).toContain(first);
+    }
   });
 
   test('has one node for every level of every track', () => {
@@ -29,25 +38,32 @@ test.describe('upgrade web', () => {
     for (const n of nodes) expect(n.price, n.id).toBeGreaterThan(0);
   });
 
-  test('a special wafer or weapon comes before its own improvements', () => {
-    const anywhere: TrackId[] = ['port', 'hoist', 'auto', 'servo', 'toss', 'align', 'yield', 'blast'];
+  test('silicon grows and gets its pattern first, before the special wafers', () => {
+    expect(before.get('explosive1')).toEqual(['servo1', 'wafer1']);
+  });
+
+  test('the masks come after their wafers, and the bigger blast after the one that explodes', () => {
     expect(before.get('taikomask1')).toContain('taiko1');
-    for (const n of nodes) {
-      if (!anywhere.includes(n.track) && n.id !== `${n.track}1`) expect(before.get(n.id), n.id).toContain(`${n.track}1`);
-      if (n.track === 'blast') expect(before.get(n.id), n.id).toContain('explosive1');
-    }
+    expect(before.get('taiko1')).toContain('mask1');
+    expect(before.get('blast1')).toContain('explosive1');
   });
 
   test('every level has a value in the tables', () => {
     const tables: Partial<Record<TrackId, number[][]>> = {
-      hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST, SWERVE], yield: [RAM_YIELD], blast: [BLAST_R],
+      hoist: [HOIST_PACE], servo: [SERVO_PACE], toss: [TOSS_BOOST], align: [ASSIST, SWERVE], yield: [RAM_YIELD], blast: [BLAST_R], wafer: [SILICON.size, SILICON.wide, SILICON.aim],
       explosive: [SPECIAL_LOT.explosive], ricochet: [SPECIAL_LOT.ricochet], sic: [SPECIAL_LOT.sic], taiko: [SPECIAL_LOT.taiko],
-      laser: [LASER.reload], xray: [XRAY.reload, XRAY.halfAngle], litho: [LITHO.reload, LITHO.each, LITHO.most],
-      cryo: [CHILL.time, CHILL.reload], killall: [KILL_ALL.reload],
+      laser: [LASER.reload], xray: [XRAY.reload, XRAY.half], litho: [LITHO.each, LITHO.most],
+      cryo: [CHILL.time, CHILL.reload], emo: [EMO.time], lock: [LOCK.time],
+      spot: [XRAY.boss], stage: [LITHO.waves], standby: [EMO.waves], relock: [LOCK.waves],
+      ...Object.fromEntries(STOCK_IDS.map((id) => [STOCK[id].quota, [STOCK[id].most]])),
     };
     for (const [track, lists] of Object.entries(tables)) {
       for (const list of lists) expect(list.length, track).toBe(TRACKS[track as TrackId].gives.length + 1);
     }
+  });
+
+  test('a track with titles has one for every level, all different', () => {
+    for (const [track, { gives, titles }] of Object.entries(TRACKS)) if (titles) expect(new Set(titles).size, track).toBe(gives.length);
   });
 
   test('is described in one short line, without saying where an upgrade counts', () => {
@@ -79,6 +95,27 @@ test.describe('waves', () => {
       expect(plan.interval, `interval of wave ${n}`).toBeLessThanOrEqual(last.interval);
       last = plan;
     }
+  });
+
+  test('are easier at first for new players, and never harder', () => {
+    for (let n = 1; n <= 12; n++) {
+      const plan = wavePlan(n), easy = wavePlan(n, true);
+      if (n > GENTLE.crowd.length) expect(easy).toEqual(plan);
+      else {
+        expect(easy.count).toBeGreaterThan(2);
+        expect(easy.count).toBeLessThan(plan.count);
+        expect(easy.speed).toBeLessThan(plan.speed);
+        expect(easy.interval).toBeGreaterThan(plan.interval);
+      }
+      if (n > 1 && !isBossWave(n)) expect(easy.count).toBeGreaterThanOrEqual(wavePlan(n - 1, true).count);
+    }
+  });
+
+  test('bring RAM that stops growing after wave 10, so no run can pay for everything', () => {
+    for (let n = 2; n <= 10; n++) expect(waveRam(n)).toBeGreaterThan(waveRam(n - 1));
+    for (let n = 11; n <= 60; n++) expect(waveRam(n)).toBe(waveRam(10));
+    const all = nodes.reduce((sum, n) => sum + n.price, 0);
+    expect(Array.from({ length: 30 }, (_, i) => waveRam(i + 1)).reduce((a, b) => a + b, 0)).toBeLessThan(all / 4);
   });
 
   test('every 10th is a boss fight, every 5th from wave 20 on, and bosses get tougher', () => {

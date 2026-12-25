@@ -11,6 +11,8 @@ export const RAIL_Y = 8.2;
 export const HANG_Y = 5.1;
 export const W = 1.8, H = 1.72, D = 1.9;
 const SLOT0 = 0.24, PITCH = 0.165;
+/** From one wafer to the next: closer together when there are many. */
+const pitchOf = (wafers: number) => Math.min(PITCH, 1.36 / wafers);
 export const FOUP_COLORS = [0xffa726, 0x4fc3f7, 0x9ccc65, 0xf06292, 0xb39ddb];
 
 /** Makes something once per key and shares it from then on. */
@@ -65,7 +67,8 @@ const frames = once((key: string) => {
   const [color, shelves] = key.split('/').map(Number);
   const k = foupFrame();
   for (let i = 0; i < shelves; i++) for (const z of [-1, 1]) {
-    k.box([-0.65, 0.45], [SLOT0 + i * PITCH - 0.03, SLOT0 + i * PITCH - 0.01], [z * 0.81 - 0.07, z * 0.81 + 0.07], LIGHT, { ink: false });
+    const y = SLOT0 + i * pitchOf(shelves);
+    k.box([-0.65, 0.45], [y - 0.03, y - 0.01], [z * 0.81 - 0.07, z * 0.81 + 0.07], LIGHT, { ink: false });
   }
   const model = k.build();
   tinted(model.near, color);
@@ -164,10 +167,11 @@ export class Foup {
     this.root.add(this.door, this.hit);
 
     wafers.forEach((wafer, i) => {
-      const y = SLOT0 + i * PITCH;
+      const y = SLOT0 + i * pitchOf(wafers.length);
       wafer.position.y = y;
       wafer.rotation.y = Math.random() * 0.3;
       const hit = target(slotGeo, y);
+      hit.scale.y = pitchOf(wafers.length) / PITCH;
       this.root.add(wafer, hit);
       this.slots.push({ wafer, hit, y });
     });

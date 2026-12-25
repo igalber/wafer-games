@@ -1,9 +1,10 @@
 import { achievements, adoptAchievements } from './achievements';
 import { carryOver } from './board';
+import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
-import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, same, type Save, seal, total, unseal } from './save';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal } from './save';
 import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { openWhatsApp, shareButtons, SITE_URL } from './share';
@@ -12,13 +13,13 @@ import { $, readNumber, saveNumber } from './stage';
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
-const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
+const KEY = 'wafer-games.sync-2', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
+const RECORDS = { score: 'wafer-games.best-score-2', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
 
 /** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
-interface Link { key: string; device: string; era: number; others: Save['devices'] }
+interface Link { key: string; device: string; era: number; since: number; others: Save['devices'] }
 let link = readLink();
 let keys: { of: string; keys: Promise<Keys> } | null = null;
 /** The save on the server, as it was last seen. */
@@ -28,8 +29,8 @@ function readLink(): Link | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!keyIn(`#sync=${saved?.key}`) || typeof saved.device !== 'string') return null;
-    const { era, devices } = clean({ era: saved.era, devices: saved.others });
-    return { key: saved.key, device: saved.device, era, others: devices };
+    const { era, since, devices } = clean({ era: saved.era, since: saved.since, devices: saved.others });
+    return { key: saved.key, device: saved.device, era, since, others: devices };
   } catch {
     return null;
   }
@@ -40,7 +41,7 @@ function setLink(next: Link | null) {
     if (next) {
       localStorage.setItem(KEY, JSON.stringify(next));
       localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
-    } else localStorage.removeItem(KEY);
+    } else for (const key of [KEY, 'wafer-games.sync']) localStorage.removeItem(key); // Also the one of the first release.
   } catch { /* storage may be blocked: synced until the page is closed */ }
 }
 function cached(key: string) {
@@ -48,13 +49,13 @@ function cached(key: string) {
   return keys.keys;
 }
 
-/** What has been reached, as this device knows it. With IDKFA on, it is still what was really reached. */
+/** What has been reached, as this device knows it. With a cheat on, it is still what was really reached. */
 function collect(l: Link): Save {
   const [ram, bonks] = total(l.others);
   return clean({
-    era: l.era,
+    era: l.era, since: l.since,
     devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
-    owned: progress.bought, done: achievements.earned,
+    owned: progress.bought, done: achievements.earned, stock: progress.stocked,
     score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
     ...scores.rows,
     settings: settingsNow(),
@@ -65,14 +66,14 @@ export function takeOver() {
   if (!link || !known) return false;
   const before = collect(link), all = merge(before, known.save), { board } = settings;
   const [ram, bonks] = total(all.devices);
-  progress.adopt(ram, all.owned);
+  progress.adopt(ram, all.owned, all.stock);
   adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   scores.adopt(all, all.era !== link.era);
   adoptSettings(all.settings);
   if (all.era === link.era) carryOver(board); // Starting over erases the results instead.
   const { [link.device]: _, ...others } = all.devices;
-  setLink({ ...link, era: all.era, others });
+  setLink({ ...link, era: all.era, since: all.since, others });
   return !same(before, collect(link!));
 }
 
@@ -89,7 +90,9 @@ async function ask(method: 'POST' | 'PUT' | 'DELETE', body: object) {
 }
 async function read(answer: Response, k: Keys) {
   const { version, data } = await answer.json() as { version: number; data: string };
-  return { version, save: await unseal(k, data) };
+  const save = await unseal(k, data);
+  if (save.era < FRESH_ERA) foundOld(save.owned.length);
+  return { version, save: renew(save) };
 }
 
 /** The shell. `free`: whether progress may change now; `changed`: shows it once it has, and ends a run that is under way. */
@@ -123,20 +126,25 @@ async function level(l: Link) {
   }
   throw new Error('save: the other devices were always faster');
 }
-let running = false;
+let running = false, arrived: () => void;
+/** Resolves once this device knows what the others have done, or has no others. Without a connection that can be never. */
+export const levelled = new Promise<void>((done) => { arrived = done; });
 /** Brings this device and the server level. Never fails; the options show how it went. */
-async function sync() {
-  if (!link || running) return;
+export async function sync() {
+  if (!link) return arrived();
+  if (running) return;
   const l = link;
   running = true;
   try {
     await level(l);
+    arrived();
     if (link?.key === l.key) say('Synced.');
   } catch (e) {
     if (link?.key !== l.key) return;
     stale = true;
     if (e instanceof Refused && e.status === 410) {
       forget();
+      arrived();
       say('The sync link was deleted, or not used for a year. Your progress is still on this device.');
     } else say(problem(e, 'Not synced yet. Your progress is on this device, and the next try is in a minute.'));
   } finally {
@@ -173,7 +181,7 @@ function button(id: string, press: () => unknown) {
 button('sync-on', async () => {
   say('Creating the link…');
   try {
-    const l: Link = { key: newKey(), device: newDevice(), era: 0, others: {} };
+    const l: Link = { key: newKey(), device: newDevice(), era: FRESH_ERA, since: FRESH_ERA, others: {} };
     const k = await cached(l.key), save = collect(l);
     const { version } = await (await ask('PUT', { id: k.id, version: 0, data: await seal(k, save) })).json() as { version: number };
     setLink(l);
@@ -213,6 +221,7 @@ button('sync-erase', async () => {
     say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
   }
 });
+export const synced = () => !!link;
 /** Erases the save on the server, if there is one; returns whether that worked. */
 export async function eraseLink() {
   if (!link) return true;
@@ -232,7 +241,8 @@ shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own device
 /** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
 export function startOver() {
   if (!link) return;
-  setLink({ ...link, era: link.era + 1, others: {} });
+  const era = link.era + 1;
+  setLink({ ...link, era, since: era, others: {} });
   link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
 }
 
@@ -321,7 +331,7 @@ $('join-yes').addEventListener('click', () => {
   adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   carryOver(board);
   // What the others have is counted as theirs; only what this device has on top of it is added.
-  setLink({ key, device: newDevice(), era: save.era, others: save.devices });
+  setLink({ key, device: newDevice(), era: save.era, since: save.since, others: save.devices });
   known = { version, save };
   stale = false;
   takeOver();
@@ -345,9 +355,10 @@ function openAddress() {
 export function startSync(s: Shell) {
   shell = s;
   show();
-  offerSync(openAddress());
+  const opening = openAddress();
+  offerSync(opening);
   addEventListener('hashchange', openAddress);
-  void sync();
+  if (link || !opening) void sync(); // Otherwise the player may be about to join others.
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - loadedAt > EVERY) stale = true; // Another device may have been used meanwhile.

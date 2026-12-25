@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { Vector3 } from 'three';
 import { isBossWave, LASER, wavePlan } from '../../src/balance';
-import { AT, BADGES } from '../../src/badges';
+import { AT, BADGES, TAKEN_BACK } from '../../src/badges';
 import { launch, LOFTED, stepFlight } from '../../src/flight';
 import { CEILING, UNITS_PER_M } from '../../src/fab';
 import { HOME_Z } from '../../src/robot';
 
-test('there are 35 achievements with ids and titles of their own', () => {
-  expect(BADGES).toHaveLength(35);
-  for (const key of ['id', 'title', 'how'] as const) expect(new Set(BADGES.map((b) => b[key])).size, key).toBe(35);
+test('there are 37 achievements with ids and titles of their own', () => {
+  expect(BADGES).toHaveLength(37);
+  for (const key of ['id', 'title', 'how'] as const) expect(new Set(BADGES.map((b) => b[key])).size, key).toBe(37);
   expect(BADGES.filter((b) => b.group === 'Hidden')).toHaveLength(7);
+});
+
+test('the fresh start takes back what was earned in Zombie attack, and nothing else', () => {
+  expect(BADGES.map((b) => b.id).filter((id) => !TAKEN_BACK.includes(id))).toEqual(['early', 'cog', 'die-shot', 'zero-defects', 'z-max', 'all-errors', 'flawless', 'retry', 'unknown', 'ehs', 'negative-yield', 'no-repro', 'wont-fix']);
 });
 
 test('the distance asked for in Olympics can be thrown, but not by just any throw', () => {

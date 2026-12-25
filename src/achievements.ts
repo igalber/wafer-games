@@ -7,7 +7,7 @@ export { AT };
 
 /* Which achievements have been earned, the toast for a new one, and the list of them all. */
 
-const KEY = 'wafer-games.achievements';
+const KEY = 'wafer-games.achievements-2';
 const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
@@ -109,16 +109,17 @@ function item(b: (typeof BADGES)[number]) {
   li.setAttribute('aria-label', `${got ? 'Earned' : 'Not earned'}: ${secret ? 'hidden achievement' : `${b.title}. ${b.how}`}`);
   return li;
 }
+const listed = () => BADGES.filter((b) => !('past' in b) || done.has(b.id));
 export const achievements = {
   get earned() { return [...done]; },
   get bonks() { return bonks; },
   /** Shows on the menu how many have been earned. */
-  count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${BADGES.length}`; },
+  count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${listed().length}`; },
   open() {
     $('badges-locked').hidden = !progress.cheating;
     $('badge-list').replaceChildren(...[...new Set(BADGES.map((b) => b.group))].flatMap((group) => {
       const list = element('ul');
-      list.append(...BADGES.filter((b) => b.group === group).map(item));
+      list.append(...listed().filter((b) => b.group === group).map(item));
       return [element('h2', group), list];
     }));
     dialog.showModal();
@@ -132,6 +133,6 @@ dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes
 
 load();
 // What was achieved before there were achievements, as far as it was saved.
-if (readNumber('wafer-games.best-score') > 0) award('first', true);
+if (readNumber('wafer-games.best-score-2') > 0) award('first', true);
 if (readNumber('wafer-games.best') > AT.metres) award('die-shot', true);
 checkProgress(true);

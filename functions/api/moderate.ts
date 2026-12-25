@@ -1,15 +1,16 @@
 /* /api/moderate, run by Cloudflare Pages: for the owner's page at /stats, to hide players from the World board. Needs the secret STATS_KEY.
    GET lists those near the top and all who are hidden; POST hides one, or shows them again. */
 
-import { weekOf } from '../../src/world';
+import { stored, weekOf } from '../../src/world';
 import { type Database, fromGame, isOwner, readBody, reply, run } from '../shared';
 
 interface Context { request: Request; env: { DB?: Database; STATS_KEY?: string } }
 
+const ZOMBIES = stored('defense');
 const top = (mode: string, week: string) => `id IN (SELECT player FROM board WHERE mode = '${mode}' AND week = ${week} ORDER BY value DESC LIMIT 50)`;
 const best = (mode: string) => `(SELECT value FROM board WHERE player = id AND mode = '${mode}' AND week = 0)`;
-const LIST = `SELECT id, name, country, hidden, ${best('defense')} AS score, ${best('olympics')} AS metres FROM board_players
-  WHERE hidden = 1 OR ${top('defense', '0')} OR ${top('olympics', '0')} OR ${top('defense', '?1')} OR ${top('olympics', '?1')}
+const LIST = `SELECT id, name, country, hidden, ${best(ZOMBIES)} AS score, ${best('olympics')} AS metres FROM board_players
+  WHERE hidden = 1 OR ${top(ZOMBIES, '0')} OR ${top('olympics', '0')} OR ${top(ZOMBIES, '?1')} OR ${top('olympics', '?1')}
   ORDER BY hidden DESC, score DESC, metres DESC LIMIT 400`;
 
 async function handle({ request, env }: Context, answer: (db: Database) => Promise<Response>) {

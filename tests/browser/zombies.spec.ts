@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { WEB, type WebNode } from '../../src/balance';
 import { expect, loaded, open, pass, play, state, test } from './game';
 
@@ -186,14 +187,14 @@ test('a wafer to the head scores double, says so, and earns its achievement', as
     const pop = document.querySelector('#pops i')!;
     return { score: g.state.score - score, ram: g.state.earned - earned, text: pop.textContent, marked: pop.classList.contains('headshot') };
   }, loft);
-  const badges = () => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.achievements') ?? '{}').done as string[]);
+  const badges = () => page.evaluate(() => JSON.parse(localStorage.getItem('wafer-games.achievements-2') ?? '{}').done as string[]);
   const body = await toss(0.5);
   expect(await badges()).not.toContain('headshot');
   const head = await toss(1);
   expect(await badges()).toContain('headshot');
-  expect(body).toMatchObject({ score: 22, ram: 1, marked: false });
+  expect(body).toMatchObject({ score: 22, ram: 9, marked: false });
   expect(body.text).not.toContain('HEADSHOT');
-  expect(head).toEqual({ score: 44, ram: 1, text: 'HEADSHOT!+44', marked: true });
+  expect(head).toEqual({ score: 44, ram: 9, text: 'HEADSHOT!+44', marked: true });
 });
 
 test('those who come through the floor or the ceiling cannot be hit before they show, and the ionizer never slows them', async ({ page }) => {
@@ -274,4 +275,168 @@ test('some come through the floor from wave 25 on and the ceiling from wave 35 o
   expect(seen.floor).toEqual(['floor']);
   expect(seen.both).toEqual(['ceiling', 'floor']);
   expect(seen.called).toEqual({ 'Shift Manager': [], 'Line Manager': ['floor'], 'Fab Manager': ['floor'], 'Fab Director': ['ceiling', 'floor'], 'The Auditor': ['ceiling', 'floor'] });
+});
+
+/** Opens Zombie attack with every upgrade, paused, with helpers in `window.lab`: `wave` begins a wave with these zombies 8 m away that stand still, `pass` lets time pass. */
+async function lab(page: Page, stock = {}) {
+  await open(page, { ram: 0, owned: all(WEB), stock });
+  await page.click('#play-defense');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    const pass = async (seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        g.update(1 / 60);
+        for (let k = 0; k < 8; k++) await null;
+      }
+    };
+    const wave = (n: number, count: number, speed = 0.001) => {
+      g.wave = n;
+      g.startWave();
+      for (let i = 0; i < count; i++) g.zombies.spawn(speed, 'walker', g.eye.clone().set(i * 3 - 3, 0, -40 - i));
+    };
+    (window as any).lab = { g, pass, wave };
+  });
+}
+
+test('the EMO stops those who are there, also a boss, and is ready again some waves later', async ({ page }) => {
+  await lab(page);
+  const seen = await page.evaluate(async () => {
+    const { g, pass, wave } = (window as any).lab, { emo } = g.weapons;
+    g.startRun();
+    wave(20, 2, 4);
+    await pass(1);
+    const [first] = g.zombies.walking.filter((z: any) => z !== g.boss), { boss } = g;
+    const at = () => [first.position.z, boss.position.z] as number[];
+    g.fire('emo');
+    const from = at();
+    await pass(5);
+    g.zombies.spawn(4, 'walker', g.eye.clone().set(0, 0, -80));
+    const late = g.zombies.walking.at(-1), start = late.position.z;
+    g.zombies.spawn(0.001, 'walker', first.position.clone().add({ x: 0.3, y: 0, z: -0.8 })); // Pushes from behind, in vain.
+    await pass(5);
+    const still = at(), came = late.position.z - start;
+    await pass(12);
+    const on = at(), rests = [emo.rest];
+    for (const n of [21, 22]) { wave(n, 0); rests.push(emo.rest); }
+    return { from, still, came, on, rests, ready: emo.ready };
+  });
+  expect(seen.still).toEqual(seen.from);
+  expect(seen.came).toBeGreaterThan(5); // Who comes later walks on.
+  for (const i of [0, 1]) expect(seen.on[i]).toBeGreaterThan(seen.from[i]);
+  expect(seen.rests).toEqual([2, 1, 0]);
+  expect(seen.ready).toBe(true);
+});
+
+test('with the target lock every toss is a headshot with twice the damage, but not the achievement', async ({ page }) => {
+  await lab(page);
+  const seen = await page.evaluate(async () => {
+    const { g, pass, wave } = (window as any).lab;
+    const toss = async (yaw: number) => {
+      g.robot.arms[0].grip.add(g.robot.arms[0].wafer = Object.assign(g.stations[0].foup.slots.find((s: any) => s.wafer).wafer.clone(), { kind: null }));
+      g.robot.arms[0].wafer.position.set(0, 0, 0);
+      const { kills, score } = g.state;
+      void g.toss(0.3, 0.2, yaw); // Weak and beside: it would miss.
+      await pass(2);
+      return { kills: g.state.kills - kills, score: g.state.score - score };
+    };
+    g.startRun();
+    g.lots.order('silicon');
+    await pass(8);
+    wave(8, 1);
+    g.fire('lock');
+    const walker = await toss(0.3);
+    wave(20, 0);
+    await pass(0.1);
+    g.zombies.walking = [g.boss];
+    g.boss.position.set(0, 0, -40);
+    const { hp } = g.boss;
+    await toss(0.3);
+    return { walker, lost: hp - g.boss.hp, rest: g.weapons.lock.rest };
+  });
+  expect(seen.walker.kills).toBe(1);
+  expect(seen.lost).toBe(2);
+  expect(seen.rest).toBe(2); // One wave later; it takes 3.
+  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2'] ?? '{}').done ?? [])).not.toContain('headshot');
+});
+
+test('Kill All works once in a run, the scanner every few waves, and the others as often as there are supplies', async ({ page }) => {
+  await lab(page, { laser: 1 });
+  const seen = await page.evaluate(async () => {
+    const { g, pass, wave } = (window as any).lab, { killall, litho, laser, xray, cryo } = g.weapons;
+    g.startRun();
+    const shots = [laser.shots, xray.shots, cryo.shots];
+    wave(5, 3);
+    g.fire('killall');
+    await pass(0.5);
+    const { kills } = g.state;
+    wave(6, 3);
+    g.fire('killall');
+    await pass(0.5);
+    const again = g.state.kills - kills;
+    g.fire('litho');
+    const waits: number[] = [];
+    for (let n = 7; !litho.ready; n++) { waits.push(litho.rest); wave(n, 0); }
+    cryo.shots = 1;
+    g.fire('cryo');
+    await pass(60);
+    const empty = cryo.ready;
+    g.startRun();
+    return { shots, kills, again, waits, empty, back: [killall.ready, litho.ready, cryo.shots] };
+  });
+  expect(seen).toEqual({ shots: [12, 4, 2], kills: 3, again: 0, waits: [5, 4, 3, 2, 1], empty: false, back: [true, true, 2] });
+});
+
+test('a FOUP of special wafers is used up for the run, and back for the next one', async ({ page }) => {
+  await lab(page, { explosive: 1 });
+  const seen = await page.evaluate(async () => {
+    const { g, pass } = (window as any).lab, left: number[] = [];
+    g.startRun();
+    left.push(g.lots.stock.explosive);
+    for (let i = 0; i < 3; i++) {
+      g.lots.order('explosive');
+      await pass(0.2);
+      left.push(g.lots.stock.explosive);
+    }
+    g.startRun();
+    left.push(g.lots.stock.explosive);
+    return left;
+  });
+  expect(seen).toEqual([2, 1, 0, 0, 2]);
+});
+
+test('a wave brings its RAM however its zombies drop, and those called by a boss bring none', async ({ page }) => {
+  await lab(page);
+  const earned = await page.evaluate(async () => {
+    const { g, pass } = (window as any).lab;
+    g.progress.level = ((level) => (track: string) => (track === 'yield' ? 0 : level(track)))(g.progress.level);
+    g.startRun();
+    g.wave = 6;
+    g.startWave();
+    for (let t = 0; t < 90 && g.state.phase === 'wave'; t++) {
+      g.weapons.killall.shots = 1;
+      g.fire('killall');
+      await pass(1);
+    }
+    return g.state.earned;
+  });
+  expect(earned).toBeGreaterThanOrEqual(86); // 15 + 12 * 6 = 87, but for rounding.
+  expect(earned).toBeLessThanOrEqual(87);
+});
+
+test('the first waves are easier until a run has got past wave 5', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  const horde = () => page.evaluate(() => {
+    const g = (window as any).game;
+    g.startRun();
+    g.wave = 1;
+    g.startWave();
+    return g.state.horde as number;
+  });
+  expect(await horde()).toBe(3);
+  for (const [wave, count] of [[5, 3], [6, 5]]) {
+    await page.evaluate((wave) => (window as any).game.scores.addRun({ score: 10, wave, kills: 1, seconds: 9, upgrades: 0 }), wave);
+    expect(await horde()).toBe(count);
+  }
 });
