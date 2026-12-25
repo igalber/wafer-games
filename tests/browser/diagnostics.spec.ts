@@ -203,17 +203,24 @@ test('nothing is sent from another address, or from the browser of the owner', a
 });
 
 test('the statistics page asks for the key and shows the numbers as text', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00Z'));
   const asked: string[] = [];
   await page.route('**/api/diagnostics?*', (route) => {
     asked.push(`${new URL(route.request().url()).search} ${route.request().headers().authorization}`);
     return route.fulfill({ json: {
       totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
-      days: [{ day: '2026-12-23', players: 25 }, { day: '2026-12-22', players: 15 }],
+      before: [{ began: Date.parse('2026-10-01'), now: Date.parse('2026-12-23T12:00Z'), players: 20, visits: 100, seconds: 34000, fresh: 0 }],
+      days: [{ day: '2026-12-23', players: 25, fresh: 5, visits: 30, defense: 600, olympics: 0, practice: 60 }, { day: '2026-12-21', players: 15, fresh: 15, visits: 45, defense: 600, olympics: 60, practice: 0 }],
+      hours: [{ hour: 30, visits: 9 }], retention: [{ of1: 20, day1: 5, of2: 10, day2: 1, of3: 0, day3: 0 }],
+      funnel: [{ visited: 40, played: 36, attacked: 35, runs1: 20, runs3: 10, runs10: 0 }],
+      habits: [{ touch: 0, minutes: 5, fps: 55, players: 10 }, { touch: 1, minutes: 1, fps: 20, players: 30 }], throws: [{ metres: 20, lots: 4 }, { metres: 30, lots: 5 }],
+      power: [{ upgrades: 0, runs: 60, wave: 3.5 }, { upgrades: 5, runs: 10, wave: 6 }], spread: [{ under10: 40, under50: 140, under90: 400 }],
+      after: [{ wave: 4, runs: 20, again: 10, stopped: 5 }], attempts: [{ run: 1, players: 20, wave: 2.5, seconds: 60, better: 0 }, { run: 2, players: 12, wave: 4, seconds: 90, better: 9 }],
       modes: [{ mode: 'defense', players: 35, plays: 80, seconds: 30000 }, { mode: 'olympics', players: 12, plays: 15, seconds: 4000 }],
       runs: [{ runs: 70, seconds: 150, kills: 22 }], waves: [{ wave: 1, runs: 5, seconds: 45 }, { wave: 4, runs: 40, seconds: 150 }],
       lengths: [{ minutes: 0, runs: 7 }, { minutes: 2, runs: 63 }],
       progress: [{ wave5: 600, wave5_players: 9, wave10: null, wave10_players: 0, upgrades1: 120, upgrades1_players: 20 }],
-      weapons: [{ laser: 90, laser_players: 8, xray: null, xray_players: 0, litho: null, litho_players: 0, cryo: null, cryo_players: 0, killall: null, killall_players: 0, emo: null, emo_players: 0, lock: null, lock_players: 0 }],
+      weapons: [{ laser: 90, laser_players: 8, xray: null, xray_players: 0, litho: null, litho_players: 0, cryo: null, cryo_players: 0, killall: null, killall_players: 0, emo: null, emo_players: 0, lock: null, lock_players: 0, explosive: 30, explosive_players: 3, ricochet: null, ricochet_players: 0, sic: null, sic_players: 0, taiko: null, taiko_players: 0 }],
       lots: [{ lots: 9, best: 31, injured: 0.4 }], practice: [{ thrown: 50, closed: 20 }],
       counts: [{ silicon: 1400, explosive: 30, ricochet: 20, sic: null, taiko: 6, bonked: 1540, injured: 4 }],
       badges: [{ id: 'first', players: 34 }], upgrades: [{ id: 'servo1', players: 20 }, { id: 'laser1', players: 10 }],
@@ -234,10 +241,23 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(tile('Workers hit')).toHaveText('4');
   await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
   const cells = (title: string) => page.locator('section', { has: page.getByRole('heading', { name: title }) }).locator('tr');
+  await expect(page.locator('dl div', { hasText: /^Players/ })).toContainText('+100% on the period before');
+  await expect(page.locator('section', { hasText: 'What stands out' }).locator('li').first()).toContainText('15 of 40 (38%) try Zombie attack but never finish a run');
+  await expect(cells('How hard it feels')).toHaveText(['Wave 450% again · 25% stopped · 20']);
+  await expect(cells('Progression curve')).toHaveText(['Run 1Wave 2.5 · 1.0 min · 20', 'Run 2Wave 4.0 · 1.5 min · 12']);
+  // The day without players is there too.
+  await expect(cells('Players per day').nth(1)).toHaveText('2026-12-220 · 0 new');
+  const hard = page.locator('section', { has: page.getByRole('heading', { name: 'How hard each wave is' }) });
+  await expect(hard.locator('.bar')).toHaveCount(2);
+  await hard.locator('svg').focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.tip')).toHaveText('Wave 4100%Ordinary wave40 of 40 runs');
   await expect(cells('where runs end')).toHaveText(['Wave 15 · 0.8 min', 'Wave 440 · 2.5 min']);
-  await expect(cells('length of a run')).toHaveText(['Under 1 min7 · 10%', 'From 2 min63 · 90%']);
-  await expect(cells('time to progress')).toHaveText(['Wave 510.0 min · 9', '1 upgrade2.0 min · 20']);
-  await expect(cells('weapons used').first()).toHaveText('Laser beam90× · 8 of 10');
+  await expect(cells('length of a run')).toHaveText(['Under 1 min7 · 10%', '2 min63 · 90%']);
+  await expect(cells('Time to progress')).toHaveText(['Wave 510.0 min · 9', '1 upgrade2.0 min · 20']);
+  await expect(cells('who uses them').first()).toHaveText('Laser beam80% · 8 of 10');
+  await expect(cells('how often').first()).toHaveText('Laser beam90× · 11.3 each');
   await expect(page.locator('tr', { hasText: '<img' })).toBeVisible();
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');

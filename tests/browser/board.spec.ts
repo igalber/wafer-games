@@ -343,6 +343,7 @@ test('the owner hides a player on the statistics page', async ({ page }) => {
   const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null };
   await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: {
     totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
+    before: [{ began: null, now: Date.now() }], funnel: [{}], retention: [{}], spread: [{}], hours: [], habits: [], power: [], after: [], attempts: [], throws: [],
   } }));
   await page.route('**/api/moderate', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer secret');
