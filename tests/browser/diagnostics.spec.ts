@@ -358,9 +358,11 @@ for (const off of [false, true]) plain(`a game that cannot be loaded ${off ? 'se
 test('the statistics page asks for the key and shows the numbers as text', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00Z'));
   const asked: string[] = [];
+  let storage: Record<string, number> | undefined;
   await page.route('**/api/diagnostics?*', (route) => {
     asked.push(`${new URL(route.request().url()).search} ${route.request().headers().authorization}`);
     return route.fulfill({ json: {
+      ...(storage && { storage: [storage] }),
       totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
       before: [{ began: Date.parse('2026-10-01'), now: Date.parse('2026-12-23T12:00Z'), players: 20, visits: 100, seconds: 34000, fresh: 0 }],
       days: [{ day: '2026-12-23', players: 25, fresh: 5, visits: 30, defense: 600, olympics: 0, practice: 60 }, { day: '2026-12-21', players: 15, fresh: 15, visits: 45, defense: 600, olympics: 60, practice: 0 }],
@@ -415,4 +417,13 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');
   await expect.poll(() => asked).toEqual(['?days=30 Bearer secret', '?days=0 Bearer secret']);
+  const message = page.locator('#message');
+  await expect(message).toHaveText('Games played in this browser are not counted while the key is saved in it.');
+  storage = { stored: 162_500, most: 180_000, kept: 1 };
+  await page.selectOption('#days', '7');
+  await expect(message).toContainText('these are the numbers of 12/23/2026');
+  await expect(message).toContainText('The statistics are 90% full. Once they are full, new events are refused.');
+  storage = { stored: 180_000, most: 180_000 };
+  await page.selectOption('#days', '90');
+  await expect(message).toHaveText(/in it\. The statistics are full: new events are refused until older ones are deleted\.$/);
 });

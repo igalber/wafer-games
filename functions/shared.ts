@@ -51,18 +51,20 @@ interface Statement { bind(...values: unknown[]): Statement }
 export interface Database {
   prepare(sql: string): Statement;
   /** Runs all of them in one transaction. */
-  batch(statements: Statement[]): Promise<{ results: Record<string, unknown>[] }[]>;
+  batch(statements: Statement[]): Promise<{ results: Record<string, unknown>[]; meta?: { rows_read?: number } }[]>;
 }
 
 const SCHEMA = [
-  // What a player has reached, as of the last event. release is that of Zombie attack, and 0 for those who have not played since the first.
+  // What a player has reached, as of the last event. release is that of Zombie attack, and 0 for those who have not played since the first. erased is when a player asked to be erased, while there is still something left of them.
   `CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, first INTEGER, last INTEGER, country TEXT, touch INTEGER,
-    badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL, release INTEGER NOT NULL DEFAULT 0)`,
-  // data is a JSON object, with what src/diagnostics.ts sends for that name.
+    badges TEXT, upgrades TEXT, score REAL, metres REAL, streak REAL, release INTEGER NOT NULL DEFAULT 0, erased INTEGER)`,
+  // data is a JSON object, with what src/diagnostics.ts sends for that name. Its index is made by upkeep.ts, as that costs a written row for every event there is.
   'CREATE TABLE IF NOT EXISTS events (at INTEGER, player TEXT, name TEXT, mode TEXT, data TEXT)',
-  // What events up to that rowid add up to, for totals.ts; a single row. Delete it to have everything counted again.
+  // The answers of the statistics page, by days of the period; see api/diagnostics.ts.
+  'CREATE TABLE IF NOT EXISTS answers (days INTEGER PRIMARY KEY, answer TEXT)',
+  // What events up to that rowid add up to, for totals.ts; a single row. Never delete it: old events are gone, and cannot be counted again.
   'CREATE TABLE IF NOT EXISTS totals (id INTEGER PRIMARY KEY, at INTEGER, upto INTEGER, shattered INTEGER, bonked INTEGER)',
-  // How much of something was accepted on a day (in UTC), from everyone together.
+  // How much of something was accepted on a day (in UTC), from everyone together. `stored` is how much there was of the statistics; see upkeep.ts.
   'CREATE TABLE IF NOT EXISTS limits (name TEXT, day INTEGER, n INTEGER, PRIMARY KEY (name, day)) WITHOUT ROWID',
   // Encrypted saves; see api/save.ts. day is when it was last stored.
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
@@ -74,26 +76,28 @@ const SCHEMA = [
 ];
 
 /** Columns that a table got later than the first players. */
-const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0'];
+const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN erased INTEGER'];
 
 /** Runs the statements, and creates the tables first if they are not there yet, or adds the columns that are missing. */
 export async function run(db: Database, statements: Statement[]) {
-  try {
-    return await db.batch(statements);
-  } catch (e) {
-    if (/no such column|has no column/.test(String(e))) {
-      for (const sql of ADDED) await db.batch([db.prepare(sql)]).catch((e) => {
-        if (!/duplicate column|no such table/.test(String(e))) throw e; // Another request was faster, or the table is still to come, with the column.
-      });
-    } else if (String(e).includes('no such table')) await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
-    else throw e;
-    return db.batch(statements);
+  for (let tries = 0; ; tries++) {
+    try {
+      return await db.batch(statements);
+    } catch (e) {
+      if (tries === 2) throw e;
+      if (/no such column|has no column/.test(String(e))) {
+        for (const sql of ADDED) await db.batch([db.prepare(sql)]).catch((e) => {
+          if (!/duplicate column|no such table/.test(String(e))) throw e; // Another request was faster, or the table is still to come, with the column.
+        });
+      } else if (String(e).includes('no such table')) await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+      else throw e;
+    }
   }
 }
 
-/** Takes one of the `most` places there are for `name` today; false when none is left. A single statement, so that requests at the same moment cannot take the same place. */
-export async function takePlace(db: Database, name: string, most: number) {
-  const [taken] = await run(db, [db.prepare(`INSERT INTO limits (name, day, n) VALUES (?1, ?2, 1)
-    ON CONFLICT (name, day) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n`).bind(name, Math.floor(Date.now() / DAY), most)]);
+/** Takes `places` of the `most` there are for `name` today; false when that many are not left. A single statement, so that requests at the same moment cannot take the same place. */
+export async function takePlace(db: Database, name: string, most: number, places = 1) {
+  const [taken] = await run(db, [db.prepare(`INSERT INTO limits (name, day, n) SELECT ?1, ?2, ?4 WHERE ?4 <= ?3
+    ON CONFLICT (name, day) DO UPDATE SET n = n + ?4 WHERE n + ?4 <= ?3 RETURNING n`).bind(name, Math.floor(Date.now() / DAY), most, places)]);
   return taken.results.length > 0;
 }
