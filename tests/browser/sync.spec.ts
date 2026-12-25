@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { SITE } from '../../functions/shared';
+import { keysOf, total, unseal } from '../../src/save';
 import { database } from '../unit/d1';
 import { atSite, expect, loaded, state, test } from './game';
 
@@ -11,10 +12,17 @@ let requests: { method: string; body: string; status: number }[];
 const stored = () => requests.filter((r) => r.method === 'PUT' && r.status === 200).length;
 /** The status that the server answers with instead of doing anything, or 0. */
 let broken: number;
+/** Answers wait for this one, though the server has already done what was asked. */
+let held: Promise<void> | null;
+/** Holds all answers back until the function that it returns is called. */
+const hold = () => { let release!: () => void; held = new Promise((done) => { release = () => { held = null; done(); }; }); return release; };
+/** All RAM ever earned, as saved on the server. */
+const savedRam = async (link: string) => total((await unseal(await keysOf(link.slice(-22)), db.sqlite.prepare('SELECT data FROM saves').get()!.data as string)).devices)[0];
 test.beforeEach(() => {
   db = database();
   requests = [];
   broken = 0;
+  held = null;
 });
 test.afterEach(() => db.sqlite.close());
 
@@ -24,11 +32,14 @@ async function connect(page: Page) {
     const method = route.request().method(), body = route.request().postData()!;
     if (broken) {
       requests.push({ method, body, status: broken });
-      return route.fulfill({ status: broken, body: '{}' });
+      const status = broken;
+      await held;
+      return route.fulfill({ status, body: '{}' });
     }
     const run = { POST: onRequestPost, PUT: onRequestPut, DELETE: onRequestDelete }[method]!;
     const answer = await run({ env: { DB: db.DB as any }, request: new Request(`${SITE}/api/save`, { method, headers: { Origin: SITE }, body }) });
     requests.push({ method, body, status: answer.status });
+    await held;
     await route.fulfill({ status: answer.status, body: await answer.text() });
   });
   // Text that is copied is kept here, as the clipboard is shared by all pages.
@@ -265,9 +276,9 @@ for (const upgrades of [44, 5]) test(`linked devices with ${upgrades} old upgrad
   } else await expect(page.locator(note)).toBeVisible();
   expect(await progress(page)).toEqual({ ram: 0, owned: [] });
   await earn(page, 27);
-  const before = stored();
   await hide(page, true);
-  await expect.poll(stored).toBeGreaterThan(before);
+  // Not the number of requests, as the sync that began when the dialog was closed may still be under way.
+  await expect.poll(() => savedRam(link)).toBe(27);
   await other.reload();
   await loaded(other);
   await expect.poll(async () => (await progress(other)).ram).toBe(27);
@@ -357,6 +368,36 @@ test('without a server the game goes on, and what was reached follows later', as
   await hide(page, true);
   await expect(page.locator('#sync-status')).toHaveText('Synced.');
   expect(requests.at(-1)!.method).toBe('PUT');
+});
+
+test('what is earned while a sync is under way is stored right after it', async ({ page }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100 });
+  const link = await createLink(page);
+  await earn(page, 5);
+  let before = requests.length, release = hold();
+  await hide(page, true);
+  await expect.poll(() => requests.length).toBe(before + 1);
+  await earn(page, 27);
+  // Asked for several times, but one sync is enough.
+  for (let i = 0; i < 3; i++) await hide(page, true);
+  release();
+  await expect.poll(() => savedRam(link)).toBe(132);
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(before + 2);
+
+  // A server in trouble is asked once more, and not again and again.
+  broken = 500;
+  await earn(page, 1);
+  before = requests.length;
+  release = hold();
+  await hide(page, true);
+  await expect.poll(() => requests.length).toBe(before + 1);
+  for (let i = 0; i < 3; i++) await hide(page, true);
+  release();
+  await expect.poll(() => requests.length).toBe(before + 2);
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(before + 2);
 });
 
 test('the hint about the sync shows on the first returning visit of each day', async ({ page }) => {

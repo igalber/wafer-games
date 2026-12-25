@@ -126,15 +126,20 @@ async function level(l: Link) {
   }
   throw new Error('save: the other devices were always faster');
 }
-let running = false, arrived: () => void;
+/** `again`: a sync was asked for while one was under way, which may have been too late for what the player has just reached. */
+let running = false, again = false, arrived: () => void;
 /** Resolves once this device knows what the others have done, or has no others. Without a connection that can be never. */
 export const levelled = new Promise<void>((done) => { arrived = done; });
 /** Brings this device and the server level. Never fails; the options show how it went. */
 export async function sync() {
   if (!link) return arrived();
-  if (running) return;
+  if (running) {
+    again = true;
+    return;
+  }
   const l = link;
   running = true;
+  again = false;
   try {
     await level(l);
     arrived();
@@ -149,6 +154,7 @@ export async function sync() {
     } else say(problem(e, 'Not synced yet. Your progress is on this device, and the next try is in a minute.'));
   } finally {
     running = false;
+    if (again) void sync();
   }
 }
 const problem = (e: unknown, other: string) => (e instanceof Refused && e.status === 429 ? 'Too many players are syncing today. Please try again tomorrow.' : other);
