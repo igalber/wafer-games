@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
 import { onRequestGet as readTotals } from '../../functions/api/totals';
 import { SITE } from '../../functions/shared';
+import { DAILY } from '../../functions/upkeep';
 import { BADGES } from '../../src/badges';
 import { WEB, type WebNode } from '../../src/balance';
 import { RELEASE } from '../../src/world';
@@ -40,9 +41,8 @@ test('a player is erased with all events, and the totals on the menu go on', asy
   await send({ player: BOB, name: 'time', data: { silicon: 1, bonked: 1 }, state: nothing });
   sqlite.exec('UPDATE totals SET at = at - 61000');
   expect(await totals()).toEqual({ shattered: 16, bonked: 7 });
-  sqlite.exec("UPDATE limits SET n = 20 WHERE name = 'erase'");
-  expect(await erase(BOB)).toBe(429);
-  expect(count('players')).toBe(1);
+  expect(await erase(BOB)).toBe(204);
+  expect([count('events'), count('players')]).toEqual([0, 0]);
 });
 
 test('events are summed up per player, mode and result', async () => {
@@ -226,7 +226,7 @@ test('huge numbers do not break the statistics', async () => {
 test('a day takes only so many events, and the next day starts afresh', async () => {
   const visit = () => send({ player: ANN, name: 'visit', state: nothing });
   expect(await visit()).toBe(204);
-  sqlite.exec('UPDATE limits SET n = 13999');
+  sqlite.exec(`UPDATE limits SET n = ${DAILY - 1} WHERE name = 'events'`);
   expect(await visit()).toBe(204);
   expect(await visit()).toBe(429);
   expect((await read()).totals[0].visits).toBe(2);

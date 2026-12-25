@@ -203,6 +203,12 @@ async function loadWorld(saved: string) {
     return tr;
   }));
 }
+/** How much of the room for events is taken, and whether these are the numbers of an earlier look; see upkeep.ts and diagnostics.ts in functions/. */
+function storageOf({ storage, before }: Stats) {
+  if (!storage) return '';
+  const [{ stored, most, kept }] = storage, full = Math.floor((stored / most) * 100);
+  return ` ${kept ? `The page has been opened often today, so these are the numbers of ${new Date(before[0].now).toLocaleString('en')}. ` : ''}${full >= 100 ? 'The statistics are full: new events are refused until older ones are deleted.' : `The statistics are ${full}% full.${full >= 80 ? ' Once they are full, new events are refused.' : ''}`}`;
+}
 /** Counts the requests, so that a slow answer does not replace a newer one. */
 let asked = 0;
 async function load() {
@@ -226,13 +232,14 @@ async function load() {
       return;
     }
     if (answer.status === 503) throw new Error('The database or the key is not set up in Cloudflare Pages; see README.md.');
+    if (answer.status === 429) throw new Error('The page has been opened too often today. Another period may still work.');
     if (!answer.ok) throw new Error(`The server answered ${answer.status}.`);
     const result = await answer.json();
     if (mine !== asked) return;
     draw(result, period);
     stats.classList.remove('old');
     void loadWorld(saved).catch((e) => { $('world').hidden = false; $('world-message').textContent = String(e.message); });
-    message.textContent = 'Games played in this browser are not counted while the key is saved in it.';
+    message.textContent = `Games played in this browser are not counted while the key is saved in it.${storageOf(result)}`;
   } catch (e) {
     if (mine === asked) message.textContent = `The statistics could not be loaded. ${e instanceof Error ? e.message : ''}`;
   }
