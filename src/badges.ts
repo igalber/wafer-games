@@ -55,8 +55,8 @@ export const BADGES = [
   { id: 'bonks', group: 'Zombie attack: progress', title: 'High-Volume Manufacturing', how: `Bonk ${AT.bonks} zombies in total`, icon: 'M3 21V10l6 4v-4l6 4V4h5v17z' },
   { id: 'manager', group: 'Zombie attack: progress', title: 'Management Excursion', how: 'Beat the Shift Manager in wave 20', icon: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V13M14 7.5V13' },
   { id: 'auditor', group: 'Zombie attack: progress', title: 'Audit Finding: Closed', how: 'Beat The Auditor in wave 40', icon: 'M6 4h12v17H6zM9 2h6v4H9zM9 13l2.5 2.5L16 10.5' },
-  { id: 'early', group: 'Zombie attack: progress', title: 'Early Adopter', how: 'Owned 30% of the upgrades when the first season ended', icon: EARLY, past: true },
-  { id: 'cog', group: 'Zombie attack: progress', title: 'Cog of the Month Award', how: 'Owned 80% of the upgrades when the first season ended', icon: COG, past: true },
+  { id: 'early', group: 'Zombie attack: progress', title: 'Early Adopter', how: 'Owned 30% of the upgrades of the first release', icon: EARLY, past: true },
+  { id: 'cog', group: 'Zombie attack: progress', title: 'Cog of the Month Award', how: 'Owned 80% of the upgrades of the first release', icon: COG, past: true },
   { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
 
   { id: 'headshot', group: 'Zombie attack: skill', title: 'Decapsulation', how: 'Drop a zombie with a headshot: a long, fast swipe', icon: 'M4 13h16v6H4zM5 9.5L19 4M8 19v3M12 19v3M16 19v3M10 16h4' },

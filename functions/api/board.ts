@@ -4,7 +4,7 @@
 
 import { acceptCountry } from '../../src/countries';
 import { nameProblem, tidyName } from '../../src/names';
-import { aliasOf, boardId, BOARDS, type BoardMode, LINES, possible, quickest, SEASON, stored, weekOf } from '../../src/world';
+import { aliasOf, boardId, BOARDS, type BoardMode, LINES, possible, quickest, RELEASE, stored, weekOf } from '../../src/world';
 import { BOARD_KEY, DAY, type Database, fromGame, readBody, readTicket, reply, run, SITE, takePlace } from '../shared';
 
 interface Context { request: Request; env: { DB?: Database; TICKET_KEY?: string } }
@@ -49,7 +49,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   if (body instanceof Response) return body;
   const { key, name, country, early = 0 } = body, result = body.result === null ? null : Object(body.result) as Record<string, unknown>;
   const at = Date.now(), thisWeek = weekOf(at), mode = result?.mode as BoardMode, entry = result?.entry;
-  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && (!BOARDS.includes(mode) || (mode === 'defense' && result.season !== SEASON)))
+  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && (!BOARDS.includes(mode) || (mode === 'defense' && result.release !== RELEASE)))
     || typeof name !== 'string' || name !== tidyName(name) || nameProblem(name) || country !== acceptCountry(country) || ![0, 1, 2].includes(early as number)) return reply(400, { error: 'bad request' });
   const id = await boardId(key), shown = name || aliasOf(id), today = Math.floor(at / DAY);
   let week = 0;

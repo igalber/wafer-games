@@ -6,10 +6,10 @@ export const BOARDS = ['defense', 'olympics'] as const;
 export type BoardMode = (typeof BOARDS)[number];
 /** Zombie attack: score, wave, zombies bonked. Olympics: metres. */
 export type Entry = number[];
-/** Zombie attack began again with the second season. Results of the first are kept under the old name, and never shown; whoever has the old version open cannot send any more. */
-export const SEASON = 2;
+/** Zombie attack began again with the fresh start. Results of the first release are kept under the old name, and never shown; whoever has the old version open cannot send any more. */
+export const RELEASE = 2;
 /** What a mode is called in the database. */
-export const stored = (mode: BoardMode) => (mode === 'defense' ? `defense-${SEASON}` : mode);
+export const stored = (mode: BoardMode) => (mode === 'defense' ? `defense-${RELEASE}` : mode);
 /** What the board shows of a player in one line. early: 1 with the achievement Early Adopter, 2 with Cog of the Month too. */
 export type Row = { name: string; country: string; value: number; wave: number; early: number };
 /** Lines of each list. */

@@ -92,13 +92,13 @@ test('on a small screen the storeroom is a dialog, and moves next to the web whe
   await expect(page.locator('#shelf [data-id=explosive] .owned')).toHaveText('2 of 5');
 });
 
-/* ---------- The second season ---------- */
+/* ---------- The fresh start ---------- */
 
 const OLD = ['servo1', 'port1', 'port2', 'port3', 'hoist1', 'hoist2', 'hoist3', 'hoist4', 'hoist5', 'auto1', 'auto2', 'servo2', 'servo3', 'servo4', 'servo5', 'servo6', 'toss1', 'toss2', 'toss3', 'toss4', 'align1', 'align2', 'align3',
   'yield1', 'yield2', 'yield3', 'arm1', 'curtain1', 'ionizer1', 'bar1', 'mat1', 'explosive1', 'blast1', 'blast2', 'explosive2', 'explosive3', 'ricochet1', 'ricochet2', 'laser1', 'laser2', 'laser3', 'cryo1', 'cryo2', 'xray1'];
 
-for (const [count, got] of [[16, ['first']], [17, ['early', 'first']], [44, ['cog', 'early', 'first']]] as const) {
-  test(`with the second season a player with ${count} upgrades starts from scratch, but for the achievements and options`, async ({ page }) => {
+for (const [count, got, praise] of [[0, ['first'], ''], [11, ['first'], ''], [12, ['first'], ''], [16, ['first'], ''], [17, ['early', 'first'], 'Early Adopter award for beating 30%'], [44, ['cog', 'early', 'first'], 'Cog of the Month Award for beating 80%']] as const) {
+  test(`with the fresh start a player with ${count} upgrades starts from scratch, but for the achievements and options`, async ({ page }) => {
     await page.addInitScript((owned) => {
       if (sessionStorage.given) return; // The reload keeps what the game left.
       sessionStorage.given = '1';
@@ -111,9 +111,12 @@ for (const [count, got] of [[16, ['first']], [17, ['early', 'first']], [44, ['co
     }, OLD.slice(0, count));
     await page.route('**/api/board', (route) => route.fulfill({ status: 204 }));
     await open(page);
-    await expect(page.locator('#season')).toBeVisible();
-    await expect(page.locator('#season-early')).toBeVisible({ visible: count >= 17 });
-    await expect(page.locator('#season-cog')).toBeVisible({ visible: count >= 44 });
+    const small = count <= 11; // 20% of 55.
+    await expect(page.locator('#fresh')).toBeVisible({ visible: !small });
+    await expect(page.locator('#fresh-note')).toBeVisible({ visible: small });
+    const award = page.locator('#fresh-award');
+    if (praise) await expect(award).toHaveText(`Congratz! You just scored the ${praise} of the upgrades of the first release.`);
+    else await expect(award).toBeHidden();
     expect(await progress(page)).toEqual({ ram: 0, count: 0 });
     const kept = () => page.evaluate(() => {
       const read = (k: string) => JSON.parse(localStorage[`wafer-games.${k}`] ?? 'null');
@@ -121,22 +124,25 @@ for (const [count, got] of [[16, ['first']], [17, ['early', 'first']], [44, ['co
     });
     // Nothing better could be sent to the new World board while it remembers the old result.
     expect(await kept()).toEqual({ done: got, records: [null, null, null, null], volume: 0.4, sent: { olympics: [2900, 20] }, waiting: {} });
-    await page.reload(); // Until it has been read.
+    await page.reload(); // The dialog comes back until it has been closed, and the note does not.
     await loaded(page);
-    await page.click('#season-close');
+    await expect(page.locator('#fresh')).toBeVisible({ visible: !small });
+    await expect(page.locator('#fresh-note')).toBeHidden();
+    if (!small) await page.click('#fresh-close');
     await page.click('#play-defense');
     await expect(page.locator('#tree')).toBeHidden(); // As in a very first run.
     await page.evaluate(() => (window as any).game.progress.earn(50));
     await page.reload();
     await loaded(page);
-    await expect(page.locator('#season')).toBeHidden();
+    await expect(page.locator('#fresh')).toBeHidden();
     expect((await progress(page)).ram).toBe(50); // Only once.
   });
 }
 
-test('a new player hears nothing of seasons', async ({ page }) => {
-  await page.addInitScript(() => localStorage.removeItem('wafer-games.season'));
+test('a new player hears nothing of a fresh start', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('wafer-games.fresh-start'));
   await open(page);
-  await expect(page.locator('#season')).toBeHidden();
-  expect(await page.evaluate(() => localStorage['wafer-games.season'])).toBe('2');
+  await expect(page.locator('#fresh')).toBeHidden();
+  await expect(page.locator('#fresh-note')).toBeHidden();
+  expect(await page.evaluate(() => localStorage['wafer-games.fresh-start'])).toBe('done');
 });

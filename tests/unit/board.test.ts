@@ -7,7 +7,7 @@ import { DAY, makeTicket, SITE } from '../../functions/shared';
 import { isBossWave, wavePlan } from '../../src/balance';
 import { acceptCountry, COUNTRIES, flagOf } from '../../src/countries';
 import { nameProblem } from '../../src/names';
-import { aliasOf, boardId, type BoardMode, possible, quickest, SEASON, weekOf } from '../../src/world';
+import { aliasOf, boardId, type BoardMode, possible, quickest, RELEASE, weekOf } from '../../src/world';
 import { database } from './d1';
 
 /* The World board: what it accepts, what it shows, and that everything can be taken off it again. */
@@ -23,7 +23,7 @@ const send = (body: object, headers: Record<string, string> = { Origin: SITE }, 
 /** A result that was begun an hour ago, unless `began` says otherwise. */
 async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; key?: string; name?: string; country?: string; early?: unknown } = {}, headers?: Record<string, string>, env?: object) {
   const ticket = await makeTicket(TICKET_KEY, mode, await boardId(part.key ?? A), began);
-  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket, season: SEASON }, ...part }, headers, env);
+  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket, release: RELEASE }, ...part }, headers, env);
 }
 const leave = (key: unknown, headers: Record<string, string> = { Origin: SITE }) => onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers, body: JSON.stringify({ key }) }) });
 const read = async (span = 'week') => (await onRequestGet({ env: { DB }, request: new Request(`${SITE}/api/board?span=${span}`) })).json();
@@ -148,13 +148,13 @@ test('the Early Adopter badge is shown, stays, and moves along to a linked devic
   for (const odd of ['yes', true, 3, null]) expect((await post({ early: odd })).status, String(odd)).toBe(400);
 });
 
-test('the zombies of the first season are not shown, and an old version cannot add to those of the second', async () => {
+test('the zombies of the first release are not shown, and an old version cannot add to those of the second', async () => {
   await post({ entry: [30] });
   sqlite.prepare("INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, 'defense', 0, 148200, 30, 1)").run(await boardId(A));
   expect((await read('all') as any).defense).toEqual([]);
   const ticket = await makeTicket(TICKET_KEY, 'defense', await boardId(A), Date.now() - HOUR), result = { mode: 'defense', entry: [60, 1, 3], ticket };
   expect((await send({ key: A, name: 'Dana', country: 'IL', result })).status).toBe(400);
-  expect((await send({ key: A, name: 'Dana', country: 'IL', result: { ...result, season: SEASON } })).status).toBe(204);
+  expect((await send({ key: A, name: 'Dana', country: 'IL', result: { ...result, release: RELEASE } })).status).toBe(204);
   expect((await read('all') as any).defense).toMatchObject([{ value: 60 }]);
   expect((await read('all') as any).olympics).toHaveLength(1);
 });

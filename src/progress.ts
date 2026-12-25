@@ -38,7 +38,7 @@ const stocked = () => STOCK_IDS.reduce((sum, id) => sum + (stock[id] ?? 0) * STO
 function load() {
   let saved: { ram?: unknown; owned?: unknown; stock?: unknown } = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
-  if (!saved.stock) return; // From the first season: a tab with the old version was still open.
+  if (!saved.stock) return; // From the first release: a tab with the old version was still open.
   ram = whole(saved.ram);
   store(saved.stock);
   if (Array.isArray(saved.owned)) own(saved.owned);

@@ -1,4 +1,4 @@
-import { tellSeason } from './season'; // First: the others read what it leaves.
+import { tellFresh } from './fresh'; // First: the others read what it leaves.
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense, strollers } from './defense';
@@ -10,7 +10,7 @@ import { progress } from './progress';
 import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
-import { endHint, startSync, takeOver } from './sync';
+import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
@@ -182,7 +182,6 @@ async function prepare() {
 }
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
-void ready.then(tellSeason);
 startSync({
   ready,
   free: () => !playing || !!mode.between?.(),
@@ -195,3 +194,4 @@ startSync({
     showRecords();
   },
 });
+void Promise.all([ready, levelled]).then(() => tellFresh(() => void sync()));

@@ -1,9 +1,10 @@
 import { achievements, adoptAchievements } from './achievements';
 import { carryOver } from './board';
+import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
-import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, SEASON_ERA, total, unseal } from './save';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal } from './save';
 import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { openWhatsApp, shareButtons, SITE_URL } from './share';
@@ -89,7 +90,9 @@ async function ask(method: 'POST' | 'PUT' | 'DELETE', body: object) {
 }
 async function read(answer: Response, k: Keys) {
   const { version, data } = await answer.json() as { version: number; data: string };
-  return { version, save: renew(await unseal(k, data)) };
+  const save = await unseal(k, data);
+  if (save.era < FRESH_ERA) foundOld(save.owned.length);
+  return { version, save: renew(save) };
 }
 
 /** The shell. `free`: whether progress may change now; `changed`: shows it once it has, and ends a run that is under way. */
@@ -123,20 +126,25 @@ async function level(l: Link) {
   }
   throw new Error('save: the other devices were always faster');
 }
-let running = false;
+let running = false, arrived: () => void;
+/** Resolves once this device knows what the others have done, or has no others. Without a connection that can be never. */
+export const levelled = new Promise<void>((done) => { arrived = done; });
 /** Brings this device and the server level. Never fails; the options show how it went. */
-async function sync() {
-  if (!link || running) return;
+export async function sync() {
+  if (!link) return arrived();
+  if (running) return;
   const l = link;
   running = true;
   try {
     await level(l);
+    arrived();
     if (link?.key === l.key) say('Synced.');
   } catch (e) {
     if (link?.key !== l.key) return;
     stale = true;
     if (e instanceof Refused && e.status === 410) {
       forget();
+      arrived();
       say('The sync link was deleted, or not used for a year. Your progress is still on this device.');
     } else say(problem(e, 'Not synced yet. Your progress is on this device, and the next try is in a minute.'));
   } finally {
@@ -173,7 +181,7 @@ function button(id: string, press: () => unknown) {
 button('sync-on', async () => {
   say('Creating the link…');
   try {
-    const l: Link = { key: newKey(), device: newDevice(), era: SEASON_ERA, since: SEASON_ERA, others: {} };
+    const l: Link = { key: newKey(), device: newDevice(), era: FRESH_ERA, since: FRESH_ERA, others: {} };
     const k = await cached(l.key), save = collect(l);
     const { version } = await (await ask('PUT', { id: k.id, version: 0, data: await seal(k, save) })).json() as { version: number };
     setLink(l);
@@ -347,9 +355,10 @@ function openAddress() {
 export function startSync(s: Shell) {
   shell = s;
   show();
-  offerSync(openAddress());
+  const opening = openAddress();
+  offerSync(opening);
   addEventListener('hashchange', openAddress);
-  void sync();
+  if (link || !opening) void sync(); // Otherwise the player may be about to join others.
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - loadedAt > EVERY) stale = true; // Another device may have been used meanwhile.

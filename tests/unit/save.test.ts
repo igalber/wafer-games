@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { onRequestPost as onEvent } from '../../functions/api/diagnostics';
 import { SITE } from '../../functions/shared';
-import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal, honours, renew, SEASON_ERA } from '../../src/save';
+import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal, honours, renew, FRESH_ERA } from '../../src/save';
 import { database } from './d1';
 
 /* Syncing: how saves are put together and encrypted, and the server side. The game's part is in tests/browser/sync.spec.ts. */
@@ -45,7 +45,7 @@ test('starting over wins against any progress from before, but not against the s
   expect(merge(fresh, old)).toEqual(merge(old, fresh));
 });
 
-test('a new season keeps the achievements of every device, and a reset after it does not', () => {
+test('a fresh start keeps the achievements of every device, and a reset after it does not', () => {
   const phone = save({ done: ['first'], owned: ['servo1'], stock: { laser: 3 } });
   const fresh = save({ era: 1, since: 0, done: ['early'] });
   expect(merge(phone, fresh)).toEqual(save({ era: 1, since: 0, done: ['early', 'first'] }));
@@ -57,14 +57,14 @@ test('a new season keeps the achievements of every device, and a reset after it 
   expect(clean({ era: 1, since: 9 }).since).toBe(1);
 });
 
-test('a save from the first season keeps the achievements and the options, whichever device brings it', () => {
+test('a save from the first release keeps the achievements and the options, whichever device brings it', () => {
   const upgrades = (n: number) => Array.from({ length: n }, (_, i) => `servo${i}`);
   const old = save({ era: 3, since: 1, devices: { dphone: [9000, 900] }, owned: upgrades(44), done: ['first'], score: 9000, runs: [[1, 9000, 20, 300, 900, 44]], settings: { volume: [0.5, 20] } });
-  expect(renew(old)).toEqual(save({ era: SEASON_ERA, since: 1, done: ['cog', 'early', 'first'], settings: { volume: [0.5, 20] } }));
+  expect(renew(old)).toEqual(save({ era: FRESH_ERA, since: 1, done: ['cog', 'early', 'first'], settings: { volume: [0.5, 20] } }));
   expect(renew(renew(old))).toEqual(renew(old));
-  // A device that had begun the season by itself, and has played since, loses nothing.
-  const played = save({ era: SEASON_ERA, since: 3, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['edge'] });
-  expect(merge(played, renew(old))).toEqual(save({ era: SEASON_ERA, since: 1, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['cog', 'early', 'edge', 'first'], settings: { volume: [0.5, 20] } }));
+  // A device that had begun the fresh start by itself, and has played since, loses nothing.
+  const played = save({ era: FRESH_ERA, since: 3, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['edge'] });
+  expect(merge(played, renew(old))).toEqual(save({ era: FRESH_ERA, since: 1, devices: { dpc: [27, 3] }, owned: ['servo1'], done: ['cog', 'early', 'edge', 'first'], settings: { volume: [0.5, 20] } }));
   for (const [n, got] of [[16, []], [17, ['early']], [43, ['early']], [44, ['early', 'cog']], [55, ['early', 'cog']]] as const) expect(honours(n), String(n)).toEqual(got);
 });
 
@@ -183,7 +183,7 @@ test('a save with everything in it, from ten devices, fits', async () => {
     owned: all(WEB), done: BADGES.map((b) => b.id), stock: Object.fromEntries(STOCK_IDS.map((id) => [id, 29])), score: 1234567, metres: 123.456789, streak: 1234,
     runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 40]),
     throws: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123.45678901234567 - i]), streaks: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 1234 - i]),
-    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12], offered: [true, 1.8e12] },
+    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12], freshTold: [true, 1.8e12] },
   });
   expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(4_900); // The server takes 5,000.
 });

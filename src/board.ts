@@ -5,7 +5,7 @@ import { newKey } from './save';
 import { progress } from './progress';
 import { boardChosen, change, settings } from './settings';
 import { $ } from './stage';
-import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, SEASON, weekOf } from './world';
+import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
@@ -102,7 +102,7 @@ export async function reportResult(mode: BoardMode, place: HTMLElement) {
 const earlyAs = () => (achievements.earned.includes('cog') ? 2 : achievements.earned.includes('early') ? 1 : 0);
 /** Sends a result, or only the name, the flag and the badge; returns whether it was accepted. */
 async function post(key: string, result: { mode: BoardMode } & Played | null) {
-  const { name, country } = settings, answer = await send('POST', { key, name, country, early: earlyAs(), result: result && { ...result, season: SEASON } });
+  const { name, country } = settings, answer = await send('POST', { key, name, country, early: earlyAs(), result: result && { ...result, release: RELEASE } });
   // 400: it will not be accepted the next time either.
   if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
   return answer.ok;
