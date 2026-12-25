@@ -170,6 +170,13 @@
             <button id="sync-keep" class="secondary" type="button">Keep it</button><button id="sync-erase" class="secondary danger" type="button">Delete</button>
           </div>
         </div>
+        <div id="sync-backup" hidden>
+          <button id="sync-back" class="secondary" type="button"></button>
+          <div id="sync-back-sure" class="halves" role="group" aria-labelledby="sync-back-text" hidden>
+            <p id="sync-back-text"></p>
+            <button id="sync-back-no" class="secondary" type="button">Cancel</button><button id="sync-back-yes" class="secondary danger" type="button">Go back</button>
+          </div>
+        </div>
         <p id="sync-status" role="status"></p>
       </div>
       <div class="option"><label for="volume">Volume</label><output id="volume-level" for="volume"></output><input id="volume" type="range" min="0" max="100" step="5" /></div>
@@ -222,6 +229,7 @@
       <h1 id="join-title"></h1>
       <p id="join-text"></p>
       <table id="join-saves"></table>
+      <p id="join-own"><b>Go on only if this is your own link.</b> Whoever has it can change or reset the progress on all linked devices.</p>
       <button id="join-yes" class="primary" type="button">Load and sync</button>
       <button id="join-no" class="secondary" type="button">Not now</button>
     </dialog>

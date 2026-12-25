@@ -11,7 +11,7 @@ const ID = /^[\w-]{22}$/;
 /** A full save is about 2,000. */
 const DATA = /^[\w-]{40,5000}$/;
 const MAX_BODY = 5_200;
-/** Requests in a day, from everyone together. Each writes up to 2 rows; with the statistics that stays under the 100,000 of Cloudflare's free plan. */
+/** Requests in a day that load or store, from everyone together. Each writes up to 2 rows; with the statistics that stays under the 100,000 of Cloudflare's free plan. */
 const DAILY = 15_000;
 /** New links in a day. So a script would need more than a year to fill the 500 MB of a free database, and by then its first ones are gone. */
 const NEW = 200;
@@ -19,15 +19,15 @@ const NEW = 200;
 const KEPT = 365;
 
 type Body = Record<string, unknown> & { id: string };
-/** What all three have in common. */
-async function handle({ request, env }: Context, answer: (db: Database, body: Body) => Promise<Response>): Promise<Response> {
+/** What all three have in common. `counted`: whether it takes one of the places of the day. */
+async function handle({ request, env }: Context, answer: (db: Database, body: Body) => Promise<Response>, counted = true): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   if (!env.DB) return reply(503, { error: 'not configured' });
   const body = await readBody(request, MAX_BODY);
   if (body instanceof Response) return body;
   if (typeof body.id !== 'string' || !ID.test(body.id)) return reply(400, { error: 'bad request' });
   try {
-    if (!await takePlace(env.DB, 'saves', DAILY)) return reply(429, { error: 'daily limit' });
+    if (counted && !await takePlace(env.DB, 'saves', DAILY)) return reply(429, { error: 'daily limit' });
     return await answer(env.DB, body as Body);
   } catch (e) {
     console.error('save', e);
@@ -58,7 +58,8 @@ export const onRequestPut = (context: Context) => handle(context, async (db, { i
   return stored ? reply(200, stored) : current(db, id, 409);
 });
 
+/** Not counted, so that players can erase their save on any day. Each save is erased only once and an unknown id writes nothing, so in the long run there are no more of these writes than new links. */
 export const onRequestDelete = (context: Context) => handle(context, async (db, { id }) => {
   await run(db, [db.prepare('DELETE FROM saves WHERE id = ?').bind(id)]);
   return new Response(null, { status: 204 });
-});
+}, false);
