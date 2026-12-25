@@ -875,3 +875,117 @@ test('a damaged backup counts as none, and one that cannot be stored stops nothi
   await join(other, link);
   expect(JSON.parse((await backup(other))!).save.devices.dhere[0]).toBe(108);
 });
+
+/* ---------- Two tabs on one device ---------- */
+
+/** Opens the game in another tab of this device. */
+async function another(page: Page) {
+  const tab = await page.context().newPage();
+  for (const p of [page, tab]) allowRefusals(p); // One is faster than the other, which is answered with 409.
+  await connect(tab);
+  await tab.goto('/');
+  await loaded(tab);
+  return tab;
+}
+/** Has the tabs sync at the same time, and more than once. */
+async function level(...tabs: Page[]) {
+  for (const hidden of [true, false, true, false]) {
+    await Promise.all(tabs.map((p) => hide(p, hidden)));
+    for (const p of tabs) await expect(p.locator('#sync-status')).toHaveText('Synced.');
+  }
+}
+const lifetime = (page: Page) => page.evaluate(() => (window as any).game.progress.lifetime as number);
+
+test('what is earned in two tabs of a synced device is counted once', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], bonks: 40 });
+  const link = await createLink(page);
+  await start(other, { ram: 20, bonks: 5 });
+  await join(other, link);
+  const tab = await another(other);
+  let all = 108;
+  for (let i = 0; i < 3; i++) {
+    for (const [p, gb] of [[other, 5], [tab, 7], [page, 3], [other, 2]] as const) {
+      await earn(p, gb);
+      all += gb;
+      await expect.poll(() => lifetime(p)).toBeGreaterThanOrEqual(gb);
+      if (p !== page) for (const q of [other, tab]) await expect.poll(() => lifetime(q)).toBe(await lifetime(p));
+    }
+    await level(page);
+    await level(other, tab);
+    await expect.poll(() => savedRam(link)).toBe(all);
+    for (const p of [other, tab]) await expect.poll(() => lifetime(p)).toBe(all);
+  }
+  expect(await bonks(tab)).toBe(40);
+  await level(page);
+  for (const p of [page, other, tab]) {
+    await p.reload();
+    await loaded(p);
+    await expect.poll(() => lifetime(p)).toBe(all);
+  }
+  expect(await savedRam(link)).toBe(all);
+});
+
+test('a link that is opened or left in one tab counts in the others', async ({ page, other }) => {
+  await start(page, { ram: 100, owned: ['servo1'] });
+  const link = await createLink(page);
+  await start(other, { ram: 20 });
+  const tab = await another(other);
+  await tab.click('#play-defense');
+  await tab.click('#run');
+  await expect.poll(async () => (await state(tab)).phase).toBe('ready');
+  await join(other, link);
+  await expect(tab.locator('#sync-off')).toHaveAttribute('hidden');
+  expect((await state(tab)).phase).toBe('ready'); // The run goes on.
+  await earn(tab, 6);
+  await level(tab);
+  await expect.poll(() => savedRam(link)).toBe(114);
+  await expect.poll(() => lifetime(other)).toBe(114);
+  await other.click('#open-options');
+  await other.click('#sync-leave');
+  await expect(tab.locator('#sync-off')).not.toHaveAttribute('hidden');
+  const before = requests.length;
+  await earn(tab, 1);
+  for (const p of [other, tab]) { await hide(p, true); await hide(p, false); }
+  await tab.waitForTimeout(300);
+  expect(requests).toHaveLength(before);
+  expect(await savedRam(link)).toBe(114);
+  await expect.poll(() => lifetime(other)).toBe(115);
+});
+
+test('starting over with a link is not undone by another tab, here or on the other device', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], done: ['first'], bonks: 7, score: 900 });
+  const link = await createLink(page);
+  await start(other, { ram: 3 });
+  await join(other, link);
+  const tab = await another(other);
+  await tab.click('#play-defense');
+  await tab.click('#run');
+  await earn(tab, 4);
+  await startOver(other);
+  await expect(tab.locator('#menu-score')).toHaveText('Best 0'); // It has been loaded again.
+  await loaded(tab);
+  await level(other, tab);
+  await expect.poll(() => savedRam(link)).toBe(0);
+
+  // Now on the first device, with both tabs of the second one open, and a run in one of them.
+  await earn(tab, 50);
+  await level(other, tab);
+  await level(page);
+  await expect.poll(() => lifetime(page)).toBe(50);
+  await tab.click('#play-defense');
+  await expect(tab.locator('#tree')).toBeVisible();
+  await tab.click('#run');
+  await expect.poll(async () => (await state(tab)).phase).toBe('ready');
+  await startOver(page);
+  await synced(page);
+  await level(other);
+  await expect.poll(() => lifetime(other)).toBe(0);
+  await earn(tab, 2); // In the run that began before.
+  await level(tab, other);
+  for (const p of [other, tab]) await expect.poll(() => lifetime(p)).toBe(2);
+  await expect.poll(() => savedRam(link)).toBe(2);
+  expect(JSON.parse((await backup(other))!).save.devices.dhere[0]).toBe(50);
+  expect(await era(tab)).toBe(await era(page));
+});

@@ -161,6 +161,7 @@ function earn(base: number) {
 /** Clears the floor and sets up the robot with the upgrades bought so far. */
 function reset() {
   cancelTweens(); // Abandons every running sequence.
+  progress.renew();
   tosses.clear();
   effects.clear();
   ui.pops.replaceChildren();
@@ -281,12 +282,13 @@ function gameOver() {
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
+  best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   record = score > best && !progress.cheating;
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
   }
-  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
   recordForBoard('defense', [score, wave, kills]);
   void reportResult('defense', ui.overBoard);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
@@ -533,6 +535,7 @@ if (import.meta.env.DEV) {
       get stations() { return cell.stations; },
       get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, gentle, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
+      set score(n: number) { score = n; refresh(); },
     },
   });
 }

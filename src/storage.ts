@@ -1,6 +1,6 @@
 import type { Save } from './save';
 
-/* What the browser keeps between visits. Neither the page nor the storage is touched when this is loaded. */
+/* What the browser keeps between visits, and how it is read and saved. Neither the page nor the storage is touched when this is loaded. */
 
 /** An item in the storage. `name` is in the browsers of players, so it can never change.
     `reset`: whether Reset progress erases it (`wipe`). `erase`: whether Delete all my data does (`forgetAll` in diagnostics.ts, which erases everything but those with `false`).
@@ -52,9 +52,63 @@ export const SAVED = {
   firstBoard: { name: 'wafer-games.board', reset: false, erase: true, sync: [] },
 } as const satisfies Record<string, Item>;
 
-export function readNumber(key: string) {
-  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+/* The game may be open in several tabs. What is saved counts, and what a page has in memory is only a copy of it: `look` renews the copy before each use and each change, so that `keep` adds only this change,
+   and no tab undoes what was reached, set or erased in another. */
+
+const stored = (name: string) => { try { return localStorage.getItem(name); } catch { return null; } };
+/** What could not be saved, as the storage is blocked or full, and what was there instead. It counts until the page is closed, or another tab saves something. */
+const unsaved = new Map<string, { text: string; over: string | null }>();
+export function read(name: string) {
+  const text = stored(name), mine = unsaved.get(name);
+  return mine && mine.over === text ? mine.text : text;
 }
-export function saveNumber(key: string, value: number) {
-  try { localStorage.setItem(key, String(value)); } catch { /* storage may be blocked */ }
+export function write(name: string, text: string) {
+  if (gone) return;
+  try {
+    localStorage.setItem(name, text);
+    unsaved.delete(name);
+  } catch { unsaved.set(name, { text, over: stored(name) }); }
+}
+export function drop(name: string) {
+  unsaved.delete(name);
+  seen.delete(name);
+  try { localStorage.removeItem(name); } catch { /* storage may be blocked */ }
+}
+export const readNumber = (name: string) => Number(read(name)) || 0;
+export const saveNumber = (name: string, value: number) => write(name, String(value));
+
+/** The items that this page has a copy of, as it has last seen or saved them. They are only ever erased together with everything else. */
+const seen = new Map<string, string | null>();
+/** Calls `take` with an item that is new to this page or has changed since: empty if there is none, or it is damaged. Returns whether it was called. */
+export function look(name: string, take: (saved: Record<string, any>) => void) {
+  const text = read(name), before = seen.get(name);
+  if (text === before) return false;
+  if (text === null && before) {
+    letGo();
+    return false;
+  }
+  seen.set(name, text);
+  let saved = {};
+  try { saved = Object(JSON.parse(text ?? '{}')); } catch { /* damaged: start afresh */ }
+  take(saved);
+  return true;
+}
+/** Saves an item of which this page has a copy. */
+export function keep(name: string, value: object) {
+  const text = JSON.stringify(value);
+  seen.set(name, text);
+  write(name, text);
+}
+
+let gone = false;
+/** Another tab has started over or deleted everything, and this page still has it in memory. So it saves nothing more, and is loaded again. */
+function letGo() {
+  if (gone) return;
+  gone = true;
+  location.reload();
+}
+/** To be called when another tab has saved or erased something, or may have. Returns false if this page has to let go of what it knows. */
+export function follow(e?: StorageEvent) {
+  if (e?.key === null || (e?.newValue === null && seen.get(e.key!)) || [...seen].some(([name, text]) => text && read(name) === null)) letGo();
+  return !gone;
 }

@@ -44,7 +44,7 @@ function row(id: StockId) {
   set(1); // So that one tap on the button buys one.
   slider.addEventListener('input', () => set(Number(slider.value) - own));
   buy.addEventListener('click', () => {
-    if (!progress.restock(id, n)) return;
+    if (!progress.restock(id, n)) return draw(); // The RAM has just been spent in another tab.
     sfx.buy();
     draw();
     bought();

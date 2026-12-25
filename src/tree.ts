@@ -118,7 +118,8 @@ function draw() {
 }
 buy.addEventListener('click', () => {
   const n = chosen;
-  if (!n || !progress.buy(n)) return;
+  if (!n) return;
+  if (!progress.buy(n)) return draw(); // The RAM has just been spent in another tab.
   sfx.buy();
   checkProgress();
   n.next.forEach((c, i) => {
@@ -224,5 +225,7 @@ export const tree = {
     panel.hidden = false;
     show([chosen ?? WEB], false);
   },
+  /** Shows what has been earned or bought in another tab. */
+  refresh() { if (!panel.hidden) draw(); },
   close() { panel.hidden = true; },
 };

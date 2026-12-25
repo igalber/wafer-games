@@ -4,17 +4,19 @@ import { setMuted, unlockAudio } from './audio';
 import { defense, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
-import { applySettings, BUILD, optionsButton } from './options';
+import { applySettings, BUILD, optionsButton, showSettings } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
+import { refreshSettings } from './settings';
 import { shareButtons } from './share';
 import { $ } from './dom';
 import { bays, camera, canvas, isPortrait, type Mode, renderer, scene, shared, tools } from './stage';
-import { readNumber, SAVED } from './storage';
+import { follow, readNumber, SAVED } from './storage';
 import { RELEASE } from './world';
 import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
+import { tree } from './tree';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -23,6 +25,8 @@ let mode: Mode = defense;
 /** Whether a game has been started since the page was opened. */
 let playing = false;
 const paused = () => !menu.hidden;
+/** Whether what the player has reached may change now. */
+const free = () => !playing || !!mode.between?.();
 const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === practice ? 'practice' : 'defense');
 
 /** What has been reached so far, on the menu. */
@@ -148,6 +152,25 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+/* ---------- Other tabs ---------- */
+/** Another tab has saved something, or may have. It is shown here at once, but upgrades count only from the next run on. */
+function catchUp(e?: StorageEvent) {
+  if (!follow(e)) return; // It was all erased, so this page is loaded again.
+  if (!e || e.key === SAVED.options.name) {
+    refreshSettings();
+    showSettings();
+    resize(); // For another camera.
+  }
+  if (free()) {
+    progress.renew();
+    tree.refresh();
+  }
+  if (paused()) showRecords();
+}
+addEventListener('storage', catchUp);
+// The browser may keep a page aside, and show it again as it was.
+addEventListener('pageshow', (e) => { if (e.persisted) catchUp(); });
+
 olympics.root.visible = practice.root.visible = false;
 scene.add(defense.root, olympics.root, practice.root);
 // Behind the first menu the robot waits for its first FOUP.
@@ -188,7 +211,7 @@ async function prepare() {
 export const ready = prepare();
 startSync({
   ready,
-  free: () => !playing || !!mode.between?.(),
+  free,
   pause() { if (!paused()) openMenu(); },
   changed() {
     applySettings();

@@ -35,14 +35,24 @@ export function chooseStats(on: boolean) {
 addEventListener('storage', (e) => { if (e.key === OFF) dropTime(); });
 
 let player = '';
+/** Whether it has been saved. If there is none or another one then, all data was deleted in another tab. */
+let saved = false;
 /** Once the player has asked to erase everything, nothing more is sent from this page. */
 let stopped = false;
 const sending = () => real && !stopped && chosen();
+/** Returns whether something may be sent with it. */
 function identify() {
-  player ||= read(ID) ?? '';
-  if (player) return;
-  player = crypto.randomUUID();
-  try { localStorage.setItem(ID, player); } catch { /* storage may be blocked: a new player on every visit */ }
+  const id = read(ID);
+  if (saved && id !== player) stopped = true; // What was played on this page belongs to nobody any more.
+  else if (id) [player, saved] = [id, true];
+  else if (!player) {
+    player = crypto.randomUUID();
+    try {
+      localStorage.setItem(ID, player);
+      saved = true;
+    } catch { /* storage may be blocked: a new player on every visit */ }
+  }
+  return !stopped;
 }
 
 /** `release`: that of Zombie attack; see world.ts. */
@@ -54,8 +64,7 @@ export function describe(how: () => State) { state = how; }
 type Name = 'visit' | 'play' | 'time' | 'run' | 'lot' | 'share' | 'error';
 export type ModeName = 'defense' | 'olympics' | 'practice';
 export function track(name: Name, data: Record<string, string | number> = {}, mode?: ModeName) {
-  if (!sending()) return;
-  identify();
+  if (!sending() || !identify()) return;
   const body = JSON.stringify({ player, name, mode, data, touch: matchMedia('(pointer: coarse)').matches, state: state?.() });
   // keepalive: also gets through while the page is being closed. The game goes on whether it arrives or not.
   fetch('api/diagnostics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
@@ -63,7 +72,7 @@ export function track(name: Name, data: Record<string, string | number> = {}, mo
 
 /** Erases on the server what this browser has sent; returns whether that worked. */
 export async function eraseStats() {
-  const id = player || read(ID);
+  const id = read(ID) ?? player;
   if (!id) return true;
   stopped = true;
   try {

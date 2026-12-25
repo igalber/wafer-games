@@ -3,9 +3,9 @@ import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
 import { newKey } from './save';
 import { progress } from './progress';
-import { boardChosen, change, settings } from './settings';
+import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
-import { SAVED } from './storage';
+import { keep, look, SAVED } from './storage';
 import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
@@ -29,14 +29,17 @@ type Told = {
   into: string;
 };
 const nothing = (key = ''): Told => ({ key, profile: '', sent: {}, waiting: {}, into: '' });
-let told = nothing();
-try {
-  const { key, profile, sent, waiting, into } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
-  if (typeof key === 'string') told = { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting), into: typeof into === 'string' ? into : '' };
-} catch { /* blocked or damaged storage: the name is sent once more */ }
+let last = nothing();
+/** Read again each time, as another tab may have told the board something, or left it a result to send. */
+function told() {
+  look(KEY, ({ key, profile, sent, waiting, into }) => {
+    last = typeof key === 'string' ? { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting), into: typeof into === 'string' ? into : '' } : nothing();
+  });
+  return last;
+}
 function remember(next: Partial<Told>) {
-  told = { ...told, ...next };
-  try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { /* storage may be blocked */ }
+  last = { ...told(), ...next };
+  keep(KEY, last);
 }
 
 const send = (method: 'POST' | 'DELETE', body: object, to = 'board') =>
@@ -59,6 +62,7 @@ export function begin(mode: BoardMode, fresh: boolean) {
     delete tickets[mode];
     now[mode] = { without: '', lost: '' };
   }
+  refreshSettings();
   const key = settings.board;
   if (!key || progress.cheating || tickets[mode]?.key === key) return;
   const mine = tickets[mode] = { key, ticket: send('POST', { key, mode }, 'ticket').then(async (answer) => {
@@ -75,10 +79,11 @@ let storing = Promise.resolve();
 /** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has. */
 export function record(mode: BoardMode, entry: Entry) {
   const mine = tickets[mode], state = now[mode];
+  refreshSettings();
   if (!settings.board || progress.cheating || entry[0] <= 0) return;
   const better = (at: number) => {
-    const [week, value] = told.sent[mode] ?? [0, 0];
-    return !(week === weekOf(at) && entry[0] <= value || entry[0] <= (told.waiting[mode]?.entry[0] ?? 0));
+    const { sent, waiting } = told(), [week, value] = sent[mode] ?? [0, 0];
+    return !(week === weekOf(at) && entry[0] <= value || entry[0] <= (waiting[mode]?.entry[0] ?? 0));
   };
   storing = storing.then(async () => {
     const ticket = await mine?.ticket, key = settings.board;
@@ -87,8 +92,8 @@ export function record(mode: BoardMode, entry: Entry) {
       if (better(Date.now())) state.lost = !ticket && (mine?.key ?? state.without) === key ? UNREACHED : JOINED_LATER;
       return;
     }
-    if (told.key !== key) await forget();
-    if (better(parseInt(ticket))) remember({ key, waiting: { ...told.waiting, [mode]: { ticket, entry } } });
+    if (told().key !== key) await forget();
+    if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry } } });
   }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
 }
 /** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there. */
@@ -97,7 +102,7 @@ export async function reportResult(mode: BoardMode, place: HTMLElement) {
   place.textContent = '';
   await updateBoard();
   if (state !== now[mode] || !settings.board || progress.cheating) return;
-  place.textContent = state.lost || (told.waiting[mode] ? LATER : '');
+  place.textContent = state.lost || (told().waiting[mode] ? LATER : '');
 }
 
 const earlyAs = () => (achievements.earned.includes('cog') ? 2 : achievements.earned.includes('early') ? 1 : 0);
@@ -110,45 +115,47 @@ async function post(key: string, result: { mode: BoardMode } & Played | null) {
 }
 /** To be called when the sync has brought another key than `was`: the results of this device are the same player's, so they go to the new lines. In every other case a key that is no longer used takes its results with it. */
 export function carryOver(was: string) {
-  const { board } = settings;
-  if (was && board && was !== board && was === (told.into || told.key)) remember({ into: board });
+  const { board } = settings, { into, key } = told();
+  if (was && board && was !== board && was === (into || key)) remember({ into: board });
 }
 /** Erases the lines of a key that is no longer used, or moves them to the one that has taken its place. */
 async function forget() {
-  const { key } = told, moving = () => !!told.into && told.into === settings.board;
+  const { key } = told(), moving = () => !!told().into && told().into === settings.board;
   if (!key) return;
   // Their tickets are for the old key.
   if (moving()) for (const mode of BOARDS) {
-    const played = told.waiting[mode];
+    const played = told().waiting[mode];
     if (played) await post(key, { mode, ...played });
   }
-  const into = moving() ? told.into : '';
+  const into = moving() ? told().into : '';
   const answer = await send('DELETE', into ? { key, into } : { key });
   if (!answer.ok) throw new Error(`board ${answer.status}`);
   // Knows the new key at once, so that its lines are erased if the player has left meanwhile.
-  if (told.key === key) remember(nothing(into));
+  if (told().key === key) remember(nothing(into));
 }
 async function level() {
   await storing;
+  refreshSettings(); // Whoever has left in another tab is not put back.
   const { board: key, name, country } = settings;
-  if (told.key !== key) await forget();
+  if (told().key !== key) await forget();
   if (!key) return;
   // The month, so that the server hears once a month from those who still play, and keeps them.
   const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7), earlyAs()]);
-  if (told.key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
+  if (told().key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
   for (const mode of BOARDS) {
-    const played = told.waiting[mode];
+    const played = told().waiting[mode];
     if (!played) continue;
     const state = now[mode], taken = await post(key, { mode, ...played });
+    refreshSettings();
     if (settings.board !== key) return;
     if (taken) remember({ profile });
     else state.lost = REFUSED;
     // A better one may have come in meanwhile.
-    const waiting = { ...told.waiting };
-    if (waiting[mode] === played) delete waiting[mode];
-    remember({ waiting, ...(taken && { sent: { ...told.sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
+    const { sent, waiting: { ...waiting } } = told();
+    if (waiting[mode]?.ticket === played.ticket && waiting[mode].entry[0] === played.entry[0]) delete waiting[mode];
+    remember({ waiting, ...(taken && { sent: { ...sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
   }
-  if (told.profile === profile) return;
+  if (told().profile === profile) return;
   await post(key, null);
   if (settings.board === key) remember({ profile });
 }

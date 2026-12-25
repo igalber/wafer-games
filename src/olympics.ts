@@ -228,6 +228,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     recordForBoard('olympics', [Math.round(d * 100) / 100]);
     if (d > AT.metres) award('die-shot');
   }
+  best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   const record = !victim && d > best && !progress.cheating;
   if (record) {
     best = d;

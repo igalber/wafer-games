@@ -123,8 +123,9 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     closed++;
     count('closed');
     streak++;
-    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     kept = scores.keepStreak(streak, kept);
+    best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
+    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');

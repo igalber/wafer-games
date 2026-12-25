@@ -9,7 +9,7 @@ import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { shareButtons, SITE_URL } from './share';
 import { $ } from './dom';
-import { readNumber, SAVED, saveNumber } from './storage';
+import { drop, follow, read as readItem, readNumber, SAVED, saveNumber, write } from './storage';
 
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
@@ -22,15 +22,13 @@ const EVERY = 60_000;
 /** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
 interface Link { key: string; device: string; era: number; since: number; others: Save['devices'] }
 let link = readLink();
-/** The last era of this link that any tab of this browser has got to. */
-let latest = 0;
 let keys: { of: string; keys: Promise<Keys> } | null = null;
 /** The save on the server, as it was last seen. */
 let known: { version: number; save: Save } | null = null;
 
 function readLink(): Link | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const saved = JSON.parse(readItem(KEY) ?? 'null');
     if (!keyIn(`#sync=${saved?.key}`) || typeof saved.device !== 'string') return null;
     const { era, since, devices } = clean({ era: saved.era, since: saved.since, devices: saved.others });
     return { key: saved.key, device: saved.device, era, since, others: devices };
@@ -39,14 +37,23 @@ function readLink(): Link | null {
   }
 }
 function setLink(next: Link | null) {
-  if (next?.key !== link?.key) latest = 0;
   link = next;
-  try {
-    if (next) {
-      localStorage.setItem(KEY, JSON.stringify(next));
-      localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
-    } else for (const key of [KEY, SAVED.firstSync.name]) localStorage.removeItem(key); // Also the one of the first release.
-  } catch { /* storage may be blocked: synced until the page is closed */ }
+  if (next) {
+    write(KEY, JSON.stringify(next));
+    write(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
+  } else for (const { name } of [SAVED.sync, SAVED.firstSync]) drop(name); // Also the one of the first release.
+}
+/** Another tab may have left the link, joined another one or started over, and this one must neither bring back what was before nor count anything twice. So the link is read again before each use.
+    Returns whether it is still the one with this key. */
+function linked(key = link?.key) {
+  const saved = follow() ? readLink() : null, changed = saved?.key !== link?.key;
+  link = saved;
+  if (changed) {
+    known = null;
+    stale = true;
+    show();
+  }
+  return !!link && link.key === key;
 }
 function cached(key: string) {
   if (keys?.of !== key) keys = { of: key, keys: keysOf(key) };
@@ -79,17 +86,17 @@ function put(all: Save, afresh: boolean) {
 }
 /** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
 export function takeOver() {
-  if (!link || !known) return false;
+  if (!link || !linked() || !known) return false;
   const before = collect(link), all = merge(before, known.save), { board } = settings, afresh = all.era !== link.era;
-  const stored = readLink();
-  if (stored?.key === link.key) latest = Math.max(latest, stored.era);
-  if (afresh && latest < all.era) backUp(); // Otherwise another tab has made it, or the player has started over in that one.
+  const { [link.device]: _, ...others } = all.devices, next = { ...link, era: all.era, since: all.since, others };
+  if (afresh) backUp(); // Not if another tab has made it, or the player has started over in that one: then the link has the era already.
+  // In this order, another tab that looks in between never takes what the others have added for its own.
+  if (!afresh) setLink(next);
   put(all, afresh);
+  if (afresh) setLink(next);
   adoptSettings(all.settings);
   if (!afresh) carryOver(board); // Starting over erases the results instead.
-  const { [link.device]: _, ...others } = all.devices;
-  setLink({ ...link, era: all.era, since: all.since, others });
-  return !same(before, collect(link!));
+  return !same(before, collect(next));
 }
 
 /* ---------- The backup ---------- */
@@ -144,17 +151,18 @@ async function level(l: Link) {
     if (!known || stale) {
       stale = false;
       const save = await read(await ask('POST', { id: k.id }), k);
-      if (link?.key !== l.key) return;
+      if (!linked(l.key)) return;
       known = save;
       loadedAt = Date.now();
     }
+    if (!linked(l.key)) return;
     settle();
     const next = merge(collect(link!), known.save);
     if (same(next, known.save)) return;
     const answer = await ask('PUT', { id: k.id, version: known.version, data: await seal(k, next) });
     const conflict = answer.status === 409; // Another device was faster: on with what it has stored.
     const save = conflict ? await read(answer, k) : { version: (await answer.json() as { version: number }).version, save: next };
-    if (link?.key !== l.key) return;
+    if (!linked(l.key)) return;
     known = save;
     if (!conflict && !stale) return;
   }
@@ -166,7 +174,7 @@ let running = false, again = false, arrived: () => void;
 export const levelled = new Promise<void>((done) => { arrived = done; });
 /** Brings this device and the server level. Never fails; the options show how it went. */
 export async function sync() {
-  if (!link) return arrived();
+  if (!link || !linked()) return arrived();
   if (running) {
     again = true;
     return;
@@ -428,12 +436,7 @@ export function startSync(s: Shell) {
   const opening = openAddress();
   offerSync(opening);
   addEventListener('hashchange', openAddress);
-  // Another tab has left the link, or joined another one: this one must not bring it back.
-  addEventListener('storage', (e) => {
-    if (e.key !== KEY || !link || readLink()?.key === link.key) return;
-    link = known = null;
-    show();
-  });
+  addEventListener('storage', (e) => { if (e.key === KEY) linked(); }); // Shows what another tab has done with it.
   if (link || !opening) void sync(); // Otherwise the player may be about to join others.
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
   document.addEventListener('visibilitychange', () => {
