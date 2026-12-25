@@ -9,13 +9,13 @@ import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
 import { shareButtons, SITE_URL } from './share';
 import { $ } from './dom';
-import { readNumber, saveNumber } from './storage';
+import { readNumber, SAVED, saveNumber } from './storage';
 
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync-2', HINTED = 'wafer-games.sync-hint', NEVER = 'never', BACKUP = 'wafer-games.backup';
-const RECORDS = { score: 'wafer-games.best-score-2', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
+const KEY = SAVED.sync.name, HINTED = SAVED.syncHint.name, NEVER = 'never', BACKUP = SAVED.backup.name;
+const RECORDS = { score: SAVED.score.name, metres: SAVED.metres.name, streak: SAVED.streak.name } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
 
@@ -45,7 +45,7 @@ function setLink(next: Link | null) {
     if (next) {
       localStorage.setItem(KEY, JSON.stringify(next));
       localStorage.setItem(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
-    } else for (const key of [KEY, 'wafer-games.sync']) localStorage.removeItem(key); // Also the one of the first release.
+    } else for (const key of [KEY, SAVED.firstSync.name]) localStorage.removeItem(key); // Also the one of the first release.
   } catch { /* storage may be blocked: synced until the page is closed */ }
 }
 function cached(key: string) {

@@ -15,7 +15,7 @@ import { progress } from './progress';
 import { scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
-import { readNumber, saveNumber } from './storage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -58,7 +58,7 @@ let lotRecord = false;
 const INJURY_PENALTY = 20;
 const velocity = new THREE.Vector3();
 let debris: Debris[] = [];
-const BEST_KEY = 'wafer-games.best';
+const BEST_KEY = SAVED.metres.name;
 let best = readNumber(BEST_KEY);
 const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 

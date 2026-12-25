@@ -1,6 +1,6 @@
 /* Play statistics for the owner, sent to functions/api/diagnostics.ts and shown by stats.html.
    A random id per browser, which stays the same between visits, and no text the player typed. The player can turn them off in the options.
-   Imported by boot.ts, so keep it free of imports. */
+   Imported by boot.ts, so keep it free of imports. Its names are those of the list in storage.ts, which a test compares. */
 
 const ID = 'wafer-games.player';
 /** There while the player has the statistics turned off. Only for this browser, as the id is too: from a synced device they could come on again unasked. */

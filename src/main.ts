@@ -11,7 +11,7 @@ import { reportButton } from './report';
 import { shareButtons } from './share';
 import { $ } from './dom';
 import { bays, camera, canvas, isPortrait, type Mode, renderer, scene, shared, tools } from './stage';
-import { readNumber } from './storage';
+import { readNumber, SAVED } from './storage';
 import { RELEASE } from './world';
 import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
@@ -27,9 +27,9 @@ const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === prac
 
 /** What has been reached so far, on the menu. */
 function showRecords() {
-  $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score-2')}`;
-  $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
-  $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
+  $('menu-score').textContent = `Best ${readNumber(SAVED.score.name)}`;
+  $('menu-far').textContent = `Best ${readNumber(SAVED.metres.name).toFixed(1)} m`;
+  $('menu-streak').textContent = `Best streak ${readNumber(SAVED.streak.name)}`;
   achievements.count();
 }
 function openMenu() {
@@ -89,7 +89,7 @@ function modeText() {
 reportButton($('open-tfs'), () => [
   `Build: ${BUILD}`,
   `Mode: ${playing ? modeText() : 'not started'}`,
-  `Best: ${readNumber('wafer-games.best-score-2')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
+  `Best: ${readNumber(SAVED.score.name)} points, ${readNumber(SAVED.metres.name).toFixed(1)} m, streak ${readNumber(SAVED.streak.name)}`,
   `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', cheating' : ''}`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
@@ -99,7 +99,7 @@ describe(() => ({
   release: RELEASE,
   badges: achievements.earned,
   upgrades: progress.bought,
-  score: readNumber('wafer-games.best-score-2'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
+  score: readNumber(SAVED.score.name), metres: readNumber(SAVED.metres.name), streak: readNumber(SAVED.streak.name),
 }));
 // The last event that a phone reliably gives before the page is closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });

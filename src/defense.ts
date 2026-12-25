@@ -16,7 +16,7 @@ import { gb, progress } from './progress';
 import { scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
-import { readNumber, saveNumber } from './storage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -90,7 +90,7 @@ let gentle = false;
 /** Seconds this run has lasted. */
 let lasted = 0;
 let shake = 0;
-const BEST_KEY = 'wafer-games.best-score-2';
+const BEST_KEY = SAVED.score.name;
 let best = readNumber(BEST_KEY);
 /** Whether the run that just ended set the best score. */
 let record = false;

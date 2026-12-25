@@ -1,9 +1,10 @@
 import { STOCK, STOCK_IDS, type StockId, type TrackId, WEB, type WebNode } from './balance';
 import { type Effect, isEffect } from './cheats';
 import type { Save } from './save';
+import { SAVED } from './storage';
 
 /** What carries over between runs. Points are RAM, counted in GB. */
-const KEY = 'wafer-games.progress-2', CHEAT = 'wafer-games.cheat';
+const KEY = SAVED.progress.name, CHEAT = SAVED.cheat.name;
 export const nodes: WebNode[] = [];
 const parents = new Map<WebNode, WebNode>();
 (function collect(n: WebNode) {
@@ -49,12 +50,10 @@ function save() {
 load();
 try { cheats = (localStorage.getItem(CHEAT) ?? '').split(',').filter(isEffect); } catch { /* storage may be blocked */ }
 
-/** What the first release has left; see fresh.ts. */
-const FIRST_KEYS = ['progress', 'achievements', 'best-score', 'scores'].map((key) => `wafer-games.${key}`);
-/** Everything the player has reached, with the backup that sync.ts keeps of it. The options and the id for the statistics stay too. The page must be reloaded after it. */
+/** Erases everything the player has reached: what is marked with `reset` in storage.ts. The page must be reloaded after it. */
 export function wipe() {
-  for (const key of [KEY, CHEAT, 'wafer-games.achievements-2', 'wafer-games.best-score-2', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores-2', 'wafer-games.backup', ...FIRST_KEYS]) {
-    try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
+  for (const { name, reset } of Object.values(SAVED)) {
+    if (reset) try { localStorage.removeItem(name); } catch { /* storage may be blocked */ }
   }
 }
 

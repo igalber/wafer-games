@@ -14,7 +14,7 @@ import { progress } from './progress';
 import { scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
-import { readNumber, saveNumber } from './storage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 
@@ -38,7 +38,7 @@ let spent: Debris[] = [];
 const MAX_SPENT = 12;
 /** Throws that have landed, and how many of them closed a message. */
 let thrown = 0, closed = 0, streak = 0;
-const BEST_KEY = 'wafer-games.best-streak';
+const BEST_KEY = SAVED.streak.name;
 let best = 0;
 /** The entry of the current streak in the high scores. */
 let kept: ReturnType<typeof scores.keepStreak> = null;

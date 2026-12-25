@@ -1,9 +1,10 @@
 import { acceptCountry } from './countries';
 import { acceptName } from './names';
+import { SAVED } from './storage';
 
 /* What the player sets in the options. Saved apart from the progress, so that a reset keeps it. */
 
-const KEY = 'wafer-games.options';
+const KEY = SAVED.options.name;
 /** Cameras for an upright screen; what they are is in aim.ts. */
 export const CAMERAS = ['auto', 'overview', 'tactical', 'shoulder', 'dynamic'] as const;
 export type CameraId = (typeof CAMERAS)[number];

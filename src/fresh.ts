@@ -1,36 +1,37 @@
 import { BADGES } from './badges';
 import { clean, FIRST_UPGRADES, FRESH_ERA, honours, keepDone } from './save';
 import { change, settings } from './settings';
+import { SAVED } from './storage';
 
 /* The fresh start: with the storeroom everyone starts Zombie attack from scratch, once on each device. Olympics, Practice and the options stay, with their achievements, and those who had come far get an achievement for it.
    What is saved has other names since then (`-2`). So the save of the first release stays as it was, as a backup, and a tab that still has the old version open cannot write over the new one.
    Must be the first import of main.ts, as the other modules read what is saved as soon as they are loaded (it needs only the options before that, which stay). The saves of linked devices are renewed in the same way, see `renew` in save.ts. */
 
-const PRE = 'wafer-games.', KEY = `${PRE}fresh-start`, DONE = 'done', UNREAD = 'unread';
+const KEY = SAVED.freshStart.name, DONE = 'done', UNREAD = 'unread';
 const read = (key: string): Record<string, any> => {
-  try { return Object(JSON.parse(localStorage.getItem(PRE + key) ?? '{}')); } catch { return {}; } // Damaged.
+  try { return Object(JSON.parse(localStorage.getItem(key) ?? '{}')); } catch { return {}; } // Damaged.
 };
-const write = (key: string, value: object) => localStorage.setItem(PRE + key, JSON.stringify(value));
-const PLAYED = ['progress', 'cheat', 'best-score', 'best', 'best-streak', 'scores'];
+const write = (key: string, value: object) => localStorage.setItem(key, JSON.stringify(value));
+const PLAYED = [SAVED.firstProgress, SAVED.cheat, SAVED.firstScore, SAVED.metres, SAVED.streak, SAVED.firstScores].map((item) => item.name);
 
 try {
   if (!localStorage.getItem(KEY)) {
-    const played = PLAYED.some((key) => localStorage.getItem(PRE + key) !== null);
+    const played = PLAYED.some((key) => localStorage.getItem(key) !== null);
     let count = 0;
     if (played) {
-      const { owned, levels } = read('progress'), { done } = read('achievements');
+      const { owned, levels } = read(SAVED.firstProgress.name), { done } = read(SAVED.firstAchievements.name);
       // The oldest saves have levels instead of upgrades.
       count = Array.isArray(owned) ? new Set(owned).size : Object.values(Object(levels)).reduce<number>((sum, n) => sum + (Number(n) || 0), 0);
-      write('achievements-2', { done: keepDone(Array.isArray(done) ? done : [], count), bonks: 0 });
-      const { throws, streaks } = read('scores');
-      write('scores-2', { runs: [], throws, streaks });
-      localStorage.removeItem(`${PRE}cheat`);
+      write(SAVED.achievements.name, { done: keepDone(Array.isArray(done) ? done : [], count), bonks: 0 });
+      const { throws, streaks } = read(SAVED.firstScores.name);
+      write(SAVED.scores.name, { runs: [], throws, streaks });
+      localStorage.removeItem(SAVED.cheat.name);
     }
-    const link = read('sync');
-    if (link.key) write('sync-2', { ...link, era: FRESH_ERA, since: clean(link).since, others: {} });
+    const link = read(SAVED.firstSync.name);
+    if (link.key) write(SAVED.sync.name, { ...link, era: FRESH_ERA, since: clean(link).since, others: {} });
     // The World board of Zombie attack starts again too, so nothing has been sent to it, and what is waiting is from before. Olympics goes on.
-    const board = read('board');
-    if (board.key) write('board-2', { ...board, sent: { ...board.sent, defense: undefined }, waiting: { ...board.waiting, defense: undefined } });
+    const board = read(SAVED.firstBoard.name);
+    if (board.key) write(SAVED.board.name, { ...board, sent: { ...board.sent, defense: undefined }, waiting: { ...board.waiting, defense: undefined } });
     localStorage.setItem(KEY, played ? `${UNREAD} ${count}` : DONE);
   }
 } catch { /* storage may be blocked: nothing was saved either */ }
@@ -62,7 +63,7 @@ export function tellFresh(told: () => void) {
     told();
   };
   // Another device may have been the one with the upgrades, and have brought the award.
-  const done: unknown[] = read('achievements-2').done ?? [];
+  const done: unknown[] = read(SAVED.achievements.name).done ?? [];
   while (count < FIRST_UPGRADES && honours(count).length < ['early', 'cog'].filter((id) => done.includes(id)).length) count++;
   if (count <= FIRST_UPGRADES * 0.2) {
     const note = document.createElement('div');

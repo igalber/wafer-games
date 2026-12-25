@@ -2,11 +2,11 @@ import { element } from './achievements';
 import { gb, progress } from './progress';
 import { type MarkRow, type RunRow, type Save, TOP } from './save';
 import { $ } from './dom';
-import { readNumber } from './storage';
+import { readNumber, SAVED } from './storage';
 
 /* What the player has reached: every finished run of Zombie attack, the best throws and the best streaks; and the dialog that lists them. */
 
-const KEY = 'wafer-games.scores-2';
+const KEY = SAVED.scores.name;
 
 /** at: when it was, in ms since 1970, and different for each; 0 for a best that was reached before there was a list. upgrades: how many nodes were unlocked. */
 export type Run = { at: number; score: number; wave: number; kills: number; ram: number; upgrades: number };
@@ -26,14 +26,14 @@ const top = (list: Mark[]) => list.sort((a, b) => b.value - a.value).slice(0, TO
 /** The best of each mode is saved apart from the lists, and may be from before them, or from a device with an older version. */
 function addEarlier() {
   const missing = (key: string, listed: number[]) => (readNumber(key) > Math.max(0, ...listed) ? readNumber(key) : 0);
-  const score = missing('wafer-games.best-score-2', runs.map((r) => r.score));
+  const score = missing(SAVED.score.name, runs.map((r) => r.score));
   if (score) runs = [{ at: 0, score, wave: 0, kills: 0, ram: 0, upgrades: 0 }, ...runs.filter((r) => r.at)];
   const add = (key: string, list: Mark[]) => {
     const value = missing(key, list.map((m) => m.value));
     return value ? top([...list.filter((m) => m.at), { at: 0, value }]) : list;
   };
-  throws = add('wafer-games.best', throws);
-  streaks = add('wafer-games.best-streak', streaks);
+  throws = add(SAVED.metres.name, throws);
+  streaks = add(SAVED.streak.name, streaks);
 }
 function load() {
   let saved: Record<string, unknown> = {};

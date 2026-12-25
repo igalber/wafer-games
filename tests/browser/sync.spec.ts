@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { SITE } from '../../functions/shared';
 import { keysOf, total, unseal } from '../../src/save';
+import { type Item, SAVED } from '../../src/storage';
 import { database } from '../unit/d1';
 import { atSite, expect, loaded, state, test } from './game';
 
@@ -122,6 +123,44 @@ test('a link brings progress, options and the name to another device, which adds
   // The server has seen neither the key nor anything that can be read.
   const seen = JSON.stringify(requests) + JSON.stringify(db.sqlite.prepare('SELECT * FROM saves').all());
   for (const secret of [link.slice(-22), 'Dana', 'servo1']) expect(seen).not.toContain(secret);
+});
+
+test('everything that the list of saved items marks as synced reaches the other device', async ({ page, other }) => {
+  /** For each item something that no new device has, in every field. */
+  const GIVEN: Record<string, any> = {
+    progress: { ram: 70, owned: ['laser1', 'port1', 'power1', 'servo1'], stock: { laser: 2 } },
+    achievements: { bonks: 7, done: ['edge', 'first'] },
+    score: 900, metres: 20.5, streak: 6,
+    scores: { runs: [{ at: 5, score: 900, wave: 6, kills: 40, ram: 30, upgrades: 2 }], throws: [{ at: 6, value: 20.5 }], streaks: [{ at: 7, value: 6 }] },
+    options: { volume: 0.4, hideTips: true, camera: 'tactical', name: 'Dana', country: 'IL', board: 'k'.repeat(22), freshTold: true, times: { volume: 1, hideTips: 2, camera: 3, name: 4, country: 5, board: 6, freshTold: 7 } },
+  };
+  const synced = Object.entries<Item>(SAVED).filter(([, item]) => item.sync.length);
+  expect(Object.keys(GIVEN).sort(), 'src/storage.ts marks these items as synced, so each needs an example in this test').toEqual(synced.map(([key]) => key).sort());
+  await page.addInitScript((items) => {
+    if (sessionStorage.filled) return;
+    sessionStorage.filled = 'yes';
+    for (const [name, value] of Object.entries(items)) localStorage[name] = JSON.stringify(value);
+  }, Object.fromEntries(synced.map(([key, { name }]) => [name, GIVEN[key]])));
+  /** What is saved, with all lists of words in the same order. */
+  const there = (p: Page) => p.evaluate((names) => Object.fromEntries(names.map(([key, name]) => [key, JSON.parse(localStorage[name] ?? 'null', (_, v) => (Array.isArray(v) && typeof v[0] === 'string' ? v.sort() : v))])), synced.map(([key, { name }]) => [key, name]));
+  await connect(page);
+  await page.goto('/');
+  await loaded(page);
+  // Those with several fields are saved once more by the game, with all that it knows.
+  await page.evaluate(() => { const { progress, scores } = (window as any).game; progress.earn(0); scores.keepStreak(1, null); });
+  await page.click('#open-options');
+  await page.fill('#volume', '40');
+  await page.click('#options-close');
+  const had = await there(page);
+  await start(other, {}, await createLink(page));
+  await other.click('#join-yes');
+  const got = await there(other);
+  for (const [key, { name, sync }] of synced) {
+    if (Object(GIVEN[key]) === GIVEN[key]) expect(Object.keys(had[key]).sort(), `${name} has other fields than this test: give the new ones an example`).toEqual(Object.keys(GIVEN[key]).sort());
+    expect(got[key], `${name} is marked as synced in src/storage.ts (${sync.join(', ')}), but not all of it has arrived. It must be in \`clean\` and \`merge\` (save.ts), and in \`collect\` and \`put\` (sync.ts)`).toEqual(had[key]);
+  }
+  const { options, scores } = GIVEN;
+  expect(had, 'the game has taken all examples').toMatchObject({ ...GIVEN, options: { ...options, times: { ...options.times, volume: expect.any(Number) } }, scores: { ...scores, streaks: [...scores.streaks, { value: 1 }] } });
 });
 
 test('a name against the rules is refused where it is typed, and dropped when it comes with a link', async ({ page, other }) => {

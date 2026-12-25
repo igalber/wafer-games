@@ -2,13 +2,13 @@ import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
 import { gb, nodes, progress } from './progress';
 import { $ } from './dom';
-import { readNumber } from './storage';
+import { readNumber, SAVED } from './storage';
 
 export { AT };
 
 /* Which achievements have been earned, the toast for a new one, and the list of them all. */
 
-const KEY = 'wafer-games.achievements-2';
+const KEY = SAVED.achievements.name;
 const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
@@ -134,6 +134,6 @@ dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes
 
 load();
 // What was achieved before there were achievements, as far as it was saved.
-if (readNumber('wafer-games.best-score-2') > 0) award('first', true);
-if (readNumber('wafer-games.best') > AT.metres) award('die-shot', true);
+if (readNumber(SAVED.score.name) > 0) award('first', true);
+if (readNumber(SAVED.metres.name) > AT.metres) award('die-shot', true);
 checkProgress(true);
