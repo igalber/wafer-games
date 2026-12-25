@@ -7,10 +7,10 @@ export const AT = {
   /** GB. */
   ram: 1024,
   sic: 4,
-  blast: 6,
-  xray: 8,
-  litho: 20,
-  killAll: 30,
+  blast: 4,
+  xray: 5,
+  litho: 12,
+  killAll: 15,
   yieldWave: 5,
   /** Or a wave cleared by weapons and one wafer would do. */
   yieldTosses: 5,
@@ -41,6 +41,9 @@ export type Badge = {
 };
 const circle = (r: number) => `M${12 - r} 12a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
 
+/** Also next to the nickname on the World board. */
+export const EARLY = 'M5 21V3M5 4h13l-3 4 3 4H5';
+
 export const BADGES = [
   { id: 'first', group: 'Zombie attack: progress', title: 'First Silicon', how: 'Bonk your first zombie', icon: `${circle(9)}M12 3v18M3 12h18M5 7.5h14M5 16.5h14` },
   { id: 'dual-arm', group: 'Zombie attack: progress', title: 'Dual Damascene', how: 'Unlock the second arm', icon: ICONS.arm },
@@ -49,12 +52,13 @@ export const BADGES = [
   { id: 'bonks', group: 'Zombie attack: progress', title: 'High-Volume Manufacturing', how: `Bonk ${AT.bonks} zombies in total`, icon: 'M3 21V10l6 4v-4l6 4V4h5v17z' },
   { id: 'manager', group: 'Zombie attack: progress', title: 'Management Excursion', how: 'Beat the Shift Manager in wave 20', icon: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V13M14 7.5V13' },
   { id: 'auditor', group: 'Zombie attack: progress', title: 'Audit Finding: Closed', how: 'Beat The Auditor in wave 40', icon: 'M6 4h12v17H6zM9 2h6v4H9zM9 13l2.5 2.5L16 10.5' },
+  { id: 'early', group: 'Zombie attack: progress', title: 'Early Adopter', how: 'Give up half of the old upgrades or more for a fresh start with the storeroom', icon: EARLY },
   { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
 
   { id: 'headshot', group: 'Zombie attack: skill', title: 'Decapsulation', how: 'Drop a zombie with a headshot: a long, fast swipe', icon: 'M4 13h16v6H4zM5 9.5L19 4M8 19v3M12 19v3M16 19v3M10 16h4' },
   { id: 'sic', group: 'Zombie attack: skill', title: 'Wide Bandgap, Wider Gaps', how: `Slice ${AT.sic} zombies with one silicon carbide wafer`, icon: ICONS.sic },
   { id: 'altic', group: 'Zombie attack: skill', title: 'Multi-Patterning', how: `Hit ${RICOCHET.bounces + 1} zombies with one AlTiC wafer`, icon: ICONS.ricochet },
-  { id: 'blast', group: 'Zombie attack: skill', title: 'Rapid Thermal Process', how: `Drop ${AT.blast} zombies with one explosive wafer`, icon: ICONS.explosive },
+  { id: 'blast', group: 'Zombie attack: skill', title: 'Rapid Thermal Process', how: `Drop ${AT.blast} zombies with one GaN wafer`, icon: ICONS.explosive },
   { id: 'plasma', group: 'Zombie attack: skill', title: 'Plasma Etch, Laser Finish', how: `Drop ${LASER.targets} plasma zombies with one laser shot`, icon: ICONS.laser },
   { id: 'xray', group: 'Zombie attack: skill', title: 'Non-Destructive Testing', how: `Drop ${AT.xray} zombies with one X-ray flash`, icon: ICONS.xray },
   { id: 'litho', group: 'Zombie attack: skill', title: 'Full-Field Exposure', how: `Drop ${AT.litho} zombies in one litho scan`, icon: ICONS.litho },

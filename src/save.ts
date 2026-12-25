@@ -9,11 +9,15 @@ export type MarkRow = [at: number, value: number];
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
   era: number;
+  /** The first era whose achievements still count: a fresh start keeps them, a reset does not. */
+  since: number;
   /** Each device counts apart, and only up. So no device's part is lost or counted twice, whatever the order of the saves. */
   devices: Record<string, Share>;
   /** Ids of the unlocked nodes and of the earned achievements. */
   owned: string[];
   done: string[];
+  /** What was bought for the storeroom, on top of the free first ones. */
+  stock: Record<string, number>;
   score: number;
   metres: number;
   streak: number;
@@ -53,14 +57,16 @@ function pick(all: RunRow[]) {
 
 /** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. */
 export function clean(v: unknown): Save {
-  const s = Object(v) as Record<string, unknown>;
+  const s = Object(v) as Record<string, unknown>, era = whole(s.era);
   return {
-    era: whole(s.era),
+    // Saved by a version that did not know it: only its own achievements.
+    era, since: typeof s.since === 'number' ? Math.min(whole(s.since), era) : era,
     devices: Object.fromEntries(entries(s.devices, /^d[a-z0-9]{1,12}$/).map(([id, n]) => {
       const of = Array.isArray(n) ? n : [];
       return [id, [whole(of[0]), whole(of[1])] satisfies Share];
     })),
     owned: ids(s.owned), done: ids(s.done),
+    stock: Object.fromEntries(entries(s.stock, /^[a-z]{1,16}$/).flatMap(([id, n]) => (whole(n) ? [[id, Math.min(whole(n), 99)]] : []))),
     score: whole(s.score), metres: amount(s.metres), streak: whole(s.streak),
     runs: pick(rows<RunRow>(s.runs, 6)), throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
     settings: Object.fromEntries(entries(s.settings, /^[a-zA-Z]{1,20}$/).flatMap(([key, pair]) => {
@@ -82,11 +88,14 @@ function union<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, y: 
 /** The same whichever comes first and however often, so devices end up level in the end. */
 export function merge(a: Save, b: Save): Save {
   const settings = union(a.settings, b.settings, (x, y) => (x[1] !== y[1] ? (x[1] > y[1] ? x : y) : String(x[0]) > String(y[0]) ? x : y));
-  if (a.era !== b.era) return clean({ ...(a.era > b.era ? a : b), settings });
+  if (a.era !== b.era) {
+    const [last, before] = a.era > b.era ? [a, b] : [b, a];
+    return clean({ ...last, done: before.era >= last.since ? [...last.done, ...before.done] : last.done, settings });
+  }
   return clean({
-    era: a.era,
+    era: a.era, since: Math.min(a.since, b.since),
     devices: union(a.devices, b.devices, (x, y) => x.map((n, i) => Math.max(n, y[i])) as Share),
-    owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done],
+    owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done], stock: union(a.stock, b.stock, Math.max),
     score: Math.max(a.score, b.score), metres: Math.max(a.metres, b.metres), streak: Math.max(a.streak, b.streak),
     runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks],
     settings,

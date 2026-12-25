@@ -58,9 +58,9 @@ async function begin(page: Page, saved = everything) {
 
 test('a first bonk shows a toast, and is kept in the list', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('0 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('0 of 36');
   await page.click('#open-badges');
-  await expect(page.locator('#badge-list li')).toHaveCount(35);
+  await expect(page.locator('#badge-list li')).toHaveCount(36);
   await expect(page.locator('#badge-list li.done')).toHaveCount(0);
   await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(7);
   await expect(page.locator('#badge-list')).not.toContainText('Using a Fab to Kill a Fly');
@@ -88,14 +88,14 @@ test('what was reached before is granted without toasts', async ({ page }) => {
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
-  await expect(page.locator('#badge-count')).toHaveText('6 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('6 of 36');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wafer-games.achievements', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('1 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('1 of 36');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {
@@ -135,10 +135,10 @@ test('special wafers', async ({ page }) => {
   await toss(page, 'ricochet');
   expect(await earned(page)).toContain('altic');
 
-  await face(page, 8, 5, { gap: 1 });
+  await face(page, 8, 3, { gap: 1 });
   await toss(page, 'explosive');
   expect(await earned(page)).not.toContain('blast');
-  await face(page, 8, 6, { gap: 1 });
+  await face(page, 8, 4, { gap: 1 });
   await toss(page, 'explosive');
   expect(await earned(page)).toContain('blast');
 });
@@ -146,7 +146,7 @@ test('special wafers', async ({ page }) => {
 test('weapons', async ({ page }) => {
   await begin(page);
   for (const [id, weapon, enough, kind] of [
-    ['plasma', 'laser', 3, 'plasma'], ['xray', 'xray', 8, 'walker'], ['litho', 'litho', 20, 'walker'], ['kill-all', 'killall', 30, 'walker'],
+    ['plasma', 'laser', 3, 'plasma'], ['xray', 'xray', 5, 'walker'], ['litho', 'litho', 12, 'walker'], ['kill-all', 'killall', 15, 'walker'],
   ] as const) {
     await face(page, 8, enough - 1, { kind, gap: 1 });
     await fire(page, weapon, 4);
@@ -210,7 +210,7 @@ const finish = (page: Page) => page.evaluate(async () => {
   const g = (window as any).game;
   const wave = g.state.wave;
   for (let i = 0; i < 6000 && g.state.wave === wave && g.state.phase !== 'over'; i++) {
-    g.weapons.killall.cool = 0;
+    g.weapons.killall.shots = 1; // Otherwise once per run.
     if (g.state.walking) g.fire('killall');
     g.update(1 / 30);
     for (let k = 0; k < 8; k++) await null;

@@ -269,6 +269,8 @@ export class Zombie {
   /** Joints in the order of Zombies.parts. */
   readonly joints = [[this.torso], [this.head], [this.jaw], this.arms, this.fores, this.legs, this.shins];
   get headMatrix() { return this.head.matrixWorld; }
+  /** Where to aim for the head: no higher than a wafer still hits. */
+  get crown() { return Math.min(this.head.matrixWorld.elements[13] + 0.5, this.lift + HEIGHT - 0.3); }
   /** Whether something at this height hits the head rather than the body. */
   headAt(y: number) { return y >= this.head.matrixWorld.elements[13] - CHIN * this.root.scale.y; }
   get torsoMatrix() { return this.torso.matrixWorld; }
@@ -290,6 +292,8 @@ export class Zombie {
   readonly most: number;
   /** Seconds left of being slowed by cold. */
   chill = 0;
+  /** Seconds left of standing still, after an EMO. */
+  halt = 0;
   /** Has passed the ionizer, which slows it for good. */
   ionized = false;
   readonly position = this.root.position;
@@ -394,13 +398,18 @@ export class Zombie {
 
   /** How fast it comes nearer now, in units per second. */
   get approach() {
-    if (this.entering) return 0;
+    if (this.entering || this.halt > 0) return 0;
     const boss = this.kind === 'boss';
     return this.speed * this.pace * (this.chill > 0 ? (boss ? CHILL.bossPace : CHILL.pace) : 1) * (this.ionized ? (boss ? IONIZER.bossPace : IONIZER.pace) : 1);
   }
   walk(dt: number) {
     const p = this.position;
     this.flash = Math.max(0, this.flash - dt);
+    if (this.halt > 0) {
+      this.halt -= dt;
+      this.chill = Math.max(0, this.chill - dt);
+      return;
+    }
     if (this.chill > 0) {
       this.chill -= dt;
       dt *= this.kind === 'boss' ? CHILL.bossPace : CHILL.pace;
@@ -548,6 +557,7 @@ export class Zombie {
   /** Tint over the whole zombie for this frame. */
   tint(out: THREE.Color) {
     if (this.flash > 0) return out.setRGB(2.5, 3, 3.5);
+    if (this.halt > 0) return out.setRGB(1.5, 0.55, 0.5);
     if (this.chill > 0) return out.setRGB(0.35, 0.8, 1.5);
     out.copy(WHITE);
     if (this.ionized) out.lerp(ION, 0.45);
@@ -609,10 +619,10 @@ export class Zombies {
   }
   clear() { this.walking = []; this.strolling = []; this.bodies = []; this.hatches.clear(); }
 
-  /** The zombie a wafer at p is touching, apart from those in skip. */
-  touching(p: THREE.Vector3, skip: Set<Zombie>) {
+  /** The zombie a wafer at p is touching, apart from those in skip. wide: how much farther than others it reaches. */
+  touching(p: THREE.Vector3, skip: Set<Zombie>, wide = 0) {
     return this.walking.find((z) => z.exposed && z.spans(p.y) && !skip.has(z)
-      && Math.hypot(z.position.x - p.x, z.position.z - p.z) < HIT_R * z.girth);
+      && Math.hypot(z.position.x - p.x, z.position.z - p.z) < HIT_R * z.girth + wide);
   }
   drop(z: Zombie, dir: THREE.Vector2, cause: Cause) {
     this.walking = this.walking.filter((o) => o !== z);
@@ -623,9 +633,9 @@ export class Zombies {
 
   update(dt: number) {
     for (const z of this.walking) z.walk(dt);
-    // Shoulder each other aside instead of merging.
+    // Shoulder each other aside instead of merging. Those stopped by the EMO stay where they are.
     for (const a of this.walking) for (const b of this.walking) {
-      if (a === b || a.kind === 'boss' || a.entering || b.entering) continue;
+      if (a === b || a.kind === 'boss' || a.halt > 0 || a.entering || b.entering) continue;
       const dx = a.position.x - b.position.x, dz = a.position.z - b.position.z, d = Math.hypot(dx, dz);
       const room = b.kind === 'boss' ? 3.2 : 1.8;
       if (d > 0.001 && d < room) {

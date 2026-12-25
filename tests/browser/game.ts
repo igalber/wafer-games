@@ -58,10 +58,10 @@ export async function atSite(page: Page, totals: unknown = { shattered: 0, bonke
   }, { once: true }));
 }
 
-/** Opens the page with this progress saved. */
-export async function open(page: Page, saved?: { ram: number; owned: string[] }) {
+/** Opens the page with this progress saved. With `stock: undefined` it is as from before there was a storeroom, which brings the offer of a fresh start. */
+export async function open(page: Page, saved?: { ram: number; owned: string[]; stock?: Record<string, number> }) {
   // Only if there is none yet, so that a reload keeps what the game saved.
-  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress'] ??= s; }, JSON.stringify(saved));
+  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress'] ??= s; }, JSON.stringify({ stock: {}, ...saved }));
   await page.goto('/');
   await loaded(page);
 }

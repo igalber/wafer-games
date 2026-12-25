@@ -71,6 +71,8 @@ export const scores = {
     save();
     return mark;
   },
+  /** The last wave that any finished run got to. */
+  get deepest() { return Math.max(0, ...runs.map((r) => r.wave)); },
   /** All of it for the sync, which picks what goes along. */
   get rows(): Pick<Save, 'runs' | 'throws' | 'streaks'> {
     const marks = (list: Mark[]) => list.map((m): MarkRow => [m.at, m.value]);

@@ -185,7 +185,7 @@ test('IDKFA unlocks every upgrade, and nothing that is reached with it counts', 
   await expect(page.locator('#over-ram')).toHaveText('IDKFA is on, so nothing was saved');
   await expect(page.locator('#over-text')).toContainText(`Score: ${end.score}`);
   await expect(page.locator('.toast')).toHaveCount(0);
-  expect(JSON.parse((await saved(page, 'progress'))!)).toEqual({ ram: 5, owned: ['servo1'] });
+  expect(JSON.parse((await saved(page, 'progress'))!)).toEqual({ ram: 5, owned: ['servo1'], stock: {} });
   expect(await saved(page, 'best-score')).toBeUndefined();
   expect(await saved(page, 'achievements')).toBeUndefined();
   expect(await saved(page, 'scores')).toBeUndefined();

@@ -96,7 +96,7 @@ test('the weapons and the safety devices stay cheap', async ({ page }) => {
     const { renderer, scene, camera } = await import(/* @vite-ignore */ String('/src/stage.ts'));
     const g = (window as any).game;
     renderer.setAnimationLoop(null);
-    g.weapons.reset(1, 1, 1, 1, 1);
+    g.weapons.reset(() => 1, () => 1);
     g.guards.reset(() => true);
     camera.position.set(0, 8.2, 9);
     camera.lookAt(0, 2, -14);

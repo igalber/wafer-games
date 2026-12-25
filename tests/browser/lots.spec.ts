@@ -68,6 +68,7 @@ test('1 to 5 are the weapons, during a wave only', async ({ page }) => {
     g.startWave();
     g.zombies.spawn(0.001, 'walker', g.camera.position.clone().set(0, 0, -60));
   });
+  await expect(page.locator('#laser')).toBeVisible(); // Keys do nothing before the buttons are drawn.
   for (const [key, id] of [['1', '#laser'], ['2', '#xray']]) {
     await page.keyboard.press(key);
     await expect(page.locator('.weapon[aria-pressed=true]')).toHaveCount(1);
@@ -96,8 +97,8 @@ test('on a computer the FOUP buttons stand in a row before the robot, clear of t
     expect(lots.y).toBeGreaterThan(height * 0.7);
     expect(lots.y + lots.height).toBeLessThanOrEqual(height);
     expect(hint.y + hint.height).toBeLessThan(height * 0.3);
-    for (const id of ['#laser', '#cryo']) { const b = await box(page, id); expect(b.x + b.width, id).toBeLessThan(lots.x); }
-    for (const id of ['#xray', '#litho', '#killall']) expect((await box(page, id)).x, id).toBeGreaterThan(lots.x + lots.width);
+    for (const id of ['#laser', '#cryo', '#emo']) { const b = await box(page, id); expect(b.x + b.width, id).toBeLessThan(lots.x); }
+    for (const id of ['#xray', '#litho', '#killall', '#lock']) expect((await box(page, id)).x, id).toBeGreaterThan(lots.x + lots.width);
   }
 });
 
@@ -111,3 +112,30 @@ test.describe('on a phone', () => {
     await expect(page.locator('kbd:visible')).toHaveCount(0);
   });
 });
+
+for (const [owned, size, label] of [[[], 2 / 3, 'Blanket wafer, 200 mm'], [['servo1', 'wafer1'], 1, 'Blanket wafer, 300 mm'], [['servo1', 'wafer1', 'wafer2'], 1, null]] as const) {
+  test(`silicon with ${owned.length} upgrades is ${label ?? 'patterned'}`, async ({ page }) => {
+    await open(page, { ram: 0, owned: [...owned] });
+    const seen = await page.evaluate(async () => {
+      const g = (window as any).game;
+      g.startRun();
+      const s = g.stations[0];
+      for (let i = 0; i < 900 && s.state !== 'load'; i++) {
+        g.update(1 / 30);
+        for (let k = 0; k < 6; k++) await null;
+      }
+      const w = s.foup.slots[0].wafer;
+      g.startWave();
+      // A little too far to the side for others, but not for a wide one.
+      g.zombies.spawn(0.001, 'walker', g.camera.position.clone().set(0, 0, -30));
+      const at = g.camera.position.clone().set(0, 2, 0), one = g.zombies.walking.at(-1);
+      at.x = one.position.x + 1.15 * one.girth + 0.1;
+      at.z = one.position.z;
+      return { size: w.scale.x, label: w.label, art: !!w.material[0].map, near: !!g.zombies.touching(at, new Set()), wide: !!g.zombies.touching(at, new Set(), 0.25) };
+    });
+    expect(seen.size).toBeCloseTo(size);
+    if (label) expect(seen.label).toBe(label);
+    expect(seen.art).toBe(!label);
+    expect([seen.near, seen.wide]).toEqual([false, true]);
+  });
+}

@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_THROW, bossPlan, canSneak, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, sneakPlan, SPREAD, TAIKO_HITS, waveBonus, wavePlan, type Way, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, LOCK, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SILICON, sneakPlan, SPREAD, TAIKO_HITS, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -30,6 +30,7 @@ const ui = {
   wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,
   banner: $('banner'), pops: $('pops'), flash: $('flash'),
   laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement, cryo: $('cryo') as HTMLButtonElement, killall: $('killall') as HTMLButtonElement,
+  emo: $('emo') as HTMLButtonElement, lock: $('lock') as HTMLButtonElement,
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'),
   over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overBoard: $('over-board'), again: $('again'),
@@ -56,7 +57,9 @@ const cell = new Cell(root, {
       counted.tossed++;
       counted.flying++;
     }
-    flights.push({ wafer, v, struck: new Set(), dropped: 0, tally: counted, curve: curveOf(wafer.position, v), bounces: wafer.kind === 'taiko' ? progress.level('taikomask') : wafer.kind ? 0 : progress.level('mask') });
+    const locked = marked;
+    marked = null;
+    flights.push({ wafer, v, struck: new Set(), dropped: 0, tally: counted, locked: !!locked, mark: locked, curve: locked ? 0 : curveOf(wafer.position, v), bounces: wafer.kind === 'taiko' ? progress.level('taikomask') : wafer.kind ? 0 : progress.level('mask') });
   },
 });
 const { robot } = cell;
@@ -77,8 +80,12 @@ let boss: Zombie | null = null;
 let score = 0, kills = 0;
 /** Zombies of this wave: dropped so far, and all of them, with the boss and those it calls in. */
 let bonked = 0, horde = 0;
-/** RAM earned in this run, in GB. It is banked as it comes in. */
-let earned = 0;
+/** RAM earned in this run and in this wave, in GB. It is banked as it comes in. */
+let earned = 0, gained = 0;
+/** Zombies of this wave that still bring RAM, and how much each does; see `waveRam`. */
+let paying = 0, worth = 0;
+/** Whether this run has the easier first waves. */
+let gentle = false;
 /** Seconds this run has lasted. */
 let lasted = 0;
 let shake = 0;
@@ -86,10 +93,12 @@ let shake = 0;
 let aim: { weapon: 'laser' | 'xray'; at: { x: number; y: number } | null; held: boolean } | null = null;
 /** The wafers tossed in one wave. Some may still fly when it is cleared. */
 type Tally = { wave: number; tossed: number; flying: number; missed: number; cleared: boolean };
-/** struck: everyone this wafer has already hit; dropped: how many of them went down; curve: radians it turns right per unit of ground; bounces: how many times the floor will not break it. */
-type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null; curve: number; bounces: number };
+/** struck: everyone this wafer has already hit; dropped: how many of them went down; curve: radians it turns right per unit of ground; bounces: how many times the floor will not break it; locked: tossed with the target lock, so whatever it hits, it hits the head; mark: whose head it flies at now. */
+type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null; curve: number; bounces: number; locked: boolean; mark: Zombie | null };
 /** Whom or what the TAIKO wafer that is being tossed curves to. */
 let bound: Zombie | { x: number; z: number } | null = null;
+/** Whose head the wafer that is being tossed goes for, with the target lock. */
+let marked: Zombie | null = null;
 let flights: Flight[] = [];
 let debris: Debris[] = [];
 const MAX_DEBRIS = 5;
@@ -154,6 +163,7 @@ function earn(base: number) {
   const ram = Math.floor(exact);
   spare = exact - ram;
   earned += ram;
+  gained += ram;
   progress.earn(ram);
   checkProgress();
   refresh();
@@ -176,12 +186,14 @@ function reset() {
   splats.clear();
   boss = null;
   setMood(true);
-  weapons.reset(progress.level('laser'), progress.level('xray'), progress.level('litho'), progress.level('cryo'), progress.level('killall'));
+  weapons.reset(progress.level, progress.stock);
   guards.reset((id) => progress.level(id) > 0);
   ionizer.reset(progress.level('ionizer') > 0);
-  aim = bound = null;
+  aim = bound = marked = null;
   best = readNumber(BEST_KEY);
-  score = earned = kills = lasted = toSpawn = bonked = horde = 0;
+  spare = 0;
+  gentle = scores.deepest <= GENTLE.until;
+  score = earned = gained = kills = lasted = toSpawn = bonked = horde = 0;
   breached.clear();
   lots.reset();
   wave = 1;
@@ -209,7 +221,10 @@ function enter() {
 function startWave() {
   phase = 'wave';
   beginForBoard('defense', wave === 1);
-  toSpawn = horde = wavePlan(wave).count;
+  toSpawn = horde = paying = wavePlan(wave, gentle).count;
+  worth = waveRam(wave) / paying;
+  gained = 0;
+  weapons.nextWave();
   bonked = 0;
   spawnIn = 0.5;
   sneakIn = sneakPlan(wave).gap;
@@ -237,7 +252,7 @@ function sneak(speed: number, ways: Way[]) {
   return true;
 }
 function runWave(dt: number) {
-  const plan = wavePlan(wave), { ways, gap } = sneakPlan(wave);
+  const plan = wavePlan(wave, gentle), { ways, gap } = sneakPlan(wave);
   spawnIn -= dt;
   sneakIn -= dt;
   const sneaks = ways.length > 0 && sneakIn <= 0;
@@ -257,8 +272,7 @@ async function clearWave() {
   if (tripped.size === guards.all.length) award('interlock');
   tally.cleared = true;
   checkYield(tally);
-  const bonus = earn(waveBonus(wave));
-  banner(`Wave ${wave} cleared, +${gb(bonus)}`);
+  banner(`Wave ${wave} cleared, +${gb(gained)}`);
   sfx.chime();
   await wait(PAUSE);
   wave++;
@@ -304,6 +318,8 @@ function gameOver() {
 
 /* ---------- Zombies going down ---------- */
 const v3 = new THREE.Vector3();
+/** Whether the wafer that hits now was tossed with the target lock: that takes no skill. */
+let guided = false;
 /** Returns whether it went down. */
 function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   if (cause === 'litho') sfx.expose();
@@ -314,9 +330,11 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     if (z.nextStage()) enrage(z);
     return false;
   }
-  const { score: factor, ram: base } = KINDS[z.kind];
+  const { score: factor } = KINDS[z.kind];
   const big = z === boss, head = cause === 'headshot';
-  const ram = big ? base * bossPlan(wave).ram : base;
+  // Those whom a boss has called in come on top of the wave, and bring nothing.
+  const ram = big ? BOSS_RAM : paying > 0 ? worth : 0;
+  if (!big) paying--;
   splats.burst(z.position, z.glow, big ? 90 : 14, big ? 2 : 1);
   if (big) {
     boss = null;
@@ -332,7 +350,6 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   countBonk();
   count('bonked');
   praise(z, cause, big);
-  lots.drop();
   sfx.bonk(bonked / horde);
   ui.bonks.animate([{ transform: 'scale(1.22)', filter: 'brightness(1.8)' }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' });
   score += points;
@@ -354,7 +371,7 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
     if (name === 'The Auditor') award('auditor');
     if (!helped) award('wafers-only');
   }
-  if (cause === 'headshot') award('headshot');
+  if (cause === 'headshot' && !guided) award('headshot');
   if ((cause === 'wafer' || cause === 'headshot' || cause === 'blast') && z.distance <= AT.edgeMetres * UNITS_PER_M) award('edge');
   const all = (volley[cause] ??= []);
   all.push(z.kind);
@@ -367,7 +384,7 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
 function begin(weapon: (typeof WEAPONS)[number]) {
   if (!weapons[weapon].ready) return;
   helped = true;
-  if (weapon !== 'cryo') volley[weapon] = [];
+  if (weapon !== 'cryo' && weapon !== 'emo' && weapon !== 'lock') volley[weapon] = [];
 }
 /** A weapon has fired. With the cheat everyone has them all, which would say nothing about the game. */
 function used(weapon: (typeof WEAPONS)[number]) {
@@ -402,7 +419,8 @@ function flash(color: string) {
   ui.flash.style.background = color;
   ui.flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
 }
-const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall'] as const;
+/** The first five have the keys 1 to 5. */
+const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall', 'emo', 'lock'] as const, KEYED = 5;
 /** The laser and the X-ray are aimed first; asking for the same one again puts it away. The others need no aim. */
 function fire(which: (typeof WEAPONS)[number]) {
   if (phase !== 'wave') return;
@@ -418,6 +436,21 @@ function fire(which: (typeof WEAPONS)[number]) {
       used(which);
       sfx.freeze();
       flash('#bfeaff');
+    }
+  } else if (which === 'emo') {
+    begin(which);
+    if (weapons.fireEmo()) {
+      used(which);
+      sfx.emo();
+      flash('#ff5a4a');
+      shake = 0.4;
+    }
+  } else if (which === 'lock') {
+    begin(which);
+    if (weapons.fireLock()) {
+      used(which);
+      sfx.lock();
+      banner('Target lock!');
     }
   } else if (which === 'killall') {
     begin(which);
@@ -506,7 +539,7 @@ function shoot() {
 /* ---------- Robot ---------- */
 /** Nudges the throw onto a zombie that is nearly in line. */
 function assist(yaw: number) {
-  let off = ASSIST[progress.level('align')];
+  let off = ASSIST[progress.level('align')] + (robot.arms[robot.loaded]?.wafer?.kind ? 0 : SILICON.aim[progress.level('wafer')]);
   let result = yaw;
   for (const z of zombies.walking) {
     if (!z.exposed) continue;
@@ -531,7 +564,10 @@ function endOf(yaw: number, reach: number) {
 /** bend and reach: how much the swipe is bent, and how far away it ends; only for TAIKO wafers. */
 async function toss(power: number, loft: number, aim: number, bend = 0, reach = CURVE.far) {
   if (!cell.ready) return;
-  if (bend && curving()) {
+  marked = weapons.lock.burst > 0 ? inLine(aim) : null;
+  if (marked) {
+    await cell.toss(1, loft, Math.atan2(marked.position.x, -marked.position.z), FLAT);
+  } else if (bend && curving()) {
     const z = endOf(aim, reach), end = z ? { x: z.position.x, z: z.position.z } : pointAt(aim, reach);
     const way = fitBend(bend, end, CURVE.room);
     bound = z ?? end;
@@ -539,6 +575,17 @@ async function toss(power: number, loft: number, aim: number, bend = 0, reach = 
     const long = Math.hypot(end.x, end.z) * (way ? way / Math.sin(way) : 1);
     await cell.toss(Math.max(power, Math.min(1, long / REACH)), loft, Math.atan2(end.x, -end.z) + way, FLAT);
   } else await cell.toss(power, loft, assist(aim), FLAT);
+}
+/** For the target lock: the zombie most in line with a toss, however far off. */
+const inLine = (yaw: number) => {
+  const off = (z: Zombie) => Math.abs(turn(yaw, Math.atan2(z.position.x, -z.position.z)));
+  return zombies.walking.filter((z) => z.exposed).sort((a, b) => off(a) - off(b) || a.distance - b.distance)[0] ?? null;
+};
+/** Keeps a wafer on its way to the head that it was tossed at, or to the nearest one when others were faster. */
+function home(f: Flight) {
+  const p = f.wafer.position;
+  if (!f.mark || f.struck.has(f.mark) || !zombies.walking.includes(f.mark)) f.mark = f.struck.size ? null : nearestTo(p, Infinity, f)?.z ?? null;
+  if (f.mark) aimAt(f.v, p, f.mark.position, Math.max(LOCK.speed, Math.hypot(f.v.x, f.v.z)), f.mark.crown);
 }
 /** How far a flat throw with full power surely gets, in units; less power gets as much less far. */
 const REACH = 80;
@@ -583,27 +630,32 @@ function around(at: THREE.Vector3, radius: number) {
     .map((z) => ({ z, dir: new THREE.Vector2(z.position.x - at.x, z.position.z - at.z) }))
     .filter(({ dir }) => dir.length() < radius);
 }
+const nearestTo = (p: THREE.Vector3, range: number, f: Flight) =>
+  around(p, range).filter(({ z }) => z.exposed && !f.struck.has(z)).sort((a, b) => a.dir.length() - b.dir.length())[0];
 /** Sends a ricochet wafer on to the closest zombie it has not hit yet. Returns false when there is none. */
 function bounce(f: Flight) {
   const p = f.wafer.position;
   if (f.struck.size > RICOCHET.bounces) return false;
-  const next = around(p, RICOCHET.range).filter(({ z }) => z.exposed && !f.struck.has(z)).sort((a, b) => a.dir.length() - b.dir.length())[0];
+  const next = nearestTo(p, RICOCHET.range, f);
   if (!next) return false;
-  aimAt(f.v, p, next.z.position, RICOCHET.speed);
+  aimAt(f.v, p, next.z.position, RICOCHET.speed, f.locked ? next.z.crown : undefined);
   sfx.bounce();
   return true;
 }
 /** Returns whether the wafer is still in the air. */
 function fly(f: Flight, dt: number) {
   const p = f.wafer.position;
+  if (f.locked && phase !== 'over') home(f);
   if (f.curve) veer(f.v, f.curve * Math.hypot(f.v.x, f.v.z) * dt);
   stepFlight(p, f.v, dt);
   f.wafer.rotateY(13 * dt);
-  const victim = phase === 'over' ? undefined : zombies.touching(p, f.struck);
+  const victim = phase === 'over' ? undefined : zombies.touching(p, f.struck, f.wafer.kind ? 0 : SILICON.wide[progress.level('wafer')]);
   if (victim) {
     const { kind } = f.wafer;
     f.struck.add(victim);
-    if (hit(victim, kind === 'sic' ? 3 : kind === 'taiko' ? TAIKO_HITS : 1, victim.headAt(p.y) ? 'headshot' : 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
+    const head = f.locked || victim.headAt(p.y);
+    guided = f.locked;
+    if (hit(victim, (kind === 'sic' ? 3 : kind === 'taiko' ? TAIKO_HITS : 1) * (head ? HEADSHOT : 1), head ? 'headshot' : 'wafer', new THREE.Vector2(f.v.x, f.v.z))) f.dropped++;
     if (kind === 'sic' && f.dropped >= AT.sic) award('sic');
     if (kind === 'ricochet' && f.struck.size > RICOCHET.bounces) award('altic');
     if (kind === 'sic' || (kind === 'ricochet' && bounce(f))) return true;
@@ -658,7 +710,7 @@ function move(e: PointerEvent) {
 /** The FOUPs have letters and the weapons numbers, in the order of `WEAPONS`. */
 function key(code: string) {
   lots.key(code);
-  const button = code.startsWith('Digit') && ui[WEAPONS[Number(code.slice(5)) - 1]];
+  const n = code.startsWith('Digit') ? Number(code.slice(5)) : 0, button = n > 0 && n <= KEYED && ui[WEAPONS[n - 1]];
   if (button && !button.hidden) button.click();
 }
 function cancel() {
@@ -685,8 +737,11 @@ function up(e: PointerEvent) {
   if (dy > -TAP_PX) return;
   void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY));
 }
+/** The number on each weapon. */
+const counts = {} as Record<(typeof WEAPONS)[number], HTMLElement>;
 for (const [n, which] of WEAPONS.entries()) {
-  markKey(ui[which], String(n + 1));
+  if (n < KEYED) markKey(ui[which], String(n + 1));
+  ui[which].append(counts[which] = document.createElement('em'));
   if (which !== 'killall') ui[which].querySelector('i')!.insertAdjacentHTML('afterend', `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[which]}"/></svg>`);
   ui[which].addEventListener('click', () => {
     fire(which);
@@ -765,7 +820,15 @@ function drawHud() {
     b.hidden = !t.level || phase === 'over' || phase === 'tree';
     b.disabled = !t.ready;
     b.setAttribute('aria-pressed', String(aim?.weapon === which));
-    b.style.setProperty('--charge', String(1 - t.cool / t.reload));
+    const running = (which === 'emo' || which === 'lock') && t.burst > 0;
+    b.classList.toggle('running', running);
+    b.style.setProperty('--charge', String(running ? t.burst / t.span : t.charge));
+    // Seconds it still lasts, waves until it is ready again, or how often it can still be used.
+    const text = running ? `${Math.ceil(t.burst)} s` : t.rest ? `${t.rest} w` : which === 'killall' || t.shots === Infinity ? '' : String(t.shots);
+    if (counts[which].textContent !== text) {
+      counts[which].textContent = text;
+      b.title = t.rest && !running ? `Ready in ${t.rest} ${t.rest === 1 ? 'wave' : 'waves'}` : Number.isFinite(t.shots) ? `${t.shots} left in this run` : '';
+    }
   }
 }
 
@@ -779,12 +842,12 @@ export const defense: Mode = {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, zombies, strollers, progress, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, zombies, strollers, progress, scores, tree,
       get boss() { return boss; },
       /** Whether the curve of a swipe is shown. */
       get curving() { return curve.line.visible; },
       get stations() { return cell.stations; },
-      get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, walking: zombies.walking.length }; },
+      get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, gentle, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
     },
   });

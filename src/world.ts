@@ -7,7 +7,8 @@ export type BoardMode = (typeof BOARDS)[number];
 /** Zombie attack: score, wave, zombies bonked. Olympics: metres. */
 export type Entry = number[];
 /** What the board shows of a player in one line. */
-export type Row = { name: string; country: string; value: number; wave: number };
+/** early: has started afresh when the storeroom came. */
+export type Row = { name: string; country: string; value: number; wave: number; early: boolean };
 /** Lines of each list. */
 export const LINES = 20;
 
@@ -31,8 +32,9 @@ export function possible(mode: BoardMode, entry: unknown): entry is Entry {
   // Every earlier wave was cleared to the last zombie. A boss is one more, and calls others twice at most.
   let least = 0, most = 0, bosses = 0;
   for (let n = 1; n <= wave; n++) {
+    // The first waves are smaller for new players.
     const boss = isBossWave(n) ? 1 : 0, count = wavePlan(n).count + boss;
-    if (n < wave) least += count;
+    if (n < wave) least += wavePlan(n, true).count + boss;
     most += count + boss * 2 * bossPlan(n).calls;
     bosses += boss;
   }
@@ -46,8 +48,10 @@ export function quickest(mode: BoardMode, [value, wave]: Entry) {
   if (mode === 'olympics') return value / FASTEST;
   let seconds = 0;
   for (let n = 1; n < wave; n++) {
-    const { count, interval } = wavePlan(n);
-    seconds += (count - 1) * interval * SPREAD[0] + PAUSE;
+    seconds += Math.min(...[false, true].map((gentle) => {
+      const { count, interval } = wavePlan(n, gentle);
+      return (count - 1) * interval;
+    })) * SPREAD[0] + PAUSE;
   }
   return seconds;
 }

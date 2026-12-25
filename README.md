@@ -4,6 +4,7 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 
 - **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. They differ by fab hazard (toxic, radiated, frozen, plasma, shocked), and every 10th wave is a boss fight, every 5th from wave 20 on. Every zombie and every wave
   earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers, weapons and safety barriers.
+  FOUPs of special wafers and supplies for the weapons are bought in advance in the storeroom, up to a quota. They are yours for good; each works once per run.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
 - **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.
@@ -60,7 +61,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
-- Escape pauses, and goes on. In Zombie attack Q, W, E, R and T order the next FOUP, and 1 to 5 are the weapons: laser, X-ray, litho scanner, chill and Kill All. There are no other keys.
+- Escape pauses, and goes on. In Zombie attack Q, W, E, R and T order the next FOUP, and 1 to 5 are the weapons: laser, X-ray, litho scanner, chill and Kill All. EMO and target lock have only their buttons. There are no other keys.
 - **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, starting over, deleting all data, and the build number.
 
 | File | What it holds |
@@ -76,7 +77,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/crew.ts` | The people in Olympics |
 | `src/suit.ts` | Bunny suit model |
 | `src/balance.ts` | Waves, rewards, the upgrade tree and weapon numbers |
-| `src/progress.ts`, `src/tree.ts` | Saved progress and the upgrade screen |
+| `src/progress.ts`, `src/tree.ts`, `src/storeroom.ts` | Saved progress, the upgrade screen and the storeroom |
 | `src/options.ts`, `src/settings.ts` | The options and where they are saved |
 | `src/sync.ts`, `src/save.ts`, `functions/api/save.ts` | Syncing devices with a secret link; what is in a save, and its encryption; the server side |
 | `src/badges.ts`, `src/achievements.ts` | The list of achievements; earning and showing them |

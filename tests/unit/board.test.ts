@@ -21,14 +21,14 @@ const TICKET_KEY = 'signs tickets', HOUR = 3_600_000;
 const send = (body: object, headers: Record<string, string> = { Origin: SITE }, env: object = { DB, TICKET_KEY }) =>
   onRequestPost({ env, request: new Request(`${SITE}/api/board`, { method: 'POST', headers, body: JSON.stringify(body) }) });
 /** A result that was begun an hour ago, unless `began` says otherwise. */
-async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; key?: string; name?: string; country?: string } = {}, headers?: Record<string, string>, env?: object) {
+async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; key?: string; name?: string; country?: string; early?: unknown } = {}, headers?: Record<string, string>, env?: object) {
   const ticket = await makeTicket(TICKET_KEY, mode, await boardId(part.key ?? A), began);
   return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket }, ...part }, headers, env);
 }
 const leave = (key: unknown, headers: Record<string, string> = { Origin: SITE }) => onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers, body: JSON.stringify({ key }) }) });
 const read = async (span = 'week') => (await onRequestGet({ env: { DB }, request: new Request(`${SITE}/api/board?span=${span}`) })).json();
 const count = (table: string) => Number(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()!.n);
-const bonkedBefore = (wave: number) => Array.from({ length: wave - 1 }, (_, i) => wavePlan(i + 1).count + (isBossWave(i + 1) ? 1 : 0)).reduce((a, b) => a + b, 0);
+const bonkedBefore = (wave: number) => Array.from({ length: wave - 1 }, (_, i) => wavePlan(i + 1, true).count + (isBossWave(i + 1) ? 1 : 0)).reduce((a, b) => a + b, 0);
 
 test('only results that the game can give are accepted', () => {
   expect(possible('defense', [60, 1, 3])).toBe(true);
@@ -56,7 +56,7 @@ test('a result takes at least the time in which its zombies walk in', () => {
   for (const wave of [2, 10, 20, 30]) expect(quickest('defense', [1, wave + 1, 1])).toBeGreaterThan(quickest('defense', [1, wave, 1]) + 3);
   // Far below what real runs take: 1 to 3 minutes for a first one, about 23 for the longest.
   expect(quickest('defense', [1, 5, 1])).toBeLessThan(90);
-  expect(quickest('defense', [1, 26, 1])).toBeGreaterThan(600);
+  expect(quickest('defense', [1, 26, 1])).toBeGreaterThan(500);
   expect(quickest('defense', [1, 26, 1])).toBeLessThan(900);
   expect(quickest('olympics', [89])).toBeLessThan(5);
 });
@@ -69,7 +69,7 @@ test('the best of a player is shown, by week and of all time, with no id or key'
   await post({ mode: 'defense', entry: [60, 1, 3] });
   const alias = aliasOf(await boardId(B));
   expect(nameProblem(alias)).toBe('');
-  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1 }], olympics: [{ name: alias, country: '', value: 40.5, wave: 0 }, { name: 'Dana', country: 'IL', value: 30, wave: 0 }] };
+  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: false }], olympics: [{ name: alias, country: '', value: 40.5, wave: 0, early: false }, { name: 'Dana', country: 'IL', value: 30, wave: 0, early: false }] };
   expect(await read('all')).toEqual(all);
   expect((await send({ key: A, name: 'Dana K', country: 'FR', result: null })).status).toBe(204); // A new name counts for all of the player's results.
   expect((await read('all') as any).defense[0]).toMatchObject({ name: 'Dana K', country: 'FR' });
@@ -136,12 +136,33 @@ test('hostile requests are refused and write nothing', async () => {
   expect(sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
 });
 
+test('the Early Adopter badge is shown, stays, and moves along to a linked device', async () => {
+  const early = async () => (await read('all') as any).olympics.map((r: any) => [r.name, r.early]);
+  await post({ entry: [30], early: true });
+  await post({ key: B, name: 'Noa', entry: [20] });
+  expect(await early()).toEqual([['Dana', true], ['Noa', false]]);
+  await send({ key: A, name: 'Dana', country: 'IL', result: null }); // From an old version left open.
+  expect((await early())[0]).toEqual(['Dana', true]);
+  await onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers: { Origin: SITE }, body: JSON.stringify({ key: A, into: B }) }) });
+  expect(await early()).toEqual([['Noa', true]]);
+  for (const odd of ['yes', 1, null]) expect((await post({ early: odd })).status, String(odd)).toBe(400);
+});
+
+test('a board from before the badge gets its column, and keeps its players', async () => {
+  await post();
+  sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 30, wave: 0, early: false }]);
+  sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
+  expect((await post({ entry: [31], early: true })).status).toBe(204);
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 31, wave: 0, early: true }]);
+});
+
 test('leaving erases everything of that player and of nobody else', async () => {
   await post();
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa' });
   expect((await leave(A)).status).toBe(204);
-  expect(await read('all')).toEqual({ defense: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0 }] });
+  expect(await read('all')).toEqual({ defense: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0, early: false }] });
   expect([count('board_players'), count('board')]).toEqual([1, 2]);
   expect((await leave(A)).status).toBe(204); // Another synced device says so too.
 });
@@ -152,7 +173,7 @@ test('the results of a linked device go to the key it takes over, the better one
   await post({ entry: [30] });
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa', entry: [50] });
-  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1 }], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0 }] };
+  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: false }], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0, early: false }] };
   expect((await move(B, A)).status).toBe(204);
   for (const span of ['week', 'all']) expect(await read(span)).toEqual(both);
   expect((await move(B, A)).status).toBe(204); // The answer got lost, so it is asked again.

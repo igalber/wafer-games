@@ -45,7 +45,7 @@ async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, sc
     if (sessionStorage.given) return; // A reload keeps what the game saved, or erased.
     sessionStorage.given = 'yes';
     for (const [key, value] of Object.entries(items)) localStorage[`wafer-games.${key}`] = value;
-  }, { progress: JSON.stringify({ ram, owned }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres), ...(scores && { scores: JSON.stringify(scores) }) });
+  }, { progress: JSON.stringify({ ram, owned, stock: {} }), achievements: JSON.stringify({ done, bonks }), 'best-score': String(score), best: String(metres), ...(scores && { scores: JSON.stringify(scores) }) });
   await page.goto(address);
   await loaded(page);
 }
@@ -222,6 +222,29 @@ test('starting over on one device starts all of them over', async ({ page, other
   await loaded(page);
   await expect(page.locator('#menu-score')).toHaveText('Best 0');
   expect(await progress(page)).toEqual({ ram: 0, owned: [] });
+});
+
+test('a fresh start on one device starts all of them afresh, but the achievements of all stay', async ({ page, other }) => {
+  await start(page, { ram: 100, owned: ['servo1'], done: ['first'], score: 900 });
+  const link = await createLink(page);
+  await start(other, { done: ['edge'] }, link);
+  await other.click('#join-yes');
+  await expect(other.locator('#menu-score')).toHaveText('Best 900');
+  await other.click('#play-defense');
+  await other.evaluate(async () => {
+    const { progress } = (window as any).game;
+    Object.defineProperty(progress, 'veteran', { value: true });
+    const { tree } = await import(/* @vite-ignore */ String('/src/tree.ts'));
+    tree.open();
+  });
+  await expect(other.locator('#fresh')).toContainText('on all your synced devices');
+  await Promise.all([other.waitForEvent('load'), other.click('#fresh-yes')]);
+  await loaded(other);
+  await expect.poll(async () => { await page.reload(); await loaded(page); return page.locator('#menu-score').textContent(); }).toBe('Best 0');
+  for (const device of [page, other]) {
+    expect(await progress(device)).toEqual({ ram: 0, owned: [] });
+    expect(await device.evaluate(() => JSON.parse(localStorage['wafer-games.achievements']).done.sort())).toEqual(['early', 'edge', 'first']);
+  }
 });
 
 test('a deleted link opens nothing, and the devices keep their progress', async ({ page, other }) => {

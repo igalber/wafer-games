@@ -8,7 +8,7 @@ import { database } from './d1';
 
 /* Syncing: how saves are put together and encrypted, and the server side. The game's part is in tests/browser/sync.spec.ts. */
 
-const save = (part: Partial<Save> = {}) => clean({ era: 0, devices: {}, owned: [], done: [], score: 0, metres: 0, streak: 0, runs: [], throws: [], streaks: [], settings: {}, ...part });
+const save = (part: Partial<Save> = {}) => clean({ era: 0, devices: {}, owned: [], done: [], stock: {}, score: 0, metres: 0, streak: 0, runs: [], throws: [], streaks: [], settings: {}, ...part });
 
 test('two saves are put together the same in any order, and doing it again changes nothing', () => {
   const phone = save({ devices: { dphone: [300, 40], dpc: [10, 1] }, owned: ['servo1', 'port1'], done: ['first'], score: 900, metres: 20.5, settings: { volume: [0.5, 10], name: ['Dana', 30] } });
@@ -43,6 +43,23 @@ test('starting over wins against any progress from before, but not against the s
   const fresh = save({ era: 1, settings: { volume: [1, 10] } });
   expect(merge(old, fresh)).toEqual(save({ era: 1, settings: { volume: [0.5, 20] } }));
   expect(merge(fresh, old)).toEqual(merge(old, fresh));
+});
+
+test('a fresh start keeps the achievements of every device, and a reset after it does not', () => {
+  const phone = save({ done: ['first'], owned: ['servo1'], stock: { laser: 3 } });
+  const fresh = save({ era: 1, since: 0, done: ['early'] });
+  expect(merge(phone, fresh)).toEqual(save({ era: 1, since: 0, done: ['early', 'first'] }));
+  expect(merge(fresh, phone)).toEqual(merge(phone, fresh));
+  const reset = save({ era: 2, since: 2, done: ['edge'] });
+  expect(merge(merge(phone, fresh), reset)).toEqual(reset);
+  expect(merge(phone, save({ era: 3, since: 2, done: ['early'] })).done).toEqual(['early']); // Reset in between.
+  expect(clean({ era: 4 }).since).toBe(4);
+  expect(clean({ era: 1, since: 9 }).since).toBe(1);
+});
+
+test('of what two devices have in the storeroom, the larger number of each counts', () => {
+  expect(merge(save({ stock: { laser: 3, sic: 1 } }), save({ stock: { laser: 2, cryo: 4 } })).stock).toEqual({ cryo: 4, laser: 3, sic: 1 });
+  expect(clean({ stock: { laser: 2.9, sic: -1, cryo: '3', XRAY: 4, xray: 1e9 } }).stock).toEqual({ laser: 2, xray: 99 });
 });
 
 test('a save with anything in it becomes a valid one', () => {
@@ -147,15 +164,15 @@ test('a save that was not used for a year is erased, on a day when someone makes
 });
 
 test('a save with everything in it, from ten devices, fits', async () => {
-  const { WEB } = await import('../../src/balance');
+  const { STOCK_IDS, WEB } = await import('../../src/balance');
   const { BADGES } = await import('../../src/badges');
   const all = (n: typeof WEB): string[] => [n.id, ...n.next.flatMap(all)];
   const full = save({
     devices: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`dabcde${i}`, [123456, 123456]])),
-    owned: all(WEB), done: BADGES.map((b) => b.id), score: 1234567, metres: 123.456789, streak: 1234,
+    owned: all(WEB), done: BADGES.map((b) => b.id), stock: Object.fromEntries(STOCK_IDS.map((id) => [id, 29])), score: 1234567, metres: 123.456789, streak: 1234,
     runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 40]),
     throws: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123.45678901234567 - i]), streaks: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 1234 - i]),
-    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12] },
+    settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12], offered: [true, 1.8e12] },
   });
-  expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(4_800);
+  expect((await seal(await keysOf(newKey()), full)).length).toBeLessThan(4_900); // The server takes 5,000.
 });

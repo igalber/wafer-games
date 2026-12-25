@@ -43,18 +43,23 @@
         <div id="lots" role="group" aria-label="Next FOUP" hidden></div>
       </div>
       <div id="banner" role="status"></div>
-      <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
-      <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
-      <button id="litho" class="weapon" type="button" hidden><i></i><b>Litho</b></button>
-      <button id="cryo" class="weapon" type="button" hidden><i></i><b>Chill</b></button>
-      <button id="killall" class="weapon" type="button" aria-label="Kill All" hidden><i></i><svg viewBox="0 0 72 16" aria-hidden="true"><path d="M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2M29 5h14M40 2l3 3-3 3M43 11H29M32 8l-3 3 3 3M59 6l4 4 4-4"/></svg><b>Kill All<br>Run</b></button>
+      <div id="weapons">
+        <button id="laser" class="weapon" type="button" hidden><i></i><b>Laser</b></button>
+        <button id="xray" class="weapon" type="button" hidden><i></i><b>X-ray</b></button>
+        <button id="litho" class="weapon" type="button" hidden><i></i><b>Litho</b></button>
+        <button id="cryo" class="weapon" type="button" hidden><i></i><b>Chill</b></button>
+        <button id="killall" class="weapon" type="button" aria-label="Kill All" hidden><i></i><svg viewBox="0 0 72 16" aria-hidden="true"><path d="M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2M29 5h14M40 2l3 3-3 3M43 11H29M32 8l-3 3 3 3M59 6l4 4 4-4"/></svg><b>Kill All<br>Run</b></button>
+        <button id="emo" class="weapon" type="button" hidden><i></i><b>EMO</b></button>
+        <button id="lock" class="weapon" type="button" aria-label="Target lock" hidden><i></i><b>Lock</b></button>
+      </div>
       <section id="tree" hidden aria-label="Upgrades">
         <header><b id="tree-ram" class="ram"></b><span id="tree-count"></span></header>
         <div id="web"><div id="world"><svg id="links" aria-hidden="true"></svg></div></div>
         <footer>
           <div id="offer"><div id="detail" aria-live="polite"></div><button id="buy" type="button"></button></div>
-          <button id="run" class="primary" type="button">Start run</button>
+          <div id="go"><button id="open-stock" class="secondary" type="button" hidden>Storeroom</button><button id="run" class="primary" type="button"><span>Enter the fab</span></button></div>
         </footer>
+        <aside id="shelf" aria-labelledby="shelf-title" hidden><h2 id="shelf-title">Storeroom</h2></aside>
       </section>
       <section id="over" class="panel" hidden aria-labelledby="over-title">
         <h1 id="over-title">They got the robot</h1>
@@ -122,6 +127,21 @@
       </aside>
       <div id="toasts" role="status"></div>
     </div>
+    <dialog id="stock" class="panel" aria-labelledby="stock-title">
+      <header><h1 id="stock-title">Storeroom</h1><button id="stock-close" class="corner" type="button">Close</button></header>
+      <div id="stock-body">
+        <p>Yours for good. Each works once per run, and all are back for the next one. Silicon is free and never runs out.</p>
+        <p id="stock-ram" class="ram" role="status"></p>
+        <ul id="stock-list"></ul>
+      </div>
+    </dialog>
+    <dialog id="fresh" class="panel" aria-labelledby="fresh-title">
+      <h1 id="fresh-title">New economy! Start fresh?</h1>
+      <p id="fresh-text"></p>
+      <p>A fresh start clears everything except your achievements: upgrades, RAM, high scores and World board results<span id="fresh-synced" hidden>, on all your synced devices</span>. It cannot be undone. The Early Adopter badge is yours.</p>
+      <button id="fresh-no" class="primary" type="button">Keep my progress</button>
+      <button id="fresh-yes" class="secondary" type="button">Start fresh</button>
+    </dialog>
     <dialog id="badges" class="panel" aria-labelledby="badges-title">
       <header><h1 id="badges-title">Achievements</h1><button id="badges-close" class="corner" type="button">Close</button></header>
       <p id="badges-locked" hidden>Locked while IDKFA is on. Turn it off in the options to earn more.</p>

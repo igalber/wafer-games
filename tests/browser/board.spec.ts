@@ -60,6 +60,19 @@ async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
   }, [key, JSON.stringify({ key, profile: '', sent: {}, waiting })]);
 }
 
+test('the Early Adopter badge stands next to the nickname', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => { localStorage['wafer-games.achievements'] ??= '{"done":["early"],"bonks":0}'; });
+  await open(page);
+  await page.click('#open-options');
+  await page.fill('#name', 'Dana');
+  await page.press('#name', 'Enter');
+  await expect.poll(() => sent.at(-1)?.body.early).toBe(true);
+  await page.click('#options-close');
+  await openWorld(page);
+  await expect(page.locator('#world-me').getByRole('img', { name: 'Early Adopter' })).toBeVisible();
+});
+
 test('entering a name joins the board, with the flag, and leaving erases the results for good', async ({ page }) => {
   await connect(page);
   await open(page);
@@ -105,7 +118,7 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await expect(shown(page)).toHaveClass('me');
   await expect(shown(page).locator('[role=img]')).toHaveAttribute('aria-label', 'Israel');
   // Neither the id of the statistics nor anything else goes along.
-  expect(Object.keys(sent[0].body).sort()).toEqual(['country', 'key', 'name', 'result']);
+  expect(Object.keys(sent[0].body).sort()).toEqual(['country', 'early', 'key', 'name', 'result']);
   await expect(page.locator('#world-in a')).toHaveAttribute('href', 'privacy.html');
 
   // Another name, and nothing sent twice.

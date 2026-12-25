@@ -73,10 +73,10 @@ test('events are summed up per player, mode and result', async () => {
 
 test('weapons are summed up, with the players who fired them', async () => {
   const time = (player: string, data: object, mode = 'defense') => send({ player, name: 'time', mode, data: { seconds: 60, fps: 60, silicon: 1, explosive: 1, ricochet: 1, sic: 1, taiko: 1, bonked: 1, ...data }, state: nothing });
-  await time(ANN, { laser: 3, xray: 1, litho: 1, cryo: 1, killall: 2 });
+  await time(ANN, { laser: 3, xray: 1, litho: 1, cryo: 1, killall: 2, emo: 2, lock: 3 });
   await time(ANN, { laser: 2 });
   await time(BOB, { laser: 1 });
-  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1 }]);
+  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1, emo: 2, emo_players: 1, lock: 3, lock_players: 1 }]);
 });
 
 test('runs are grouped by length, and the time to each wave and upgrade is added up over the runs of a player', async () => {

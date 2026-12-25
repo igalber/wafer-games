@@ -18,7 +18,7 @@ const RECORDS = { score: 'wafer-games.best-score', metres: 'wafer-games.best', s
 const EVERY = 60_000;
 
 /** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
-interface Link { key: string; device: string; era: number; others: Save['devices'] }
+interface Link { key: string; device: string; era: number; since: number; others: Save['devices'] }
 let link = readLink();
 let keys: { of: string; keys: Promise<Keys> } | null = null;
 /** The save on the server, as it was last seen. */
@@ -28,8 +28,8 @@ function readLink(): Link | null {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!keyIn(`#sync=${saved?.key}`) || typeof saved.device !== 'string') return null;
-    const { era, devices } = clean({ era: saved.era, devices: saved.others });
-    return { key: saved.key, device: saved.device, era, others: devices };
+    const { era, since, devices } = clean({ era: saved.era, since: saved.since, devices: saved.others });
+    return { key: saved.key, device: saved.device, era, since, others: devices };
   } catch {
     return null;
   }
@@ -52,9 +52,9 @@ function cached(key: string) {
 function collect(l: Link): Save {
   const [ram, bonks] = total(l.others);
   return clean({
-    era: l.era,
+    era: l.era, since: l.since,
     devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
-    owned: progress.bought, done: achievements.earned,
+    owned: progress.bought, done: achievements.earned, stock: progress.stocked,
     score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
     ...scores.rows,
     settings: settingsNow(),
@@ -65,14 +65,14 @@ export function takeOver() {
   if (!link || !known) return false;
   const before = collect(link), all = merge(before, known.save), { board } = settings;
   const [ram, bonks] = total(all.devices);
-  progress.adopt(ram, all.owned);
+  progress.adopt(ram, all.owned, all.stock);
   adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   scores.adopt(all, all.era !== link.era);
   adoptSettings(all.settings);
   if (all.era === link.era) carryOver(board); // Starting over erases the results instead.
   const { [link.device]: _, ...others } = all.devices;
-  setLink({ ...link, era: all.era, others });
+  setLink({ ...link, era: all.era, since: all.since, others });
   return !same(before, collect(link!));
 }
 
@@ -173,7 +173,7 @@ function button(id: string, press: () => unknown) {
 button('sync-on', async () => {
   say('Creating the link…');
   try {
-    const l: Link = { key: newKey(), device: newDevice(), era: 0, others: {} };
+    const l: Link = { key: newKey(), device: newDevice(), era: 0, since: 0, others: {} };
     const k = await cached(l.key), save = collect(l);
     const { version } = await (await ask('PUT', { id: k.id, version: 0, data: await seal(k, save) })).json() as { version: number };
     setLink(l);
@@ -213,6 +213,7 @@ button('sync-erase', async () => {
     say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
   }
 });
+export const synced = () => !!link;
 /** Erases the save on the server, if there is one; returns whether that worked. */
 export async function eraseLink() {
   if (!link) return true;
@@ -229,10 +230,11 @@ shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own device
   await navigator.share({ text: `${text} ${address()}` }).catch(() => {}); // Closed by the player.
 }, address);
 
-/** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
-export function startOver() {
+/** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices, but for the achievements if they are to stay. */
+export function startOver(keepAchievements = false) {
   if (!link) return;
-  setLink({ ...link, era: link.era + 1, others: {} });
+  const era = link.era + 1;
+  setLink({ ...link, era, since: keepAchievements ? link.since : era, others: {} });
   link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
 }
 
@@ -321,7 +323,7 @@ $('join-yes').addEventListener('click', () => {
   adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   carryOver(board);
   // What the others have is counted as theirs; only what this device has on top of it is added.
-  setLink({ key, device: newDevice(), era: save.era, others: save.devices });
+  setLink({ key, device: newDevice(), era: save.era, since: save.since, others: save.devices });
   known = { version, save };
   stale = false;
   takeOver();

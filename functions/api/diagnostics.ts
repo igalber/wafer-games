@@ -89,9 +89,9 @@ export async function onRequestDelete({ request, env }: Context): Promise<Respon
 const value = (key: string) => `json_extract(data, '$.${key}')`;
 /** For sums and averages. REAL, as a sum of integers may overflow. */
 const amount = (key: string) => `CAST(${value(key)} AS REAL)`;
-const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall'];
+const WEAPONS = ['laser', 'xray', 'litho', 'cryo', 'killall', 'emo', 'lock'];
 /** Waves and numbers of upgrades for which `progress` tells how long it took to get there. */
-const WAVES = [5, 10, 15, 20, 30, 40, 50, 60], UPGRADES = [1, 5, 10, 20, 30, 40];
+const WAVES = [5, 10, 15, 20, 30, 40, 50, 60], UPGRADES = [1, 5, 10, 20, 30, 40, 60, 80];
 /** Runs are grouped by length: each group begins at one of these minutes and ends at the next. */
 const LENGTHS = [30, 20, 15, 10, 5, 3, 2, 1];
 const QUERIES = {
