@@ -13,7 +13,7 @@ Upgrades of the robot and its load ports count in every mode. Weapons, special w
 
 There are 37 **achievements**, seven of them hidden, and two that only players of the first release could earn. The menu lists them.
 
-**High scores** in the menu lists the ten best results of each mode, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and the fifteen newest.
+**High scores** in the menu lists the ten best results of each mode, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and up to fifteen of the newest.
 
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address. On a phone, the WhatsApp button sends the picture itself through the share menu; on a computer it copies the picture, to be pasted into the chat.
 
