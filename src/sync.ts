@@ -4,16 +4,16 @@ import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
-import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal } from './save';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal, worth } from './save';
 import { scores } from './scores';
 import { adoptSettings, settings, settingsNow } from './settings';
-import { openWhatsApp, shareButtons, SITE_URL } from './share';
+import { shareButtons, SITE_URL } from './share';
 import { $, readNumber, saveNumber } from './stage';
 
 /* Syncing the devices of a player. The player makes a secret link; every device that has opened it keeps level with the save on the server
    (functions/api/save.ts), which cannot read it. The game never waits for this: what could not be sent now goes with the next save. */
 
-const KEY = 'wafer-games.sync-2', HINTED = 'wafer-games.sync-hint', NEVER = 'never';
+const KEY = 'wafer-games.sync-2', HINTED = 'wafer-games.sync-hint', NEVER = 'never', BACKUP = 'wafer-games.backup';
 const RECORDS = { score: 'wafer-games.best-score-2', metres: 'wafer-games.best', streak: 'wafer-games.best-streak' } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
@@ -21,6 +21,8 @@ const EVERY = 60_000;
 /** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
 interface Link { key: string; device: string; era: number; since: number; others: Save['devices'] }
 let link = readLink();
+/** The last era of this link that any tab of this browser has got to. */
+let latest = 0;
 let keys: { of: string; keys: Promise<Keys> } | null = null;
 /** The save on the server, as it was last seen. */
 let known: { version: number; save: Save } | null = null;
@@ -36,6 +38,7 @@ function readLink(): Link | null {
   }
 }
 function setLink(next: Link | null) {
+  if (next?.key !== link?.key) latest = 0;
   link = next;
   try {
     if (next) {
@@ -49,32 +52,62 @@ function cached(key: string) {
   return keys.keys;
 }
 
-/** What has been reached, as this device knows it. With a cheat on, it is still what was really reached. */
+/** What has been reached, but for the counters. With a cheat on, it is still what was really reached. */
+const reached = () => ({
+  owned: progress.bought, done: achievements.earned, stock: progress.stocked,
+  score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
+  ...scores.rows,
+});
+/** All of it, as this device knows it. */
 function collect(l: Link): Save {
   const [ram, bonks] = total(l.others);
   return clean({
     era: l.era, since: l.since,
     devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
-    owned: progress.bought, done: achievements.earned, stock: progress.stocked,
-    score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
-    ...scores.rows,
+    ...reached(),
     settings: settingsNow(),
   });
 }
-/** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
-export function takeOver() {
-  if (!link || !known) return false;
-  const before = collect(link), all = merge(before, known.save), { board } = settings;
+/** Puts what a save has in the place of what was reached here. `afresh`: also of the runs, which are otherwise added. */
+function put(all: Save, afresh: boolean) {
   const [ram, bonks] = total(all.devices);
   progress.adopt(ram, all.owned, all.stock);
   adoptAchievements(all.done, bonks);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
-  scores.adopt(all, all.era !== link.era);
+  scores.adopt(all, afresh);
+}
+/** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
+export function takeOver() {
+  if (!link || !known) return false;
+  const before = collect(link), all = merge(before, known.save), { board } = settings, afresh = all.era !== link.era;
+  const stored = readLink();
+  if (stored?.key === link.key) latest = Math.max(latest, stored.era);
+  if (afresh && latest < all.era) backUp(); // Otherwise another tab has made it, or the player has started over in that one.
+  put(all, afresh);
   adoptSettings(all.settings);
-  if (all.era === link.era) carryOver(board); // Starting over erases the results instead.
+  if (!afresh) carryOver(board); // Starting over erases the results instead.
   const { [link.device]: _, ...others } = all.devices;
   setLink({ ...link, era: all.era, since: all.since, others });
   return !same(before, collect(link!));
+}
+
+/* ---------- The backup ---------- */
+
+/* What this device had before it joined a link, or before a player started over on another device, which erases it here too. So a wrong link can be undone.
+   Only one is kept, in this browser, without the options and the keys. `wipe` and `forgetAll` erase it. */
+
+function readBackup() {
+  try {
+    const { at, save } = JSON.parse(localStorage.getItem(BACKUP) ?? 'null'), kept = clean(save, true);
+    return worth(kept) ? { day: new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(at), save: kept } : null;
+  } catch { return null; } // There is none, or the storage is blocked or damaged.
+}
+/** To be called before anything is taken over. Never replaces a backup by a poorer one, such as what is left after starting over. */
+function backUp() {
+  const save = clean({ devices: { dhere: [progress.lifetime, achievements.bonks] }, ...reached() }, true), kept = readBackup();
+  if (!worth(save) || (kept && worth(kept.save) > worth(save))) return;
+  try { localStorage.setItem(BACKUP, JSON.stringify({ at: Date.now(), save })); } catch { /* storage may be blocked or full */ }
+  showBackup();
 }
 
 /* ---------- The server ---------- */
@@ -170,6 +203,18 @@ function show() {
   $('sync-ways').hidden = false;
   $('sync-sure').hidden = true;
   $('reset-synced').hidden = $('erase-synced').hidden = !link;
+  showBackup();
+}
+function showBackup(asking = false) {
+  const backup = readBackup();
+  $('sync-backup').hidden = !backup;
+  $('sync-back').hidden = asking;
+  $('sync-back-sure').hidden = !asking;
+  if (!backup) return;
+  const { day, save } = backup, sum = (ram: number, upgrades: number, done: number) => `RAM ${gb(ram)}, upgrades ${upgrades}, achievements ${done}`;
+  $('sync-back').textContent = `Go back to ${day}`;
+  $('sync-back-text').textContent = `Go back to the progress this device had on ${day} (${sum(total(save.devices)[0], save.owned.length, save.done.length)})? `
+    + `It replaces what you have here now (${sum(progress.lifetime, progress.count, achievements.earned.length)})${link ? ', and this device stops syncing' : ''}.`;
 }
 function forget() {
   setLink(null);
@@ -227,6 +272,22 @@ button('sync-erase', async () => {
     say(problem(e, 'The link could not be deleted. Check the connection and try again.'));
   }
 });
+$('sync-back').addEventListener('click', () => {
+  showBackup(true);
+  $('sync-back-sure').scrollIntoView({ block: 'nearest' });
+  $('sync-back-no').focus();
+});
+$('sync-back-no').addEventListener('click', () => showBackup());
+$('sync-back-yes').addEventListener('click', () => {
+  const backup = readBackup();
+  if (!backup) return show();
+  forget(); // First, or the next sync would replace it again.
+  put(backup.save, true);
+  try { localStorage.removeItem(BACKUP); } catch { /* storage may be blocked */ }
+  show();
+  shell.changed();
+  say(`This device is back at its progress of ${backup.day}, and does not sync.`);
+});
 export const synced = () => !!link;
 /** Erases the save on the server, if there is one; returns whether that worked. */
 export async function eraseLink() {
@@ -238,11 +299,11 @@ export async function eraseLink() {
   } catch { return false; }
 }
 const address = () => linkTo(SITE_URL, link!.key);
-shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own devices:', async (text) => {
-  // The share sheet of a phone hands the link to WhatsApp itself, and not to a web address on the way.
-  if (!matchMedia('(pointer: coarse)').matches || !navigator.share) return openWhatsApp(text, address());
+// Only the share sheet of a phone hands the link to WhatsApp itself. Elsewhere it would have to go into a web address, so there it can only be copied.
+const sheet = matchMedia('(pointer: coarse)').matches && !!navigator.share;
+shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own devices:', sheet ? async (text) => {
   await navigator.share({ text: `${text} ${address()}` }).catch(() => {}); // Closed by the player.
-}, address);
+} : null, address);
 
 /** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
 export function startOver() {
@@ -298,10 +359,11 @@ async function question(title: string, text: string, rows: [string, string, stri
     }));
     return row;
   }));
-  $('join-saves').hidden = !rows.length;
+  $('join-saves').hidden = $('join-own').hidden = !rows.length;
   $('join-yes').hidden = !rows.length;
   $('join-no').textContent = rows.length ? 'Not now' : 'Close';
   if (!dialog.open) dialog.showModal();
+  $('join-no').scrollIntoView({ block: 'nearest' }); // On a small phone, both buttons with the warning above them.
 }
 async function open(key: string) {
   if (link?.key === key) {
@@ -333,6 +395,7 @@ $('join-yes').addEventListener('click', () => {
   if (!offer) return;
   const { key, version, save } = offer, { board } = settings;
   dialog.close();
+  backUp();
   // Whoever is on the World board stays there, unless the link brings other lines or was left later.
   adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   carryOver(board);
@@ -346,7 +409,7 @@ $('join-yes').addEventListener('click', () => {
   void sync();
 });
 $('join-no').addEventListener('click', () => dialog.close());
-dialog.addEventListener('close', () => { offer = null; });
+dialog.addEventListener('close', () => { if (!dialog.open) offer = null; }); // The event comes a frame later, when another link may have been opened.
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.
 
 /** Returns whether the address is a link. */
@@ -364,6 +427,12 @@ export function startSync(s: Shell) {
   const opening = openAddress();
   offerSync(opening);
   addEventListener('hashchange', openAddress);
+  // Another tab has left the link, or joined another one: this one must not bring it back.
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY || !link || readLink()?.key === link.key) return;
+    link = known = null;
+    show();
+  });
   if (link || !opening) void sync(); // Otherwise the player may be about to join others.
   setInterval(() => { if (!document.hidden) void sync(); }, EVERY);
   document.addEventListener('visibilitychange', () => {

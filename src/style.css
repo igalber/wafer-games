@@ -299,7 +299,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #options #sync-title { margin-bottom: 6px; }
 #sync-share { margin: 0 0 10px; }
+#sync-share button:only-child b { all: unset; } /* Alone it has room for its name on every screen. */
 #sync-paste { margin-top: 14px; }
+#sync-backup { margin-top: 10px; }
 #options :is(#sync-status, #name-status) { margin: 10px 0 0; font-weight: 700; }
 #options :is(#sync-status, #name-status):empty { display: none; }
 #options #name-status { margin-top: 6px; color: #a30f18; }
@@ -476,6 +478,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   .stats b { font-size: 26px; }
   #hud-olympics:has(#injured-stat:not([hidden])) .stats div:first-child { display: none; }
 }
+@media (max-width: 340px) { #join-saves { font-size: 13px; } #join-saves :is(th, td) { padding-left: 6px; } }
 /* Kill All goes between the laser and the X-ray. */
 @media (max-width: 700px) and (min-aspect-ratio: 4/5) {
   #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); }

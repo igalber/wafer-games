@@ -51,9 +51,9 @@ try { cheats = (localStorage.getItem(CHEAT) ?? '').split(',').filter(isEffect); 
 
 /** What the first release has left; see fresh.ts. */
 const FIRST_KEYS = ['progress', 'achievements', 'best-score', 'scores'].map((key) => `wafer-games.${key}`);
-/** Everything the player has reached. The options and the id for the statistics stay too. The page must be reloaded after it. */
+/** Everything the player has reached, with the backup that sync.ts keeps of it. The options and the id for the statistics stay too. The page must be reloaded after it. */
 export function wipe() {
-  for (const key of [KEY, CHEAT, 'wafer-games.achievements-2', 'wafer-games.best-score-2', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores-2', ...FIRST_KEYS]) {
+  for (const key of [KEY, CHEAT, 'wafer-games.achievements-2', 'wafer-games.best-score-2', 'wafer-games.best', 'wafer-games.best-streak', 'wafer-games.scores-2', 'wafer-games.backup', ...FIRST_KEYS]) {
     try { localStorage.removeItem(key); } catch { /* storage may be blocked */ }
   }
 }

@@ -13,12 +13,12 @@ const WHATSAPP = icon('<path fill="#25d366" d="M17.472 14.382c-.297-.149-1.758-.
 const LINK = line('M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19');
 const CHECK = line('M4 12.5l5.5 5.5L20 6.5');
 
-/** Opens WhatsApp with a text and an address. A link like this cannot carry a picture. */
-export const openWhatsApp = (text: string, address = SITE_URL) => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${address}`)}`, '_blank', 'noopener');
+/** Opens WhatsApp with a text and the address of the game, never another one: all of it goes to the server of WhatsApp. A link like this cannot carry a picture. */
+const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${SITE_URL}`)}`, '_blank', 'noopener');
 
-/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it.
+/** Fills `row` with share buttons. `text` is asked for at each click, so it can hold the current score. `whatsApp` is what that button does with it; null leaves it out.
     `secret` is a link to give instead of the game's address; handing on one's own save is not counted as sharing. */
-export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (text: string) => void = (t) => openWhatsApp(t), secret?: () => string) {
+export function shareButtons(row: HTMLElement, text: () => string, whatsApp: ((text: string) => void) | null = openWhatsApp, secret?: () => string) {
   const add = (way: string, click: () => void) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -30,7 +30,7 @@ export function shareButtons(row: HTMLElement, text: () => string, whatsApp: (te
     // Small screens show only the icon; the name stays there for screen readers.
     return (picture: string, name: string) => { b.innerHTML = `${picture}<b>${name}</b>`; };
   };
-  add('whatsapp', () => whatsApp(text()))(WHATSAPP, 'WhatsApp');
+  if (whatsApp) add('whatsapp', () => whatsApp(text()))(WHATSAPP, 'WhatsApp');
   const show = add('link', async () => {
     const address = secret?.() ?? SITE_URL;
     try {

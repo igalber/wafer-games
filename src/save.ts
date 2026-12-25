@@ -70,9 +70,9 @@ export const renew = (s: Save) => (s.era >= FRESH_ERA ? s : clean({
   era: FRESH_ERA, since: s.since, done: keepDone(s.done, s.owned.length), settings: s.settings, metres: s.metres, streak: s.streak, throws: s.throws, streaks: s.streaks,
 }));
 
-/** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. */
-export function clean(v: unknown): Save {
-  const s = Object(v) as Record<string, unknown>, era = whole(s.era);
+/** Whoever has a link can put anything into the save, so nothing in it is taken as it is. Also puts everything in a fixed order, so that equal saves look the same as text. `every`: with all runs, as only a device keeps them. */
+export function clean(v: unknown, every = false): Save {
+  const s = Object(v) as Record<string, unknown>, era = whole(s.era), runs = rows<RunRow>(s.runs, 6);
   return {
     // Saved by a version that did not know it: only its own achievements.
     era, since: typeof s.since === 'number' ? Math.min(whole(s.since), era) : era,
@@ -83,7 +83,7 @@ export function clean(v: unknown): Save {
     owned: ids(s.owned), done: ids(s.done),
     stock: Object.fromEntries(entries(s.stock, /^[a-z]{1,16}$/).flatMap(([id, n]) => (whole(n) ? [[id, Math.min(whole(n), 99)]] : []))),
     score: whole(s.score), metres: amount(s.metres), streak: whole(s.streak),
-    runs: pick(rows<RunRow>(s.runs, 6)), throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
+    runs: every ? runs : pick(runs), throws: best(rows<MarkRow>(s.throws, 2)), streaks: best(rows<MarkRow>(s.streaks, 2)),
     settings: Object.fromEntries(entries(s.settings, /^[a-zA-Z]{1,20}$/).flatMap(([key, pair]) => {
       const [value, at] = Array.isArray(pair) ? pair : [];
       const fits = typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 64);
@@ -116,6 +116,8 @@ export function merge(a: Save, b: Save): Save {
     settings,
   });
 }
+/** How much was reached in all three modes, roughly: tells the richer of two saves. 0 when nothing was. */
+export const worth = (s: Save) => total(s.devices)[0] + 100 * s.done.length + s.metres + s.streak;
 export const same = (a: Save, b: Save) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ---------- The link and its key ---------- */
