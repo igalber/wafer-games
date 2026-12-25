@@ -9,9 +9,9 @@ export interface Item { name: `wafer-games.${string}`; reset: boolean; erase: bo
 
 /** Everything that is saved. Whatever is added here must be described in privacy.html if it is about the player; the tests check the other places (tests/unit/storage.test.ts and tests/browser/sync.spec.ts). */
 export const SAVED = {
-  /** RAM, the ids of the unlocked upgrades, and what was bought for the storeroom. */
+  /** RAM, the ids of the unlocked upgrades, and what was bought for the storeroom. With a sync link also how much of the RAM is from the other devices, which each device keeps for itself; see `Others` in progress.ts. */
   progress: { name: 'wafer-games.progress-2', reset: true, erase: true, sync: ['devices', 'owned', 'stock'] },
-  /** The ids of those that were earned, and the zombies bonked in all runs. */
+  /** The ids of those that were earned, and the zombies bonked in all runs, with a sync link also how many of them on the other devices. */
   achievements: { name: 'wafer-games.achievements-2', reset: true, erase: true, sync: ['devices', 'done'] },
   /** The best score of Zombie attack. */
   score: { name: 'wafer-games.best-score-2', reset: true, erase: true, sync: ['score'] },

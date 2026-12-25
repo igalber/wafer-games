@@ -155,6 +155,10 @@ test('everything that the list of saved items marks as synced reaches the other 
   await start(other, {}, await createLink(page));
   await other.click('#join-yes');
   const got = await there(other);
+  for (const key of ['progress', 'achievements']) { // How much of the counter is from the others is another number on each device.
+    expect(got[key].others).toEqual([expect.any(Number), expect.any(String)]); // Sorted, as all lists here.
+    delete got[key].others;
+  }
   for (const [key, { name, sync }] of synced) {
     if (Object(GIVEN[key]) === GIVEN[key]) expect(Object.keys(had[key]).sort(), `${name} has other fields than this test: give the new ones an example`).toEqual(Object.keys(GIVEN[key]).sort());
     expect(got[key], `${name} is marked as synced in src/storage.ts (${sync.join(', ')}), but not all of it has arrived. It must be in \`clean\` and \`merge\` (save.ts), and in \`collect\` and \`put\` (sync.ts)`).toEqual(had[key]);
@@ -794,6 +798,7 @@ test('going back ends the run that is paused, and a cheat gets into neither the 
 });
 
 test('who starts over or deletes everything has no backup left, whatever another tab still knows', async ({ page, other }) => {
+  allowRefusals(other); // The other tab is loaded again too, and both sync at the same time.
   await start(page, { ram: 100, owned: ['servo1'] });
   const link = await createLink(page);
   await start(other, { ram: 20 });
@@ -924,6 +929,47 @@ test('what is earned in two tabs of a synced device is counted once', async ({ p
     await expect.poll(() => lifetime(p)).toBe(all);
   }
   expect(await savedRam(link)).toBe(all);
+});
+
+test('while one tab saves what it takes over, others see at any moment how much is from this device', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 100, owned: ['servo1'], bonks: 40 });
+  const link = await createLink(page);
+  await start(other, { ram: 20 });
+  await join(other, link);
+  const tab = await another(other);
+  const bonk = (p: Page, times: number) => p.evaluate(async (times) => {
+    const { countBonk } = await import('/src/achievements.ts' as string);
+    for (let i = 0; i < times; i++) countBonk();
+  }, times);
+  await earn(other, 14); // Not synced yet.
+  await bonk(other, 2);
+  await earn(page, 3);
+  await bonk(page, 5);
+  await level(page);
+  await expect.poll(() => savedRam(link)).toBe(111);
+  // Each item gets to another tab on its own. Here it looks after each of them, as if only so much had arrived.
+  const steps = await other.evaluate(async () => {
+    const steps: Record<string, string | null>[] = [], names = () => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage[k]])), set = Storage.prototype.setItem;
+    steps.push(names());
+    Storage.prototype.setItem = function (key, value) { set.call(this, key, value); steps.push(names()); };
+    document.dispatchEvent(new Event('visibilitychange'));
+    const until = Date.now() + 10_000;
+    while (Date.now() < until && JSON.parse(localStorage['wafer-games.progress-2']).ram !== 117) await new Promise((done) => setTimeout(done, 20));
+    Storage.prototype.setItem = set;
+    return steps;
+  });
+  await tab.close();
+  expect(steps.length).toBeGreaterThan(3);
+  const shares = await page.evaluate(async (steps) => {
+    const [{ progress }, { achievements }, { total }] = await Promise.all(['progress', 'achievements', 'save'].map((name) => import(`/src/${name}.ts` as string)));
+    return steps.map((step) => {
+      Object.assign(localStorage, step);
+      const { device, others } = JSON.parse(step['wafer-games.sync-2']!), [ram, bonks] = total(others);
+      return [progress.share(device, ram), achievements.share(device, bonks)];
+    });
+  }, steps);
+  expect(shares).toEqual(steps.map(() => [14, 2]));
 });
 
 test('a link that is opened or left in one tab counts in the others', async ({ page, other }) => {

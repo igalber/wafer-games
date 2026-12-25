@@ -1,6 +1,6 @@
 import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
-import { gb, nodes, progress } from './progress';
+import { gb, nodes, type Others, progress, share } from './progress';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
 
@@ -13,7 +13,7 @@ const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
 /** All fields as they were read, and the ids among them that this version does not know. A later one may have saved them in another tab, so they stay. */
-let rest = {}, unknown: string[] = [];
+let rest: Record<string, any> = {}, unknown: string[] = [];
 
 /** Another tab may have saved more, so this comes before each use and each change. */
 const load = () => look(KEY, (saved) => {
@@ -46,9 +46,10 @@ export function countBonk() {
   if (bonks >= AT.bonks) award('bonks');
 }
 /** Takes over what was reached on all devices together. */
-export function adoptAchievements(ids: string[], bonked: number) {
+export function adoptAchievements(ids: string[], bonked: number, others?: Others) {
   load();
   unknown = [];
+  rest = { ...rest, others };
   done.clear();
   for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
   bonks = bonked;
@@ -122,6 +123,8 @@ const listed = () => BADGES.filter((b) => !('past' in b) || done.has(b.id));
 export const achievements = {
   get earned() { load(); return [...done]; },
   get bonks() { load(); return bonks; },
+  /** How many of them this device has bonked itself; see `share`. */
+  share(device: string, others: number) { load(); return share(bonks, rest.others, device, others); },
   /** Shows on the menu how many have been earned. */
   count() {
     load();

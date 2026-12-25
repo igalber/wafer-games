@@ -71,16 +71,16 @@ function collect(l: Link): Save {
   const [ram, bonks] = total(l.others);
   return clean({
     era: l.era, since: l.since,
-    devices: { ...l.others, [l.device]: [progress.lifetime - ram, achievements.bonks - bonks] },
+    devices: { ...l.others, [l.device]: [progress.share(l.device, ram), achievements.share(l.device, bonks)] },
     ...reached(),
     settings: settingsNow(),
   });
 }
-/** Puts what a save has in the place of what was reached here. `afresh`: also of the runs, which are otherwise added. */
-function put(all: Save, afresh: boolean) {
-  const [ram, bonks] = total(all.devices);
-  progress.adopt(ram, all.owned, all.stock);
-  adoptAchievements(all.done, bonks);
+/** Puts what a save has in the place of what was reached here. `afresh`: also of the runs, which are otherwise added. `l`: the link it comes with. */
+function put(all: Save, afresh: boolean, l?: Link) {
+  const [ram, bonks] = total(all.devices), others = l && total(l.others);
+  progress.adopt(ram, all.owned, all.stock, others && [l.device, others[0]]);
+  adoptAchievements(all.done, bonks, others && [l.device, others[1]]);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   scores.adopt(all, afresh);
 }
@@ -90,10 +90,8 @@ export function takeOver() {
   const before = collect(link), all = merge(before, known.save), { board } = settings, afresh = all.era !== link.era;
   const { [link.device]: _, ...others } = all.devices, next = { ...link, era: all.era, since: all.since, others };
   if (afresh) backUp(); // Not if another tab has made it, or the player has started over in that one: then the link has the era already.
-  // In this order, another tab that looks in between never takes what the others have added for its own.
-  if (!afresh) setLink(next);
-  put(all, afresh);
-  if (afresh) setLink(next);
+  put(all, afresh, next);
+  setLink(next); // Last: until then, what is saved without its own count of the others goes by the old one.
   adoptSettings(all.settings);
   if (!afresh) carryOver(board); // Starting over erases the results instead.
   return !same(before, collect(next));

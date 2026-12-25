@@ -43,6 +43,11 @@ const load = () => look(KEY, (saved) => {
   unknown = ids.filter((id): id is string => typeof id === 'string' && !nodes.some((n) => n.id === id));
   bank = { ram: whole(saved.ram), owned: own(ids), stock: store(saved.stock) };
 });
+/** How much of a counter has come from the other devices of the sync link in which this one has that id. It is saved in the same item as the counter: two items never reach another tab at the same time,
+    and one that knew only half of it would count too much or too little as its own. */
+export type Others = [device: string, amount: number];
+/** What this device has added to a counter itself. `otherwise`: what the others have, if that is not saved with it. */
+export const share = (all: number, others: unknown, device: string, otherwise: number) => all - (Array.isArray(others) && others[0] === device ? whole(others[1]) : otherwise);
 const save = () => keep(KEY, { ...rest, ram: bank.ram, owned: [...unknown, ...[...bank.owned].map((n) => n.id)], stock: { ...Object(rest.stock), ...bank.stock } });
 /** From now on what is saved counts on this page. */
 function use() {
@@ -70,6 +75,8 @@ export const progress = {
   has(track: TrackId) { load(); return [...bank.owned].some((n) => n.track === track); },
   /** All RAM ever earned: what is left, and what the unlocked nodes and the storeroom cost. */
   get lifetime() { load(); return bank.ram + spent(); },
+  /** How much of it this device has earned itself, as `share` says. */
+  share(device: string, others: number) { load(); return share(progress.lifetime, rest.others, device, others); },
   /** Lets the upgrades count that were bought in another tab, or on another device. Only between runs. */
   renew: use,
   /** Unlocked with RAM, whether cheating or not. */
@@ -100,11 +107,11 @@ export const progress = {
     save();
   },
   /** Takes over what was reached on all devices together: the RAM ever earned, the unlocked nodes and the storeroom. Two devices may have spent the same RAM; that is let go. */
-  adopt(lifetime: number, ids: string[], bought: Save['stock']) {
+  adopt(lifetime: number, ids: string[], bought: Save['stock'], others?: Others) {
     load();
     // Not what only a later version knows: it is not in the price, and comes back with the sync.
     unknown = [];
-    rest = { ...rest, stock: {} };
+    rest = { ...rest, stock: {}, others };
     bank = { ram: 0, owned: own(ids), stock: store(bought) };
     bank.ram = Math.max(0, lifetime - spent());
     save();
