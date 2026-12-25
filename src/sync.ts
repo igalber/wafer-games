@@ -6,7 +6,7 @@ import { acceptName } from './names';
 import { gb, progress } from './progress';
 import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal, worth } from './save';
 import { scores } from './scores';
-import { adoptSettings, settings, settingsNow } from './settings';
+import { adoptSettings, boardChosen, settings, settingsNow } from './settings';
 import { shareButtons, SITE_URL } from './share';
 import { $ } from './dom';
 import { drop, follow, read as readItem, readNumber, SAVED, saveNumber, write } from './storage';
@@ -383,10 +383,10 @@ async function open(key: string) {
   }
   try {
     const k = await keysOf(key), save = await read(await ask('POST', { id: k.id }), k);
-    const s = save.save;
+    const s = save.save, joins = !!s.settings.board?.[0] && !settings.board;
     const row = (what: string, there: string | number, here: string | number): [string, string, string] => [what, String(there), String(here)];
     await question('Load this save?',
-      `This device will sync with it. The best of both is kept, with the options and nickname from the link.${link ? ' The link it syncs with now is left.' : ''}`, [
+      `This device will sync with it. The best of both is kept, with the options and nickname from the link.${link ? ' The link it syncs with now is left.' : ''}${joins ? ` The link is on the World board, so this device joins it${boardChosen() ? ' again' : ''}. You can leave in the options.` : ''}`, [
       ['', 'In the link', 'Here'],
       row('Nickname', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
       row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),

@@ -199,7 +199,9 @@ async function loadWorld(saved: string) {
       }
     });
     cell.append(button);
-    tr.append(element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`), element('td', p.score === null ? '–' : whole(p.score)), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
+    const who = element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`);
+    who.append(...(p.doubts ?? []).map((why: string) => element('small', why)));
+    tr.append(who, element('td', p.score === null ? '–' : whole(p.score)), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
     return tr;
   }));
 }

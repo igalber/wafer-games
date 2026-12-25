@@ -70,13 +70,13 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
   // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner, early is 1 or 2 for those who had come far in the first release.
   'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER, early INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
-  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score or the metres.
-  'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
+  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score or the metres. seconds is how long after its ticket it arrived, null for those from before that was kept.
+  'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, seconds INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',
 ];
 
 /** Columns that a table got later than the first players. */
-const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN erased INTEGER'];
+const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN erased INTEGER', 'ALTER TABLE board ADD COLUMN seconds INTEGER'];
 
 /** Runs the statements, and creates the tables first if they are not there yet, or adds the columns that are missing. */
 export async function run(db: Database, statements: Statement[]) {

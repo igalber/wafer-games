@@ -50,7 +50,7 @@ Entering a nickname joins it, which the options say next to it; a switch below i
 It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
 The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
 So changing the saved scores in a browser gets nobody on the board. Still, it cannot prove that a result was played: the game runs on the player's device.
-At `/stats`, below the statistics, you can hide a player. A day takes 700 results. When a player links two devices that are both on the board, their results are put together, 30 times a day at most. What is stored, and for how long, is in `privacy.html`; keep that page true.
+At `/stats`, below the statistics, you can hide a player. Results that look forged come first there, with the reason: too many points, unusually fast, or farther than scripted players ever got. That is a hint, no proof, and nothing is refused for it. A day takes 700 results. When a player links two devices that are both on the board, their results are put together, 30 times a day at most. What is stored, and for how long, is in `privacy.html`; keep that page true.
 
 Set the binding and the secrets for Production only, not for Preview. Cloudflare keeps every deployment online under its own address, with the functions and secrets it was made with,
 so after a security fix or a new secret, delete the older deployments in the Pages project.
@@ -93,7 +93,7 @@ Events are kept for 13 months. A day takes 8,000 of them and 1,500 new players. 
 | `src/icons.ts`, `src/formula.ts` | Line drawings; formulas and units in titles |
 | `src/scores.ts` | Saved high scores and finished runs, and the dialog that lists them |
 | `src/board.ts`, `src/world.ts`, `src/countries.ts` | The World board; its rules for both sides; the flags |
-| `functions/api/board.ts`, `functions/api/ticket.ts`, `functions/api/moderate.ts` | The server side of the board; its signed tickets; hiding players from it |
+| `functions/api/board.ts`, `functions/api/ticket.ts`, `functions/api/moderate.ts` | The server side of the board; its signed tickets; hiding players from it, with hints at forged results |
 | `src/flight.ts` | Toss physics and tuning constants |
 | `src/wafer.ts` | Die artwork, diffraction shader, shattering |
 | `src/robot.ts` | Robot model and arm kinematics |

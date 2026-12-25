@@ -7,7 +7,7 @@ import { DAY, makeTicket, SITE } from '../../functions/shared';
 import { isBossWave, wavePlan } from '../../src/balance';
 import { acceptCountry, COUNTRIES, flagOf } from '../../src/countries';
 import { nameProblem } from '../../src/names';
-import { aliasOf, boardId, type BoardMode, possible, quickest, RELEASE, weekOf } from '../../src/world';
+import { aliasOf, boardId, type BoardMode, doubts, possible, quickest, RELEASE, weekOf } from '../../src/world';
 import { database } from './d1';
 
 /* The World board: what it accepts, what it shows, and that everything can be taken off it again. */
@@ -234,7 +234,7 @@ test('the owner hides a player, who stays hidden, and nobody else can', async ()
   expect((await list({})).status).toBe(401);
   expect((await list({ Authorization: 'Bearer wrong' })).status).toBe(401);
   const { players: [{ id, ...rest }] } = await (await list(owner)).json();
-  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, metres: 30 });
+  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, metres: 30, doubts: [] });
   expect((await hide({ id, hidden: true }, { Origin: SITE })).status).toBe(401);
   expect((await hide({ id: "' OR 1=1", hidden: true })).status).toBe(400);
   expect((await hide({ id, hidden: true })).status).toBe(204);
@@ -242,6 +242,56 @@ test('the owner hides a player, who stays hidden, and nobody else can', async ()
   expect(await read('all')).toEqual({ defense: [], olympics: [] });
   await hide({ id, hidden: false });
   expect((await read('all') as any).olympics).toHaveLength(1);
+});
+
+test('what scripted players reached does not look forged, and what is just within the limits does', () => {
+  // Score, wave and seconds of runs without upgrades and with all of them, some with every weapon.
+  for (const [score, wave, seconds] of [[83, 2, 26], [345, 4, 70], [940, 6, 153], [1188, 6, 134], [4178, 9, 248], [13756, 15, 501], [26641, 21, 781], [31817, 25, 1054], [37519, 25, 1063]]) {
+    expect(doubts('defense', [score, wave, 1], seconds), `wave ${wave}`).toEqual([]);
+    expect(doubts('defense', [score, wave, 1], null)).toEqual([]);
+    expect(doubts('defense', [score, wave, 1], quickest('defense', [score, wave, 1]) + 1)).toEqual(['unusually fast']);
+  }
+  expect(doubts('defense', [31817 * 3, 25, 1], 1054)).toEqual(['too many points for its wave']);
+  expect(doubts('defense', [40000, 32, 1], 3000)).toEqual(['past wave 31']);
+  for (const seconds of [6, 60, null]) expect(doubts('olympics', [87.4], seconds)).toEqual([]);
+  expect(doubts('olympics', [94.9], 3)).toEqual(['farther than any known throw', 'unusually fast']);
+});
+
+test('the owner sees why a result looks forged, those players first, and nobody else does', async () => {
+  const kills = bonkedBefore(25), fast = Math.ceil(quickest('defense', [1, 25, 1]) * 1000), key = (c: string) => c.repeat(22);
+  const list = async () => (await (await listPlayers({ env: { DB, STATS_KEY: 'secret' }, request: new Request(`${SITE}/api/moderate`, { headers: { Authorization: 'Bearer secret' } }) })).json()).players;
+  await post({ name: 'Real', mode: 'defense', entry: [kills * 45, 25, kills] });
+  await post({ key: B, name: 'Fast', mode: 'defense', entry: [kills * 40, 25, kills], began: Date.now() - fast });
+  await post({ key: key('c'), name: 'Rich', mode: 'defense', entry: [kills * 100, 25, kills] });
+  await post({ key: key('c'), name: 'Rich', entry: [94] });
+  await post({ key: key('d'), name: 'Hidden', entry: [94] });
+  sqlite.exec("UPDATE board_players SET hidden = 1 WHERE name = 'Hidden'");
+  expect((await list()).map((p: any) => [p.name, p.doubts])).toEqual([
+    ['Rich', ['Zombie attack: too many points for its wave', 'Olympics: farther than any known throw']],
+    ['Fast', ['Zombie attack: unusually fast']],
+    ['Hidden', ['Olympics: farther than any known throw']],
+    ['Real', []],
+  ]);
+  expect((await list())[0]).toEqual({ id: expect.any(String), name: 'Rich', country: 'IL', hidden: 0, score: kills * 100, metres: 94, doubts: expect.any(Array) });
+  for (const row of (await read('all') as any).defense) expect(Object.keys(row).sort()).toEqual(['country', 'early', 'name', 'value', 'wave']);
+
+  // The time goes along to a linked device, and with a better result it is that one's.
+  await onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers: { Origin: SITE }, body: JSON.stringify({ key: B, into: key('e') }) }) });
+  expect((await list()).find((p: any) => p.name === 'Fast').doubts).toEqual(['Zombie attack: unusually fast']);
+  await post({ key: key('e'), name: 'Fast', mode: 'defense', entry: [kills * 41, 25, kills] });
+  expect((await list()).find((p: any) => p.name === 'Fast').doubts).toEqual([]);
+});
+
+test('a board from before the time was kept gets its column, and doubts nobody for it', async () => {
+  const kills = bonkedBefore(25), env = { DB, STATS_KEY: 'secret' };
+  await post({ mode: 'defense', entry: [kills * 45, 25, kills] });
+  for (const next of [() => listPlayers({ env, request: new Request(`${SITE}/api/moderate`, { headers: { Authorization: 'Bearer secret' } }) }), () => post({ mode: 'defense', entry: [kills * 46, 25, kills] }), () => post({ key: B, name: 'Noa', entry: [30] })]) {
+    sqlite.exec('ALTER TABLE board DROP COLUMN seconds');
+    const answer = await next();
+    expect([200, 204]).toContain(answer.status);
+    if (answer.status === 200) expect((await answer.json()).players).toMatchObject([{ name: 'Dana', doubts: [] }]);
+  }
+  expect((await read('all') as any).defense).toMatchObject([{ value: kills * 46 }]);
 });
 
 test('flags are the ones of the list, and all have an English name', () => {

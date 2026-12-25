@@ -24,6 +24,7 @@ main.old { opacity: 0.5; }
 @media (min-width: 740px) { .wide { grid-column: span 2; } }
 #world { margin-top: 14px; }
 #world .off { opacity: 0.55; }
+#world small { display: block; color: #ffb454; }
 .rows { max-height: 420px; overflow: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 5px 8px 5px 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }

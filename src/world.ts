@@ -26,21 +26,26 @@ const LAST_WAVE = 100;
 const FAR = 120;
 const RICHEST = reward(FAR) * HEADSHOT * Math.max(...Object.entries(KINDS).map(([kind, k]) => (kind === 'boss' ? 0 : k.score)));
 
+/** The zombies up to and with this wave: how many dropped at least, as every earlier wave was cleared to the last one, how many there can be, and how many of them are bosses. */
+function crowd(wave: number) {
+  let least = 0, most = 0, bosses = 0;
+  for (let n = 1; n <= wave; n++) {
+    // The first waves are smaller for new players. A boss is one more, and calls others twice at most.
+    const boss = isBossWave(n) ? 1 : 0, count = wavePlan(n).count + boss;
+    if (n < wave) least += wavePlan(n, true).count + boss;
+    most += count + boss * 2 * bossPlan(n).calls;
+    bosses += boss;
+  }
+  return { least, most, bosses };
+}
+
 /** Whether the game can give such a result at all. A forged one can still be within these limits: the game runs on the player's device, so nothing here proves that it was played. */
 export function possible(mode: BoardMode, entry: unknown): entry is Entry {
   if (!Array.isArray(entry) || !entry.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)) return false;
   if (mode === 'olympics') return entry.length === 1 && entry[0] <= FARTHEST;
   const [score, wave, kills] = entry;
   if (entry.length !== 3 || !entry.every(Number.isInteger) || wave > LAST_WAVE) return false;
-  // Every earlier wave was cleared to the last zombie. A boss is one more, and calls others twice at most.
-  let least = 0, most = 0, bosses = 0;
-  for (let n = 1; n <= wave; n++) {
-    // The first waves are smaller for new players.
-    const boss = isBossWave(n) ? 1 : 0, count = wavePlan(n).count + boss;
-    if (n < wave) least += wavePlan(n, true).count + boss;
-    most += count + boss * 2 * bossPlan(n).calls;
-    bosses += boss;
-  }
+  const { least, most, bosses } = crowd(wave);
   return kills >= least && kills <= most && score >= kills * reward(0) && score <= kills * RICHEST + bosses * reward(FAR) * KINDS.boss.score * HEADSHOT;
 }
 
@@ -57,6 +62,23 @@ export function quickest(mode: BoardMode, [value, wave]: Entry) {
     })) * SPREAD[0] + PAUSE;
   }
   return seconds;
+}
+
+/** From where on a possible result looks forged. Scripted players, even with every upgrade, get 50 points a zombie at most, never need less than 1.7 times `quickest`, and have never got past wave 31; their first throw lands after 5.8 seconds. */
+const ODD = { points: 75, pace: 1.5, wave: 31, metres: 90, seconds: 5 };
+/** Why a result that was accepted looks forged, for the owner at /stats. Nothing is refused for it: a very good player can look the same, and with a slow connection at the start a run seems shorter than it was.
+    seconds: from the beginning of the run or lot until the result arrived; null for results from before that was kept. */
+export function doubts(mode: BoardMode, [value, wave]: Entry, seconds: number | null) {
+  const found: string[] = [];
+  if (mode === 'olympics') {
+    if (value > ODD.metres) found.push('farther than any known throw');
+    if (seconds !== null && seconds < ODD.seconds) found.push('unusually fast');
+    return found;
+  }
+  if (value > crowd(wave).most * ODD.points) found.push('too many points for its wave');
+  if (seconds !== null && seconds < quickest(mode, [value, wave]) * ODD.pace) found.push('unusually fast');
+  if (wave > ODD.wave) found.push(`past wave ${ODD.wave}`);
+  return found;
 }
 
 /** The key is known only to the player's devices. The server keeps this id made from it, so that nobody who reads the database could change an entry. */
