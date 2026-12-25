@@ -32,7 +32,7 @@ Offline there are no counters, sync or reports.
 It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token for this repository only, with read and write access to Issues and nothing else.
 `npm run dev` does not run the function, so sending fails there.
 
-**Play statistics:** `/stats` on the site shows who played what: players, time per mode, the wave runs end in, how long runs and progress take, weapons used, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
+**Play statistics:** `/stats` on the site shows who played what, in charts and with a summary of what stands out: where runs end and how hard each wave is, what players do after losing, how they progress from run to run, who uses which weapon, who stays and when they play, and also players, time per mode, the wave runs end in, how long runs and progress take, weapons used, wafers tossed by type, zombies bonked, workers hit, achievements, upgrades, frame rates, countries and errors.
 `functions/api/diagnostics.ts` stores them in a Cloudflare D1 database. To set it up, once:
 
 1. In Cloudflare, create a D1 database, for example `wafer-games`. It needs no tables; they create themselves.
@@ -99,5 +99,5 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `functions/shared.ts` | The public address, the tables and the daily limits |
 | `src/install.ts`, `src/worker.js`, `public/manifest.webmanifest` | Installing the game as an app; the service worker that keeps it for playing offline; its name and icons |
 | `public/_headers` | Security headers |
-| `stats.html`, `src/stats.ts` | The page that shows them |
+| `stats.html`, `src/stats.ts`, `src/insights.ts`, `src/charts.ts` | The page that shows them; what it works out from the numbers; its charts |
 | `src/oht.ts` | Overhead carriers running along the ceiling |

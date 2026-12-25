@@ -59,7 +59,11 @@ test('events are summed up per player, mode and result', async () => {
 
   const s = await read();
   expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, load: 3, score: 900 });
-  expect(s.days).toHaveLength(1);
+  expect(s.days).toEqual([{ day: new Date().toISOString().slice(0, 10), players: 2, fresh: 2, visits: 2, defense: 120, olympics: 60, practice: 60 }]);
+  expect(s.funnel).toEqual([{ visited: 2, played: 2, attacked: 1, runs1: 1, runs3: 0, runs10: 0 }]);
+  expect(s.habits).toEqual(expect.arrayContaining([{ touch: 0, minutes: 1, fps: 55, players: 1 }, { touch: 1, minutes: 1, fps: 20, players: 1 }]));
+  expect(s.throws).toEqual([{ metres: 30, lots: 1 }]);
+  expect(s.hours).toEqual([{ hour: expect.any(Number), visits: 2 }]);
   expect(s.modes).toEqual(expect.arrayContaining([{ mode: 'defense', players: 1, plays: 1, seconds: 120 }, { mode: 'olympics', players: 1, plays: 0, seconds: 60 }, { mode: 'practice', players: 1, plays: 1, seconds: 60 }]));
   expect(s.runs).toEqual([{ runs: 1, seconds: 100, kills: 20 }]);
   expect(s.waves).toEqual([{ wave: 4, runs: 1, seconds: 100 }]);
@@ -77,7 +81,8 @@ test('weapons are summed up, with the players who fired them', async () => {
   await time(ANN, { laser: 3, xray: 1, litho: 1, cryo: 1, killall: 2, emo: 2, lock: 3 });
   await time(ANN, { laser: 2 });
   await time(BOB, { laser: 1 });
-  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1, emo: 2, emo_players: 1, lock: 3, lock_players: 1 }]);
+  expect((await read()).weapons).toEqual([{ laser: 6, laser_players: 2, xray: 1, xray_players: 1, litho: 1, litho_players: 1, cryo: 1, cryo_players: 1, killall: 2, killall_players: 1, emo: 2, emo_players: 1, lock: 3, lock_players: 1,
+    explosive: 3, explosive_players: 2, ricochet: 3, ricochet_players: 2, sic: 3, sic_players: 2, taiko: 3, taiko_players: 2 }]);
 });
 
 test('runs are grouped by length, and the time to each wave and upgrade is added up over the runs of a player', async () => {
@@ -100,6 +105,41 @@ test('runs are grouped by length, and the time to each wave and upgrade is added
   // Earlier runs still count for whoever played in the period, and nobody else does.
   sqlite.exec(`UPDATE events SET at = at - 40 * 86400000 WHERE player = '${BOB}' OR json_extract(data, '$.wave') < 10`);
   expect((await read('?days=30')).progress[0]).toMatchObject({ wave5: 200, wave5_players: 1, wave10: 2300 });
+});
+
+test('runs tell how far each one of a player gets, and what the player does after it', async () => {
+  const DAY = 86_400_000, now = Date.now();
+  await send({ player: ANN, name: 'visit', state: nothing });
+  const run = (player: string, ago: number, wave: number, seconds: number, upgrades: number) => sqlite.prepare("INSERT INTO events VALUES (?, ?, 'run', 'defense', ?)").run(now - ago, player, JSON.stringify({ release: RELEASE, wave, seconds, upgrades }));
+  run(ANN, 5 * DAY, 3, 60, 0);
+  // Begun one minute after the first one had ended, then 3 hours later, and then 4 days later.
+  run(ANN, 5 * DAY - 160_000, 5, 100, 1);
+  run(ANN, 5 * DAY - 3 * 3_600_000, 5, 100, 6);
+  run(ANN, 1000, 9, 200, 6);
+  run(BOB, 3 * DAY, 3, 40, 0);
+  const s = await read();
+  // The last run of Ann is too young to tell.
+  expect(s.after).toEqual([{ wave: 3, runs: 2, again: 1, stopped: 1 }, { wave: 5, runs: 2, again: 0, stopped: 1 }]);
+  expect(s.attempts).toEqual([
+    { run: 1, players: 2, wave: 3, seconds: 50, better: 0 }, { run: 2, players: 1, wave: 5, seconds: 100, better: 1 },
+    { run: 3, players: 1, wave: 5, seconds: 100, better: 0 }, { run: 4, players: 1, wave: 9, seconds: 200, better: 1 },
+  ]);
+  expect(s.power).toEqual([{ upgrades: 0, runs: 2, wave: 3 }, { upgrades: 1, runs: 1, wave: 5 }, { upgrades: 5, runs: 2, wave: 7 }]);
+  expect(s.spread).toEqual([{ under10: 40, under50: 100, under90: 200 }]);
+});
+
+test('who stays is told by the days since the first one, and a period is compared with the one before', async () => {
+  const DAY = 86_400_000, today = Math.floor(Date.now() / DAY) * DAY;
+  await send({ player: ANN, name: 'visit', state: nothing });
+  await send({ player: BOB, name: 'visit', state: nothing });
+  sqlite.exec(`UPDATE players SET first = ${today - 9 * DAY}; UPDATE players SET last = first + ${3 * DAY} WHERE id = '${BOB}'; UPDATE events SET at = ${today - 6 * DAY} WHERE player = '${BOB}'`);
+  sqlite.exec(`INSERT INTO events VALUES (${today - 9 * DAY}, '${BOB}', 'visit', '', '{}')`);
+  expect((await read()).retention[0]).toMatchObject({ of3: 2, day3: 2, of5: 2, day5: 1, of7: 2, day7: 1, of14: 0, day14: 0 });
+  const week = await read('?days=7');
+  // The whole of the first day belongs to the period.
+  expect(week.totals[0].visits).toBe(2);
+  expect(week.before[0]).toMatchObject({ began: today - 9 * DAY, players: 1, visits: 1, fresh: 2 });
+  expect((await read()).before[0]).toMatchObject({ players: 0, visits: 0, fresh: 0 });
 });
 
 test('after the fresh start the numbers on runs begin again, and all others go on', async () => {
