@@ -71,6 +71,7 @@ Events are kept for 13 months. A day takes 8,000 of them and 1,500 new players. 
 | `src/boot.ts` | Loading screen, then starts the game |
 | `src/main.ts` | Menu, pause, choosing the mode, loop |
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
+| `src/storage.ts`, `src/dom.ts` | Everything that is kept in the browser, also with several tabs open; small helpers for the page |
 | `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |
 | `src/lots.ts` | What the FOUPs bring, and the buttons that order them |
 | `src/defense.ts`, `src/toss.ts`, `src/trigger.ts` | Zombie attack; its wafers from the toss to the floor; aiming and firing its weapons |
