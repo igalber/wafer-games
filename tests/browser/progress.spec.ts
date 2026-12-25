@@ -104,7 +104,7 @@ for (const [count, got] of [[16, ['first']], [17, ['early', 'first']], [44, ['co
       sessionStorage.given = '1';
       localStorage.clear();
       const give = {
-        achievements: '{"done":["first"],"bonks":7}', 'best-score': '5000', best: '20', 'best-streak': '4', scores: '{"throws":[{"at":5,"value":20}]}', progress: JSON.stringify({ ram: 70, owned }), options: '{"volume":0.4}',
+        achievements: '{"done":["first"],"bonks":7}', 'best-score': '5000', best: '20', 'best-streak': '4', scores: '{"throws":[{"at":5,"value":20}]}', progress: JSON.stringify({ ram: 70, owned }), options: JSON.stringify({ volume: 0.4, board: 'k'.repeat(22), times: { board: 5 } }),
         board: JSON.stringify({ key: 'k'.repeat(22), profile: '', sent: { defense: [2900, 5000], olympics: [2900, 20] }, waiting: { defense: { ticket: 'x', entry: [1, 1, 1] } }, into: '' }),
       };
       for (const [k, v] of Object.entries(give)) localStorage[`wafer-games.${k}`] = v;
