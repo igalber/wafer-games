@@ -5,7 +5,7 @@ import { newKey } from './save';
 import { progress } from './progress';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
-import { keep, look, SAVED } from './storage';
+import { follow, keep, look, SAVED } from './storage';
 import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
@@ -42,9 +42,12 @@ function remember(next: Partial<Told>) {
   keep(KEY, last);
 }
 
-const send = (method: 'POST' | 'DELETE', body: object, to = 'board') =>
+async function send(method: 'POST' | 'DELETE', body: object, to = 'board') {
+  // This page would still know the old key, and nobody could erase what is sent with it now.
+  if (!follow()) throw new Error('board: all was deleted in another tab');
   // keepalive: also gets through while the page is being closed.
-  fetch(`api/${to}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+  return fetch(`api/${to}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+}
 
 /* ---------- Tickets ---------- */
 

@@ -348,3 +348,29 @@ test('the World board: who has left it in one tab is not put back by another, an
   expect(sent).toEqual([]);
   expect((await read(tab, 'options')).board).toBe('');
 });
+test('the World board: nothing is sent with a key that has been deleted in another tab, even before this one hears of it', async ({ page, tab }) => {
+  const key = 'k'.repeat(22), sent: string[] = [];
+  for (const p of [page, tab]) {
+    await p.route('**/api/ticket', (route) => route.fulfill({ json: { ticket: `${Date.now()}.x.y` } }));
+    await p.route('**/api/board', (route) => route.fulfill({ status: 204 }));
+  }
+  await start(page, { options: { name: 'Dana', board: key, times: { name: 5, board: 5 } } });
+  await sleepy(tab);
+  await join(tab);
+  const ticket = tab.waitForResponse('**/api/ticket');
+  await tab.evaluate(() => { const g = (window as any).game; g.startRun(); g.startWave(); g.score = 9000; });
+  await ticket;
+  await erase(page, 'erase');
+  tab.on('request', (r) => { if (r.url().includes('/api/')) sent.push(`${r.method()} ${r.url()} ${r.postData()}`); });
+  const again = tab.waitForEvent('load', { timeout: 20_000 });
+  await tab.evaluate(async () => {
+    const g = (window as any).game;
+    for (let i = 0; i < 3000 && g.state.phase !== 'over'; i++) {
+      g.update(1 / 30);
+      for (let k = 0; k < 8; k++) await null;
+    }
+  }).catch(() => {}); // The page is loaded again.
+  await again;
+  await loaded(tab);
+  expect(sent.join('\n')).not.toContain(key);
+});
