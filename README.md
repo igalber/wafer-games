@@ -42,7 +42,8 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 
 **Sync:** a player who presses **Create sync link** in the options gets a secret link. Every device that opens it shares the progress, options and nickname (English letters, without slurs and curses).
 `functions/api/save.ts` keeps the saves in the same database, so the binding `DB` is all it needs. They are encrypted on the device with the key in the link, which is never sent to the server:
-without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan.
+without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan; deleting a save always works.
+Before a link takes over, the game keeps a backup of the progress in that browser, and the options have a button to go back to it.
 
 **World board:** a tab of the high scores that shows the best score and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
 Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results.
@@ -55,14 +56,15 @@ Set the binding and the secrets for Production only, not for Preview. Cloudflare
 so after a security fix or a new secret, delete the older deployments in the Pages project.
 
 Players are a random id per browser, so one person on two devices counts twice. No IP address, name or typed text is stored.
-Only the public address counts; browsers that send Global Privacy Control, and those with the key saved, do not.
+Only the public address counts; browsers that send Global Privacy Control, those with the key saved, and those where the player has turned **Play statistics** off in the options, do not.
+Events are kept for 13 months. A day takes 8,000 of them and 1,500 new players. The page shows how full the statistics are; once they are, new events are refused until older ones are deleted.
 
 **Controls:** tap a FOUP to load it, tap again to open it, tap a wafer, then swipe up to toss. A faster swipe flies farther.
 
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Escape pauses, and goes on. In Zombie attack Q, W, E, R and T order the next FOUP, and 1 to 5 are the weapons: laser, X-ray, litho scanner, chill and Kill All. EMO and target lock have only their buttons. There are no other keys.
-- **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, starting over, deleting all data, and the build number.
+- **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, turning off the play statistics, starting over, deleting all data, and the build number.
 
 | File | What it holds |
 | --- | --- |
@@ -71,7 +73,7 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/stage.ts` | Renderer, scene, camera, what a mode is |
 | `src/cell.ts` | The robot with its load ports and upgrades, used by every mode |
 | `src/lots.ts` | What the FOUPs bring, and the buttons that order them |
-| `src/defense.ts` | Zombie attack |
+| `src/defense.ts`, `src/toss.ts`, `src/trigger.ts` | Zombie attack; its wafers from the toss to the floor; aiming and firing its weapons |
 | `src/olympics.ts` | Olympics |
 | `src/practice.ts`, `src/dialogs.ts` | Practice and its error messages |
 | `src/stroll.ts` | Zombies that wander behind the first menu |
@@ -105,7 +107,8 @@ Only the public address counts; browsers that send Global Privacy Control, and t
 | `src/guards.ts` | Light curtain, protective bar, safety mat and ionizer |
 | `src/share.ts`, `src/card.ts` | Share buttons; the picture of a result |
 | `src/report.ts`, `functions/api/report.ts` | The Open TFS dialog; the server side that opens the issue |
-| `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores and sums them up |
+| `src/diagnostics.ts`, `functions/api/diagnostics.ts` | Sends the play statistics; stores them |
+| `functions/upkeep.ts`, `functions/sums.ts` | How much of the statistics is kept, and erasing; summing them up |
 | `src/totals.ts`, `functions/api/totals.ts` | The counters of all players on the menu; the server side that sums them up |
 | `functions/shared.ts` | The public address, the tables and the daily limits |
 | `src/install.ts`, `src/worker.js`, `public/manifest.webmanifest` | Installing the game as an app; the service worker that keeps it for playing offline; its name and icons |

@@ -11,22 +11,25 @@
     <p>Wafer Games needs no account, shows no ads and sets no cookies. This is everything it stores.</p>
 
     <h2>Delete all of it</h2>
-    <p>Press <b>Delete all my data</b> at the bottom of the options. It erases everything below: in your browser, and on the server your World board results, your synced save and your play statistics. The sums on the menu, of wafers and zombies of all players, stay as they are.
-      Do it on each of your devices. If you play on, the game starts as on a first visit, and the play statistics begin again with a new code. If you have turned them off, your browser remembers that, and they stay off. Reports are on GitHub and are not covered.</p>
+    <p>Press <b>Delete all my data</b> at the bottom of the options. It erases everything below: in your browser, and on the server your World board results, your synced save and your play statistics. Only the files of the game itself stay in your browser. Your play statistics are taken out of ours at once and normally deleted at once; when very many players delete theirs on one day, deleting the rest can take some weeks. The sums on the menu, of wafers and zombies of all players, stay as they are.
+      Do it on each of your devices. If you play on, the game starts as on a first visit, and the play statistics begin again with a new code. If you have turned them off, your browser remembers that, and they stay off. That you left the World board is forgotten, so a new nickname would join it again. Reports are on GitHub and are not covered.</p>
 
     <h2>On your device</h2>
-    <p>Your progress, scores, options, nickname and flag are kept in the storage of your browser. Clearing the data of this site erases them only there. The files of the game are stored too, for playing offline; they hold nothing about you.</p>
+    <p>Your progress, scores, options, nickname and flag are kept in the storage of your browser, with what the game needs to go on: the codes described below, your sync link if you have one, results that are still to be sent, and which hints you have seen. If you played the first release, your progress from then is kept there too.
+      Before a sync link brings in other progress, or a reset on another of your devices reaches this one, the game keeps one backup of what you had here. Reset progress erases both on this device; your other linked devices keep their backup until you erase it there. Clearing the data of this site erases them only there. The files of the game are stored too, for playing offline; they hold nothing about you.</p>
 
     <h2>World board (when you enter a nickname, or join it)</h2>
     <p>Entering a nickname in the options puts you on the World board, and the options say so next to it. The switch World board, right below, turns that off, before or after. A nickname from before there was a board does not put you on it.</p>
     <ul>
       <li><b>Public, for anyone to see:</b> your nickname, or a made-up one if you gave none; the flag, if you chose one; the badge of the Early Adopter or the Cog of the Month, if you have it; your best score with its wave, and your longest throw, of this week and of all time.</li>
-      <li><b>Stored, but not shown:</b> when each result arrived, and a random code that ties your results to your devices. It is separate from the play statistics. If you link two devices that are both on the board, their results are put together under one code.</li>
+      <li><b>Stored, but not shown:</b> when each result arrived, the day you last sent something, whether we have hidden you, and an id made from a random code, which ties your results to your devices. It is separate from the play statistics. If you link two devices that are both on the board, their results are put together under one code.</li>
       <li>While you are on the board, the game tells the server when a run or a lot of throws begins, with that random code, so that results which came too fast can be refused. The server does not store this.</li>
+      <li>Your nickname, flag and badge are sent again when they change, and once a month while you play, so that the server knows whom to keep.</li>
+      <li>Opening a sync link brings its options along. If it is on the World board, this device joins it there, also if you had left the board before.</li>
       <li>The flag is only what you pick. It is never guessed from where you are.</li>
       <li>Do not use your full name. If you are a child, ask a parent before you enter a nickname.</li>
       <li><b>Leaving:</b> turn off World board in the options, or press Leave the board in High scores, World. That erases your lines and the code, and a new nickname does not bring you back. Reset progress erases your results too, but you stay on the board with new ones. Zombie attack results from the first release are no longer shown to anyone; they are erased together with the rest.</li>
-      <li>Results of a week are erased about two weeks later. Everything of a player who has not played for a year is erased too.</li>
+      <li>Results of a week are erased from one week after it ends, and everything of a player who has not played for a year, both the next time someone sends something to the board.</li>
       <li>Cloudflare keeps backups of the database for up to 30 days, so what is erased is gone from those after that.</li>
       <li>Players with offensive nicknames or impossible results may be hidden.</li>
     </ul>
@@ -37,13 +40,13 @@
       <li><b>What is sent:</b> that you opened the game, and how long it took to load; which modes you play, for how long, and the frame rate; how your runs and throws went; how many wafers and weapons of each kind you used, and how many zombies, people and error messages you hit; taps on the share buttons; and errors of the game, with the place in its code. Each time, your achievements, upgrades and records go along, and whether you play on a touch screen.</li>
       <li><b>What the server adds:</b> the time, and the country that Cloudflare works out from the connection.</li>
       <li><b>A lasting random code:</b> your browser makes it at the first visit, keeps it, and sends it along each time. So the statistics show what was played in one browser from visit to visit. They are stored without your name, nickname, flag, IP address or World board code.</li>
-      <li><b>How long they are kept:</b> what was sent is deleted after 13 months. What you have reached, your country, and when you first and last played are kept with the code, and deleted once you have not played for 13 months. Backups of the database keep both for up to 30 days more.</li>
+      <li><b>How long they are kept:</b> what was sent is deleted after about 13 months. What you have reached, your country, and when you first and last played are kept with the code, and deleted once you have not played for about 13 months. Backups of the database keep both for up to 30 days more.</li>
       <li><b>Turning them off:</b> use the switch Play statistics in the options, in each browser you play in, or switch on Global Privacy Control in your browser. From then on nothing more is sent. What was sent before is not erased by that; for this there is Delete all my data, which also works while they are off.</li>
       <li>If you clear the data of this site in your browser, the code is lost. What was sent with it can then no longer be found to be erased when you ask, but it is still deleted after the time above. The browser also forgets that you turned the statistics off.</li>
     </ul>
 
     <h2>Sync link (only if you create one)</h2>
-    <p>Your save is encrypted on your device before it is sent. Without your link nobody can read it, not even us. You can delete it in the options; it is erased after a year without use.</p>
+    <p>Your save is encrypted on your device before it is sent. Without your link nobody can read it, not even us. It holds your progress and scores, your options, nickname and flag, and your World board code. The server keeps with it an id made from the link, a version number, and the day it was last stored. You can delete it in the options. When nothing has been stored in it for a year, it is erased the next time someone creates a link.</p>
 
     <h2>Open TFS (only if you send a report)</h2>
     <p>What you write is published on GitHub, together with your browser, screen size and game progress. Your nickname is not.</p>

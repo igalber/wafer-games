@@ -225,6 +225,7 @@ test('starting over on one device starts all of them over', async ({ page, other
   await other.click('#open-options');
   await other.click('#reset');
   await expect(other.locator('#reset-text')).toContainText('on all your synced devices');
+  await expect(other.locator('#reset-text span').last()).toBeVisible(); // That the others keep a backup.
   await Promise.all([other.waitForEvent('load'), other.click('#reset-yes')]);
   await loaded(other);
   await expect(other.locator('#menu-score')).toHaveText('Best 0');

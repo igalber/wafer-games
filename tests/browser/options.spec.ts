@@ -269,6 +269,7 @@ test('starting over erases what was reached, after a question, and keeps the opt
   await loaded(page);
   await page.click('#open-options');
   await page.click('#reset');
+  await expect(page.locator('#reset-text span').last()).toBeHidden(); // Only synced devices keep a backup.
   await page.click('#reset-no');
   await expect(page.locator('#reset')).toBeVisible();
   expect(await saved(page, 'best-score-2')).toBe('900');
