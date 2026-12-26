@@ -34,7 +34,7 @@ import type { BadgeId } from './badges';
 
 /** The hidden line of each kind of zombie, earned by bonking one. */
 const KIND_BADGE: Record<Exclude<ZombieKind, 'boss'>, BadgeId> = {
-  walker: 'kind-walker', toxic: 'kind-toxic', radiated: 'kind-radiated', frozen: 'kind-frozen', plasma: 'kind-plasma', shocked: 'kind-shocked',
+  walker: 'kind-walker', toxic: 'kind-toxic', radiated: 'kind-radiated', frozen: 'kind-frozen', plasma: 'kind-plasma', shocked: 'kind-shocked', saboteur: 'kind-saboteur',
 };
 
 const ui = {

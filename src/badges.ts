@@ -103,6 +103,7 @@ export const BADGES = [
   { id: 'kind-frozen', group: 'Zombie attack: kinds', title: 'Cryogenic Excursion', how: 'Bonk a frozen zombie', icon: SECRET_ICON, secret: true },
   { id: 'kind-plasma', group: 'Zombie attack: kinds', title: 'Plasma Overetch', how: 'Bonk a plasma zombie', icon: SECRET_ICON, secret: true },
   { id: 'kind-shocked', group: 'Zombie attack: kinds', title: 'ESD Event, Unreported', how: 'Bonk a shocked zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-saboteur', group: 'Zombie attack: kinds', title: 'Insider Threat', how: 'Bonk a saboteur', icon: SECRET_ICON, secret: true },
   { id: 'ehs', group: 'Hidden', title: 'EHS Would Like a Word', how: `Injure ${AT.injured} people in one lot`, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
   { id: 'scrapped', group: 'Hidden', title: 'Scrapped at Incoming', how: 'Lose in wave 1', icon: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7' },
   { id: 'queue-time', group: 'Hidden', title: 'Queue Time Violation', how: `Hold one wafer for ${AT.queueTime} seconds of a wave`, icon: `${circle(9)}M12 6v6l4 3` },
