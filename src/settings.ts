@@ -22,6 +22,8 @@ export const settings = {
   board: '',
   /** Whether the player has been told of the fresh start; see fresh.ts. Here, so that it is told on one of the synced devices only. */
   freshTold: false,
+  /** Whether the player has been told that the Night Shift is open. Here for the same reason. */
+  nightTold: false,
 };
 type Settings = typeof settings;
 const DEFAULTS = { ...settings };
@@ -33,10 +35,11 @@ let rest: Record<string, any> = {};
 
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
-  const { volume, hideTips, camera, name, country, board, freshTold } = saved;
+  const { volume, hideTips, camera, name, country, board, freshTold, nightTold } = saved;
   if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
   if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
   if (typeof freshTold === 'boolean') settings.freshTold = freshTold;
+  if (typeof nightTold === 'boolean') settings.nightTold = nightTold;
   if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
   if (typeof name === 'string') settings.name = acceptName(name);
   if (typeof country === 'string') settings.country = acceptCountry(country);

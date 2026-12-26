@@ -17,6 +17,7 @@ import { nightOpen, scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
 import { readNumber, SAVED, saveNumber } from './storage';
+import { change, refreshSettings, settings } from './settings';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -211,7 +212,17 @@ function openTree() {
   reset();
   ui.nightRun.hidden = !nightOpen();
   tree.open();
+  tellNight();
 }
+/** Says once that the Night Shift is open, at the first visit to the upgrades since. */
+function tellNight() {
+  refreshSettings();
+  if (nightOpen() && !progress.cheating && !settings.nightTold && !nightNews.open) nightNews.showModal();
+}
+const nightNews = $('night-news') as HTMLDialogElement;
+$('night-news-close').addEventListener('click', () => nightNews.close());
+nightNews.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes it, and must not open the menu too.
+nightNews.addEventListener('close', () => change('nightTold', true));
 function startRun(nightly = false) {
   reset(nightly);
   phase = 'ready';
@@ -426,6 +437,7 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
   if (big) {
     const { name } = bossPlan(bossWave);
     if (!night) {
+      if (bossWave === NIGHT.opens) award('owner');
       if (name === 'Shift Manager') award('manager');
       if (name === 'The Auditor') award('auditor');
     }

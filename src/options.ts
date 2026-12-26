@@ -179,6 +179,7 @@ reset.addEventListener('click', () => {
 $('reset-no').addEventListener('click', () => askReset(false));
 $('reset-yes').addEventListener('click', () => {
   wipe();
+  change('nightTold', false); // It has to be earned again, and is news then.
   renewBoard();
   startOver();
   location.reload(); // Everything reads its part again, as for a new player.
