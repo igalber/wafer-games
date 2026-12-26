@@ -65,6 +65,15 @@ export function checkProgress(quiet = false) {
   if (progress.lifetime >= AT.ram) award('ram', quiet);
 }
 
+/** Pauses in the current run of Zombie attack. */
+let pauses = 0;
+export function newRun() { pauses = 0; }
+export function countPause() {
+  if (progress.cheating) return;
+  pauses++;
+  if (pauses >= AT.pauses) award('standup');
+}
+
 /* ---------- Looks ---------- */
 
 export function element(tag: string, text = '', className = '') {
@@ -106,7 +115,7 @@ const counters: Partial<Record<BadgeId, () => { now: number; goal: number; text:
   'full-tree': () => ({ now: progress.count, goal: nodes.length, text: `${progress.count} of ${nodes.length}` }),
 };
 function item(b: (typeof BADGES)[number]) {
-  const got = done.has(b.id), secret = b.group === 'Hidden' && !got;
+  const got = done.has(b.id), secret = (b.group === 'Hidden' || ('secret' in b && b.secret === true)) && !got;
   const li = element('li', '', got ? 'done' : ''), text = element('div');
   li.dataset.id = b.id;
   text.style.flex = '1';

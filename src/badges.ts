@@ -29,6 +29,17 @@ export const AT = {
   /** Misses in a row before the hit. */
   retries: 3,
   misses: 10,
+  /** Zombies still in the queue in front of the last one. */
+  backlog: 6,
+  /** Bonks within the window, in seconds. */
+  sprint: 10,
+  sprintSeconds: 20,
+  /** Reached without buying anything from the storeroom. */
+  debtWave: 15,
+  /** Seconds from the start of a Practice session. */
+  doneSeconds: 60,
+  /** Pauses in one run. */
+  pauses: 10,
   /** Seconds. */
   ignored: 120,
 };
@@ -36,14 +47,18 @@ export const AT = {
 export type Badge = {
   /** Saved, so keep it stable. */
   id: string;
-  group: 'Zombie attack: progress' | 'Zombie attack: skill' | 'Olympics' | 'Practice' | 'Hidden';
+  group: 'Zombie attack: progress' | 'Zombie attack: skill' | 'Zombie attack: kinds' | 'Olympics' | 'Practice' | 'Hidden';
   title: string;
   /** How to get it. Not shown for a hidden one until then. */
   how: string;
   icon: string;
   /** Can no longer be earned: only those who have it see it. */
   past?: true;
+  /** Shown as a hidden line until it is earned. */
+  secret?: true;
 };
+/** The question mark of a hidden line. */
+const SECRET_ICON = 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.01';
 const circle = (r: number) => `M${12 - r} 12a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
 
 /** Also next to the nickname on the World board: a flag in the wind. */
@@ -78,6 +93,7 @@ export const BADGES = [
   { id: 'edge', group: 'Zombie attack: skill', title: 'Edge Exclusion', how: `Drop a zombie within ${AT.edgeMetres} m of the robot, with a wafer`, icon: `${circle(9)}${circle(5.5)}` },
   { id: 'interlock', group: 'Zombie attack: skill', title: 'Triple Interlock', how: 'Trip all three safety devices in one wave, and still clear it', icon: ICONS.curtain },
   { id: 'legacy', group: 'Zombie attack: skill', title: 'Legacy Node', how: `Reach wave ${AT.legacyWave} with no more than the first upgrade`, icon: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4' },
+  { id: 'backlog', group: 'Zombie attack: skill', title: 'Backlog Ranking', how: `Bonk the last zombie in the queue with ${AT.backlog} or more in front of it`, icon: 'M4 6h16M4 12h16M4 18h10M18 15l2 3h-4z' },
   { id: 'wafers-only', group: 'Zombie attack: skill', title: 'No Tool of Record', how: 'Beat a boss with wafers only: no weapon fired, and no safety device touching it', icon: ICONS.toss },
 
   { id: 'die-shot', group: 'Olympics', title: 'Die Shot', how: `Throw past ${AT.metres} m`, icon: 'M2 9h20v7H2zM6 9v3M10 9v4M14 9v3M18 9v4' },
@@ -89,6 +105,20 @@ export const BADGES = [
   { id: 'retry', group: 'Practice', title: 'Abort, Retry, Yeet', how: `Close an error right after ${AT.retries} misses in a row`, icon: ICONS.auto },
   { id: 'unknown', group: 'Practice', title: 'Root Cause: Unknown', how: `Close ${AT.unknown} "error not exists" messages in one session`, icon: 'M12 3l10 18H2zM12 10v5M12 18v.01' },
 
+  { id: 'sprint-velocity', group: 'Zombie attack: skill', title: 'Sprint Velocity', how: `Bonk ${AT.sprint} zombies within ${AT.sprintSeconds} seconds`, icon: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+  { id: 'tech-debt', group: 'Zombie attack: progress', title: 'Technical Debt Collector', how: `Reach wave ${AT.debtWave} without buying anything from the storeroom`, icon: 'M4 20h16M7 20V10h3v10M14 20V6h3v14M5 7l5-3 5 3' },
+  { id: 'done', group: 'Practice', title: 'Definition of Done', how: `Close every kind of error within ${AT.doneSeconds} seconds of starting`, icon: 'M5 12l4 4 10-10M3 4h6v6H3z' },
+  { id: 'event-report', group: 'Zombie attack: progress', title: 'Event Report Sent', how: 'Get a result onto the World board', icon: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
+  { id: 'standup', group: 'Hidden', title: 'Stand-up Cancelled', how: `Pause the game ${AT.pauses} times in one run`, icon: 'M7 4v16M17 4v16M7 12h10' },
+  { id: 'retro', group: 'Hidden', title: 'Retrospective Held', how: 'Open the privacy page from the menu', icon: 'M4 5h16v11H9l-5 4z' },
+  // One line per kind of zombie, each hidden until it has been bonked.
+  { id: 'kind-walker', group: 'Zombie attack: kinds', title: 'Unclassified Contamination', how: 'Bonk a plain zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-toxic', group: 'Zombie attack: kinds', title: 'Chemical Hazard, Class Toxic', how: 'Bonk a toxic zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-radiated', group: 'Zombie attack: kinds', title: 'Ionizing Radiation Exposure', how: 'Bonk a radiated zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-frozen', group: 'Zombie attack: kinds', title: 'Cryogenic Excursion', how: 'Bonk a frozen zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-plasma', group: 'Zombie attack: kinds', title: 'Plasma Overetch', how: 'Bonk a plasma zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-shocked', group: 'Zombie attack: kinds', title: 'ESD Event, Unreported', how: 'Bonk a shocked zombie', icon: SECRET_ICON, secret: true },
+  { id: 'kind-saboteur', group: 'Zombie attack: kinds', title: 'Insider Threat', how: 'Bonk a saboteur', icon: SECRET_ICON, secret: true },
   { id: 'ehs', group: 'Hidden', title: 'EHS Would Like a Word', how: `Injure ${AT.injured} people in one lot`, icon: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' },
   { id: 'scrapped', group: 'Hidden', title: 'Scrapped at Incoming', how: 'Lose in wave 1', icon: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7' },
   { id: 'queue-time', group: 'Hidden', title: 'Queue Time Violation', how: `Hold one wafer for ${AT.queueTime} seconds of a wave`, icon: `${circle(9)}M12 6v6l4 3` },

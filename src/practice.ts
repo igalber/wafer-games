@@ -46,6 +46,8 @@ let kept: ReturnType<typeof scores.keepStreak> = null;
 /** For the achievements: misses in a row, and how many messages of each kind have been closed. */
 let misses = 0;
 let kinds: number[] = [];
+/** When this session started, for Definition of Done. */
+let sessionAt = 0;
 /** The messages speed up with every hit in a row, and calm down after a miss. */
 const pace = () => 1 + Math.min(streak, 10) * 0.08;
 
@@ -81,6 +83,7 @@ function start() {
   thrown = closed = streak = misses = 0;
   kept = null;
   kinds = MESSAGES.map(() => 0);
+  sessionAt = performance.now();
   best = readNumber(BEST_KEY);
   cell.reset();
   resize(isPortrait()); // For the ports bought since.
@@ -127,7 +130,10 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     kept = scores.keepStreak(streak, kept);
     best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
     if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
-    if (kinds.every((n) => n)) award('all-errors');
+    if (kinds.every((n) => n)) {
+      award('all-errors');
+      if (performance.now() - sessionAt <= AT.doneSeconds * 1000) award('done');
+    }
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
     if (misses >= AT.retries) award('retry');
