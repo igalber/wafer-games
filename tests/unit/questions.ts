@@ -1,5 +1,6 @@
 import { TAKEN_BACK } from '../../src/badges';
 import { DAY } from '../../functions/shared';
+import { LOADS, LONGEST } from '../../src/insights';
 import { RELEASE } from '../../src/world';
 
 /* The questions as they were before functions/sums.ts read the events only twice: one for each part of the answer. `answers.test.ts` checks that the numbers are still the same. */
@@ -29,7 +30,6 @@ export const QUERIES = {
   totals: `SELECT COUNT(*) AS players, COALESCE(SUM(first >= ?1), 0) AS fresh,
     (SELECT COUNT(*) FROM (SELECT player FROM events WHERE name = 'visit' AND at >= ?1 GROUP BY player HAVING COUNT(DISTINCT at / ${DAY}) > 1)) AS returned,
     (SELECT COUNT(*) FROM events WHERE name = 'visit' AND at >= ?1) AS visits,
-    (SELECT AVG(${amount('load')}) FROM events WHERE name = 'visit' AND at >= ?1) AS load,
     MAX(score) FILTER (WHERE release >= ${RELEASE}) AS score, MAX(metres) AS metres, MAX(streak) AS streak FROM players WHERE last >= ?1`,
   // The period of the same length before this one, for comparison, and when the first event of all was. Nothing for all time.
   before: `SELECT MIN(at) AS began, ${NOW} AS now, COUNT(DISTINCT player) FILTER (WHERE earlier) AS players, COUNT(*) FILTER (WHERE earlier AND name = 'visit') AS visits,
@@ -40,6 +40,9 @@ export const QUERIES = {
   days: `SELECT date(n * 86400, 'unixepoch') AS day, COUNT(*) AS players, COALESCE(SUM(first / ${DAY} = n), 0) AS fresh, SUM(visits) AS visits, ${MODES.map((m) => `SUM(${m}) AS ${m}`).join(', ')} FROM (
       SELECT at / ${DAY} AS n, player, SUM(name = 'visit') AS visits, ${MODES.map(secondsOf).join(', ')} FROM events WHERE at >= ?1 GROUP BY 1, 2
     ) LEFT JOIN players ON id = player GROUP BY n ORDER BY n DESC`,
+  loads: `SELECT date(at / ${DAY} * 86400, 'unixepoch') AS day, ${['mouse', 'touch'].flatMap((kind, touch) => LOADS.map((from, i) => `SUM(touch = ${touch} AND start = ${from}) AS ${kind}${i}`)).join(', ')} FROM (
+      SELECT at, touch, ${group('load', [...LOADS].reverse())} AS start FROM (SELECT at, player, ${amount('load')} AS load FROM events WHERE name = 'visit' AND at >= ?1) JOIN players ON id = player WHERE load BETWEEN 0 AND ${LONGEST}
+    ) GROUP BY day ORDER BY day DESC`,
   // Hours of the week, from Sunday 0:00 in UTC. The first of 1970 was a Thursday.
   hours: `SELECT (at / 3600000 + 96) % 168 AS hour, COUNT(*) AS visits FROM events WHERE name = 'visit' AND at >= ?1 GROUP BY hour ORDER BY hour`,
   // Of those who first came in the period, at least so many days ago: who has been there on that day or later.

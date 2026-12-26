@@ -58,7 +58,8 @@ test('events are summed up per player, mode and result', async () => {
   await send({ player: BOB, name: 'share', touch: true, data: { way: 'link' }, state: { ...nothing, badges: ['first'] } });
 
   const s = await read();
-  expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, load: 3, score: 900 });
+  expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, score: 900 });
+  expect(s.loads).toEqual([expect.objectContaining({ day: new Date().toISOString().slice(0, 10), mouse3: 1, mouse5: 0, touch3: 0, touch5: 1 })]);
   expect(s.days).toEqual([{ day: new Date().toISOString().slice(0, 10), players: 2, fresh: 2, visits: 2, defense: 120, olympics: 60, practice: 60 }]);
   expect(s.funnel).toEqual([{ visited: 2, played: 2, attacked: 1, runs1: 1, runs3: 0, runs10: 0 }]);
   expect(s.habits).toEqual(expect.arrayContaining([{ touch: 0, minutes: 1, fps: 55, players: 1 }, { touch: 1, minutes: 1, fps: 20, players: 1 }]));
@@ -212,6 +213,17 @@ test('reading needs the key, and both need to be set up', async () => {
   expect((await ask('', '', { DB })).status).toBe(503);
   expect((await ask('', 'secret', { STATS_KEY: 'secret' })).status).toBe(503);
   expect(await send({ player: ANN, name: 'visit' }, SITE, {})).toBe(503);
+});
+
+test('a page that was left loading for hours does not count as a loading time', async () => {
+  for (const load of [1.7, 60, 60.1, 69_746.5, -1]) await send({ player: ANN, name: 'visit', data: { load }, state: nothing });
+  // Out of sight while it loaded.
+  await send({ player: ANN, name: 'visit', data: {}, state: nothing });
+  const s = await read();
+  expect(s.totals[0].visits).toBe(6);
+  expect(s.loads).toHaveLength(1);
+  const { day, ...counts } = s.loads[0];
+  expect(Object.entries(counts).filter(([, n]) => n)).toEqual([['mouse2', 1], ['mouse11', 1]]);
 });
 
 test('huge numbers do not break the statistics', async () => {

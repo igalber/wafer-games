@@ -2,7 +2,7 @@ import { BADGES } from './badges';
 import { TRACKS } from './balance';
 import { type Series, drawChart, drawGrid, forget } from './charts';
 import { STATS_KEY } from './diagnostics';
-import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
+import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, loadOf, LOADS, loadsOf, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
 import { nodes } from './progress';
 import { clockText } from './world';
 
@@ -14,6 +14,7 @@ const login = $('login'), key = $('key') as HTMLInputElement, days = $('days') a
 
 const whole = (n: number | null) => Math.round(n ?? 0).toLocaleString('en');
 const span = (s: number | null) => (!s ? '0 min' : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
+const secs = (s: number | null) => (s === null ? '–' : `${s.toFixed(1)} s`);
 const share = (n: number, of: number) => `${percent(n, of)}%`;
 const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
 /** The key of each type of wafer in the counts, and its name in the game. */
@@ -60,13 +61,15 @@ function draw(s: Stats, period: number) {
   const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], nights = s.nights?.[0], practice = s.practice[0], counts = s.counts[0], progress = s.progress[0], before = s.before[0], funnel = s.funnel[0], retention = s.retention[0];
   const wafers = Object.entries(WAFERS).map(([key, name]) => ({ name, n: Number({ ...counts, ...practice }[key] ?? 0) }));
   const tossed = wafers.reduce((sum, w) => sum + w.n, 0), seconds = s.modes.reduce((sum, m) => sum + m.seconds, 0);
+  // An answer that the server kept from before an update has no loads.
+  const loads = s.loads ?? [], loaded = loadsOf(loads, 'mouse', 'touch');
   const shift = -new Date().getTimezoneOffset() / 60;
   const tiles = element('dl');
   const than = (now: number, key: string) => change(now, before[key], before, period);
   for (const [name, text, by = ''] of [
     ['Players', whole(total.players), than(total.players, 'players')], ['New players', whole(total.fresh), than(total.fresh, 'fresh')], ['Came back another day', whole(total.returned)],
     ['Visits', whole(total.visits), than(total.visits, 'visits')], ['Time played', span(seconds), than(seconds, 'seconds')], ['Time per player', span(total.players ? seconds / total.players : 0)],
-    ['Average load', `${(total.load ?? 0).toFixed(1)} s`], ['Best score since the fresh start', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
+    ['Typical load', secs(loadOf(loaded, 0.5))], ['Best score since the fresh start', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
     ['Wafers tossed', whole(tossed)], ['Zombies bonked', whole(counts.bonked)], ['Workers hit', whole(counts.injured)],
   ]) {
     const div = element('div');
@@ -98,6 +101,10 @@ function draw(s: Stats, period: number) {
   const steps: [string, number][] = [['Opened the game', funnel.visited], ['Started a mode', funnel.played], ['Tried the zombies', funnel.attacked], ['Finished a run', funnel.runs1], ['Finished 3 runs', funnel.runs3], ['Finished 10 runs', funnel.runs10]];
   const lengths = groups(LENGTHS, ' min'), minutes = groups(MINUTES, ' min'), played = grouped('minutes', MINUTES);
   const mouse = grouped('fps', FPS, 0), touch = grouped('fps', FPS, 1), rates = groups(FPS);
+  const kinds: [string, number[]][] = [['All', loaded], ['Mouse', loadsOf(loads, 'mouse')], ['Touch', loadsOf(loads, 'touch')]], [, [, byMouse], [, byTouch]] = kinds;
+  const waits = LOADS.map((from, i) => (i === 0 ? `Under ${LOADS[1]}` : i === LOADS.length - 1 ? `${from}+` : `${from}–${LOADS[i + 1]}`)), SLOW = LOADS.indexOf(10);
+  /** A day with only a few visits says nothing about the loading time. */
+  const loadDays = daily.map((d) => loadsOf(loads.filter((l) => l.day === d.day), 'mouse', 'touch')).map((counts) => ({ n: sum(counts), half: sum(counts) < ENOUGH ? null : loadOf(counts, 0.5), most: sum(counts) < ENOUGH ? null : loadOf(counts, 0.9) }));
   const power = UPGRADES.map((from) => s.power.find((p) => p.upgrades === from)), owned = ['No', ...groups(UPGRADES).slice(1)];
   const week = weekOf(s.hours, shift);
   const throws = s.throws.length ? Array.from({ length: s.throws[s.throws.length - 1].metres / 5 + 1 }, (_, i) => Number(s.throws.find((t) => t.metres === i * 5)?.lots ?? 0)) : [];
@@ -176,6 +183,12 @@ function draw(s: Stats, period: number) {
     section('Frames per second', 'Share of the players with each kind of device', sum([...mouse, ...touch]) ? rates.map((name, i) => [`${name} fps`, mouse[i] + touch[i], `${whole(mouse[i])} mouse · ${whole(touch[i])} touch`]) : [],
       () => drawChart({ kind: 'grouped', about: 'Players by frames per second, mouse and touch', labels: rates, names: rates.map((r) => `${r} fps`), series: [{ name: 'Mouse', color: BLUE, values: mouse.map((n) => percent(n, sum(mouse))) }, { name: 'Touch', color: ORANGE, values: touch.map((n) => percent(n, sum(touch))) }], text: (n) => `${n}%`, more: (i) => `${whole(mouse[i])} and ${whole(touch[i])} players` })),
     section('Devices', 'Players, frames per second, players below 30', s.devices.map((d) => [d.touch ? 'Touch' : 'Mouse', d.players, `${whole(d.players)} · ${d.fps === null ? '–' : whole(d.fps)} fps · ${whole(d.slow)} slow`])),
+    element('h3', 'Loading time'),
+    section('How long loading takes', `Share of the visits with each kind of device, by seconds until the game could be played. Measured in ${whole(sum(loaded))} of ${whole(total.visits)} visits; the others were out of sight meanwhile, or took over a minute`, sum(loaded) ? waits.map((name, i) => [`${name} s`, loaded[i], `${whole(byMouse[i])} mouse · ${whole(byTouch[i])} touch`]) : [],
+      () => drawChart({ kind: 'grouped', about: 'Visits by loading time, mouse and touch', labels: waits, names: waits.map((w) => `${w} s`), series: [{ name: 'Mouse', color: BLUE, values: byMouse.map((n) => percent(n, sum(byMouse))) }, { name: 'Touch', color: ORANGE, values: byTouch.map((n) => percent(n, sum(byTouch))) }], text: (n) => `${n}%`, more: (i) => `${whole(byMouse[i])} and ${whole(byTouch[i])} visits` }), true),
+    section('Typical and slow loads', 'About how long half of the visits took at most, and nine in ten; and how many took 10 s or longer', kinds.filter(([, counts]) => sum(counts)).map(([name, counts]) => [name, loadOf(counts, 0.5)!, `${secs(loadOf(counts, 0.5))} · ${secs(loadOf(counts, 0.9))} · ${share(sum(counts.slice(SLOW)), sum(counts))} slow`])),
+    section('Loading time per day', `Days in UTC with at least ${ENOUGH} measured visits`, daily.map((d, i): Line => [d.day, loadDays[i].half ?? 0, `${secs(loadDays[i].half)} · ${secs(loadDays[i].most)} · ${whole(loadDays[i].n)}`]).filter((_, i) => loadDays[i].half !== null).reverse(),
+      () => drawChart({ kind: 'line', about: 'Loading time per day, of half and of nine in ten visits', labels: dates, names: daily.map((d) => d.day), series: [{ name: 'Half take at most', color: BLUE, values: loadDays.map((l) => l.half) }, { name: 'Nine in ten take at most', color: ORANGE, values: loadDays.map((l) => l.most) }], text: (n) => `${Math.round(n * 10) / 10} s`, more: (i) => `${whole(loadDays[i].n)} visits` }), true),
     section('Errors', 'Players affected, times, last seen', s.errors.map((e) => [String(e.message), e.players, `${whole(e.players)} · ${whole(e.times)}× · ${new Date(e.last).toISOString().slice(0, 10)}`])),
   );
 }
