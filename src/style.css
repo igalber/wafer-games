@@ -49,6 +49,13 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #bonks i { display: block; height: 100%; background: var(--dots), var(--yellow); border-right: 4px solid var(--ink); transform-origin: left; transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
 #bonks.done i { background: var(--dots), #5fe07f; }
 #bonks b { position: absolute; inset: 0; display: grid; place-items: center; transform: skewX(12deg); font: 400 23px var(--shout); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+/* The ionizer under attack, with the time that is left as a ring, or crossed out while it is out of service. */
+#raid { position: absolute; right: -26px; top: 50%; display: grid; place-items: center; width: 46px; height: 46px; border: 4px solid var(--ink); border-radius: 50%; background: radial-gradient(circle, #fff 58%, #0000 60%), conic-gradient(var(--red) calc(var(--left, 1) * 1turn), #fff 0); transform: translateY(-50%) skewX(12deg); animation: raid 0.4s infinite alternate; }
+#raid svg { width: 26px; height: 26px; fill: none; stroke: #7a3cff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#raid.out { background: #8b98a3; animation: none; }
+#raid.out svg { stroke: var(--ink); }
+#raid.out::after { content: ''; position: absolute; width: 100%; height: 6px; background: var(--red); box-shadow: 0 0 0 2px var(--ink); rotate: -45deg; }
+@keyframes raid { to { scale: 1.18; } }
 #boss { width: min(420px, 100%); text-align: center; font: 400 26px/1 var(--shout); letter-spacing: 0.04em; color: var(--yellow); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
 #boss div { height: 22px; margin-top: 4px; border: 4px solid var(--ink); border-radius: 4px; background: #fff; overflow: hidden; transform: skewX(-12deg); }
 #boss i { display: block; height: 100%; background: var(--dots), var(--red); border-right: 4px solid var(--ink); transform-origin: left; transition: transform 0.15s; }
@@ -99,7 +106,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 }
 #thoughts .gone { opacity: 0; transition: opacity 0.3s; }
 @keyframes think { from { opacity: 0; transform: scale(0.3); } }
-@media (prefers-reduced-motion: reduce) { #thoughts p { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #thoughts p, #raid { animation: none; } }
 
 /* ---------- Weapons: what they do on the button, and the name on its edge ---------- */
 

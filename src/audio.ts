@@ -114,6 +114,9 @@ export const sfx = {
   killall: () => { tone('square', 990, 990, 0.08, 0.15); tone('sawtooth', 700, 28, 1.3, 0.3, 0.1); tone('sine', 120, 26, 1, 1, 0.1); },
   /** A zombie passes the ionizer. */
   ion: () => tone('sine', 2400, 1300, 0.22, 0.05),
+  /** A mallet hits the ionizer, and the ionizer gives up: a crash, and its hum runs down. */
+  clang: () => { tone('square', 430, 390, 0.3, 0.1); tone('triangle', 1130, 1050, 0.45, 0.16); noise(2400, 0.08, 0.7); },
+  fuse: () => { noise(3200, 0.5, 1.4); tone('square', 1700, 60, 0.35, 0.18); tone('sawtooth', 620, 45, 1.2, 0.18, 0.15); },
   /** A tile of the floor or the ceiling flips open. */
   hatch: () => { noise(1300, 0.12, 0.8); tone('square', 210, 95, 0.16, 0.12); tone('triangle', 640, 380, 0.12, 0.12, 0.1); },
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),

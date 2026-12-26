@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GUARDS, type GuardId, IONIZER } from './balance';
+import { GUARDS, type GuardId, IONIZER, RAID } from './balance';
 import { CEILING, HALF_WIDTH } from './fab';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMBER, BLACK, COPPER, DARK, GREEN, Kit, LIGHT, RED, slashes, solid, STEEL, VIOLET, WHITE, YELLOW } from './toon';
@@ -136,48 +136,139 @@ export class Guards {
   }
 }
 
-const IONS = 220, TOP = CEILING - 0.6;
-/** A white bar with a row of needles, and the glowing line on the floor under it. */
+/** How far the broken bar hangs down, in radians, and the colour of the curtain of ions. */
+const SAG = 0.13, VIOLET_LIGHT = 0x8a5cff;
+const IONS = 220, SPARKS = 60, TOP = CEILING - 0.6;
+/** A white bar with a row of needles. What glows on it is apart, as it goes out when the bar breaks: the lamps, and the line on the floor. */
 function ionizerModel() {
   const w = HALF_WIDTH;
-  const k = new Kit(true).box([-w, w], [TOP + 0.05, TOP + 0.55], [-0.35, 0.35], WHITE, { bevel: 0.05 })
-    .box([-w + 0.2, w - 0.2], [TOP - 0.04, TOP + 0.06], [-0.2, 0.2], VIOLET, { glow: 1, ink: false })
-    .box([-w, w], [0.01, 0.04], [-0.25, 0.25], VIOLET, { glow: 1, ink: false })
-    .face(0.356, [-w + 2.2, w - 2.2], [TOP + 0.24, TOP + 0.36], VIOLET, { glow: 1 });
+  const k = new Kit(true).box([-w, w], [TOP + 0.05, TOP + 0.55], [-0.35, 0.35], WHITE, { bevel: 0.05 });
   for (let x = -w + 0.7; x < w; x += 0.78) k.add(new THREE.ConeGeometry(0.1, 0.42, 6).rotateX(Math.PI).translate(x, TOP - 0.22, 0), COPPER, { ink: true });
   for (const s of [-1, 1]) {
     k.face(0.356, s > 0 ? [w - 2, w - 0.1] : [-w + 0.1, -w + 2], [TOP + 0.12, TOP + 0.48], YELLOW).add(slashes(1.8, 0.36, 5).translate(s * (w - 1.05), TOP + 0.3, 0.362), BLACK);
     k.box([s * 5 - 0.5, s * 5 + 0.5], [TOP + 0.02, CEILING], [-0.42, 0.42], STEEL, { bevel: 0.04 }).face(0.426, [s * 5 - 0.32, s * 5 + 0.32], [TOP + 0.16, TOP + 0.44], DARK)
-      .face(0.432, [s * 5 - 0.24, s * 5 - 0.08], [TOP + 0.24, TOP + 0.36], GREEN, { glow: 1 }).face(0.432, [s * 5 + 0.02, s * 5 + 0.24], [TOP + 0.27, TOP + 0.33], LIGHT);
+      .face(0.432, [s * 5 + 0.02, s * 5 + 0.24], [TOP + 0.27, TOP + 0.33], LIGHT);
   }
-  return k.build();
+  const lamps = mergeGeometries([
+    new THREE.BoxGeometry(w * 2 - 0.4, 0.1, 0.4).translate(0, TOP + 0.01, 0),
+    new THREE.PlaneGeometry(w * 2 - 4.4, 0.12).translate(0, TOP + 0.3, 0.356),
+    ...[-1, 1].map((s) => new THREE.PlaneGeometry(0.16, 0.12).translate(s * 5 - 0.16, TOP + 0.3, 0.432)),
+  ]);
+  return { bar: k.build(), lamps, line: new THREE.BoxGeometry(w * 2, 0.03, 0.5).translate(0, 0.025, 0) };
 }
-/** A bar of needles under the ceiling that rains ions across the corridor. It never runs out. */
+const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } as const;
+/** What the ionizer tells: someone was slowed, a saboteur's blow has landed, or it is broken. */
+export type IonizerNews = 'slowed' | 'struck' | 'broken';
+/** A bar of needles under the ceiling that rains ions across the corridor. It never runs out, but saboteurs can put it out of service until the wave is over. */
 export class Ionizer {
   readonly root = new THREE.Group();
+  /** Out of service. */
+  broken = false;
+  /** How near the furthest saboteur is to breaking it, from 0 to 1; 0 when nobody is at it. */
+  danger = 0;
   private ions: THREE.Points;
-  constructor() {
+  private haze = new THREE.MeshBasicMaterial({ color: VIOLET_LIGHT, opacity: 0.13, side: THREE.DoubleSide, ...additive });
+  private lamp = new THREE.MeshBasicMaterial({ color: VIOLET });
+  /** Hangs by its left end when broken. */
+  private bar = new THREE.Group();
+  private sag = 0;
+  private jolt = 0;
+  private clock = 0;
+  private sparks: { points: THREE.Points; v: Float32Array; life: Float32Array; next: number };
+  constructor(private tell: (news: IonizerNews) => void = () => {}) {
     this.root.position.z = IONIZER.line;
-    const haze = new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    this.root.add(solid(ionizerModel(), false));
-    add(this.root, new THREE.PlaneGeometry(HALF_WIDTH * 2, TOP), haze, 0, TOP / 2);
-    const at = Array.from({ length: IONS }, () => [(Math.random() * 2 - 1) * HALF_WIDTH, Math.random() * TOP, (Math.random() - 0.5) * 1.4]).flat();
-    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    this.ions = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9c2ff, size: 0.28, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.root.add(this.ions);
+    const { bar, lamps, line } = ionizerModel();
+    const hinge = new THREE.Vector3(-HALF_WIDTH, TOP + 0.55, 0);
+    const hung = new THREE.Group();
+    hung.position.copy(hinge).negate();
+    hung.add(solid(bar, false), new THREE.Mesh(lamps, this.lamp));
+    this.bar.position.copy(hinge);
+    this.bar.add(hung);
+    this.root.add(this.bar, new THREE.Mesh(line, this.lamp));
+    add(this.root, new THREE.PlaneGeometry(HALF_WIDTH * 2, TOP), this.haze, 0, TOP / 2);
+    const dots = (at: number[], color: number, size: number) => {
+      const p = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.PointsMaterial({ color, size, opacity: 0.85, ...additive }));
+      this.root.add(p);
+      return p;
+    };
+    this.ions = dots(Array.from({ length: IONS }, () => [(Math.random() * 2 - 1) * HALF_WIDTH, Math.random() * TOP, (Math.random() - 0.5) * 1.4]).flat(), 0xd9c2ff, 0.28);
+    this.sparks = { points: dots(Array.from({ length: SPARKS * 3 }, () => -99), 0xffd36a, 0.5), v: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), next: 0 };
+    this.sparks.points.frustumCulled = false; // They fly out of the bounds of the first frame.
   }
-  reset(owned: boolean) { this.root.visible = owned; }
-  /** Slows whoever has passed. Returns whether anyone just did. */
+  reset(owned: boolean) {
+    this.root.visible = owned;
+    this.broken = false;
+    this.danger = this.sag = this.jolt = 0;
+    this.sparks.life.fill(0);
+    this.show(0);
+  }
+  /** Back in service, for a new wave. */
+  repair() { this.broken = false; }
+  /** Slows whoever has passed, and lets the saboteurs do their work. */
   update(dt: number, zombies: Zombies) {
-    if (!this.root.visible) return false;
-    const p = this.ions.geometry.attributes.position;
-    for (let i = 0; i < IONS; i++) p.setY(i, (p.getY(i) - (3 + (i % 5)) * dt + TOP) % TOP);
-    p.needsUpdate = true;
-    let any = false;
+    const works = this.root.visible && !this.broken;
+    this.danger = 0;
     for (const z of zombies.walking) {
-      if (z.ionized || z.way || z.position.z < IONIZER.line) continue;
-      z.ionized = any = true;
+      if (!works) z.raiding = false; // Nothing left to break: on to the robot.
+      if (!works || z.ionized || z.way) continue;
+      if (z.hammering) {
+        this.danger = Math.max(this.danger, 0.01, Math.min(1, z.hammered / RAID.time));
+        if (z.blow) {
+          this.spark(z.position.x, 14);
+          this.jolt = 1;
+          this.tell('struck');
+        }
+      } else if (z.position.z >= IONIZER.line) {
+        z.ionized = true;
+        this.tell('slowed');
+      }
     }
-    return any;
+    if (this.danger >= 1) {
+      this.broken = true;
+      this.danger = 0;
+      for (const z of zombies.walking) z.raiding = false;
+      for (let x = -8; x <= 8; x += 4) this.spark(x, 10);
+      this.tell('broken');
+    }
+    if (this.root.visible) this.show(dt);
+  }
+  /** Throws sparks from the bar at x. */
+  private spark(x: number, n: number) {
+    const { points, v, life } = this.sparks, p = points.geometry.attributes.position;
+    const y = TOP - 0.2 - Math.sin(this.sag) * (x + HALF_WIDTH);
+    for (let k = 0; k < n; k++) {
+      const i = this.sparks.next = (this.sparks.next + 1) % SPARKS;
+      p.setXYZ(i, x, y, 0.4);
+      v.set([(Math.random() - 0.5) * 11, Math.random() * 5 - 2, (Math.random() - 0.3) * 8], i * 3);
+      life[i] = 0.5 + Math.random() * 0.4;
+    }
+  }
+  private show(dt: number) {
+    this.clock += dt;
+    this.jolt = Math.max(0, this.jolt - dt * 3);
+    // Falls to its place, and is pulled up again.
+    this.sag = Math.min(SAG, Math.max(0, this.sag + (this.broken ? 0.35 : -0.15) * dt));
+    this.bar.rotation.z = -this.sag + Math.sin(this.clock * 60) * 0.012 * this.jolt;
+    const alert = this.danger > 0 && this.clock % 0.4 < 0.2, dying = this.broken && this.clock % 1.7 < 0.08;
+    this.lamp.color.setHex(alert ? RED : this.broken && !dying ? 0x241f30 : VIOLET);
+    this.haze.color.setHex(alert ? RED : VIOLET_LIGHT);
+    this.haze.opacity = this.broken ? 0 : alert ? 0.2 : 0.13;
+    this.ions.visible = !this.broken;
+    const p = this.ions.geometry.attributes.position;
+    if (!this.broken) for (let i = 0; i < IONS; i++) p.setY(i, (p.getY(i) - (3 + (i % 5)) * dt + TOP) % TOP);
+    p.needsUpdate = true;
+    if (dying && Math.random() < dt * 12) this.spark((Math.random() * 2 - 1) * 9, 8);
+    const { points, v, life } = this.sparks, at = points.geometry.attributes.position;
+    points.visible = life.some((t) => t > 0);
+    if (!points.visible) return;
+    for (let i = 0; i < SPARKS; i++) {
+      if (life[i] <= 0) at.setY(i, -99);
+      else {
+        life[i] -= dt;
+        v[i * 3 + 1] -= 22 * dt;
+        at.setXYZ(i, at.getX(i) + v[i * 3] * dt, at.getY(i) + v[i * 3 + 1] * dt, at.getZ(i) + v[i * 3 + 2] * dt);
+      }
+    }
+    at.needsUpdate = true;
   }
 }

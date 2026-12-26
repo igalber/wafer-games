@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
+  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, RAID, raidPlan, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, waveRam, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 import { BADGES } from '../../src/badges';
@@ -142,6 +142,22 @@ test.describe('waves', () => {
       expect(to).toBeGreaterThan(from);
       expect(to).toBeLessThan(GUARDS.curtain.line);
     }
+  });
+
+  test('saboteurs come from wave 15 on, a few per wave, and only for those who own the ionizer', () => {
+    for (let n = 1; n <= 100; n++) {
+      const raiders = raidPlan(n, true);
+      expect(raidPlan(n, false), `wave ${n} without the ionizer`).toEqual([]);
+      if (n < 15) expect(raiders, `wave ${n}`).toEqual([]);
+      else {
+        expect(raiders.length, `wave ${n}`).toBeGreaterThanOrEqual(2);
+        expect(raiders.length, `wave ${n}`).toBeLessThanOrEqual(4);
+        expect(new Set(raiders).size).toBe(raiders.length);
+        for (const i of raiders) expect(i).toBeLessThan(wavePlan(n).count); // Each takes the place of another.
+      }
+    }
+    expect(raidPlan(45, true).length).toBeGreaterThan(raidPlan(15, true).length);
+    expect(RAID.time).toBeGreaterThanOrEqual(5); // Time to load and toss a wafer.
   });
 
   test('late waves do not go on for ever', () => {

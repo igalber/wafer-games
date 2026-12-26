@@ -3,13 +3,13 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { groundAt, headingOf, makeAimLine, makeCurve, MAX_YAW, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { ASSIST, BLAST_R, BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, LOCK, MASK, PAUSE, RAM_YIELD, reward, RICOCHET, SILICON, sneakPlan, SPREAD, TAIKO_HITS, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
+import { ASSIST, BLAST_R, BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, LOCK, MASK, PAUSE, raidPlan, RAM_YIELD, reward, RICOCHET, SILICON, sneakPlan, SPREAD, TAIKO_HITS, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
-import { Guards, Ionizer } from './guards';
+import { Guards, Ionizer, type IonizerNews } from './guards';
 import { Traffic } from './oht';
 import { ICONS } from './icons';
 import { lots } from './lots';
@@ -32,7 +32,7 @@ const ui = {
   laser: $('laser') as HTMLButtonElement, xray: $('xray') as HTMLButtonElement, litho: $('litho') as HTMLButtonElement, cryo: $('cryo') as HTMLButtonElement, killall: $('killall') as HTMLButtonElement,
   emo: $('emo') as HTMLButtonElement, lock: $('lock') as HTMLButtonElement,
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
-  bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'),
+  bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'), raid: $('raid'),
   over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overBoard: $('over-board'), again: $('again'),
 };
 
@@ -44,7 +44,7 @@ const beacons = new Beacons();
 const traffic = new Traffic(7.2, -7.2);
 const weapons = new Weapons(zombies, hit);
 const guards = new Guards(guard);
-const ionizer = new Ionizer();
+const ionizer = new Ionizer(ionizerNews);
 const aimLine = makeAimLine(), curve = makeCurve();
 const root = new THREE.Group();
 const cell = new Cell(root, {
@@ -76,6 +76,8 @@ let toSpawn = 0, spawnIn = 0;
 /** Seconds until the next one may come in behind the ionizer, and the ways that were used in this run. */
 let sneakIn = 0;
 const breached = new Set<Way>();
+/** Which zombies of this wave go for the ionizer. */
+let raiders: number[] = [];
 let boss: Zombie | null = null;
 let score = 0, kills = 0;
 /** Zombies of this wave: dropped so far, and all of them, with the boss and those it calls in. */
@@ -231,6 +233,8 @@ function startWave() {
   newWave();
   if (wave >= AT.legacyWave && progress.count <= 1) award('legacy');
   guards.arm();
+  ionizer.repair();
+  raiders = raidPlan(wave, progress.level('ionizer') > 0);
   if (isBossWave(wave)) {
     const plan = bossPlan(wave);
     horde++;
@@ -255,9 +259,10 @@ function runWave(dt: number) {
   const plan = wavePlan(wave, gentle), { ways, gap } = sneakPlan(wave);
   spawnIn -= dt;
   sneakIn -= dt;
-  const sneaks = ways.length > 0 && sneakIn <= 0;
-  if (toSpawn > 0 && spawnIn <= 0 && (sneaks ? sneak(plan.speed, ways) : zombies.spawn(plan.speed, kindFor(wave)))) {
+  const raids = raiders.includes(plan.count - toSpawn), sneaks = !raids && ways.length > 0 && sneakIn <= 0;
+  if (toSpawn > 0 && spawnIn <= 0 && (sneaks ? sneak(plan.speed, ways) : zombies.spawn(plan.speed, raids ? 'saboteur' : kindFor(wave)))) {
     if (sneaks) sneakIn = gap * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
+    if (raids && !ionizer.broken) banner('Protect the ionizer!'); // Now, as the words would hide the attack itself.
     toSpawn--;
     spawnIn = plan.interval * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     if (Math.random() < 0.4) sfx.groan();
@@ -402,6 +407,17 @@ function guard(z: Zombie, id: GuardId) {
   shake = 0.3;
   if (z === boss) z.position.z -= BOSS_THROW;
   hit(z, z === boss ? BOSS_HIT.guard : Infinity, 'guard', new THREE.Vector2(0, -1));
+}
+/** Also heard and shown by the ionizer itself, and next to the progress of the wave. */
+function ionizerNews(news: IonizerNews) {
+  if (news === 'slowed') sfx.ion();
+  else if (phase !== 'wave') return;
+  else if (news === 'struck') sfx.clang();
+  else if (news === 'broken') {
+    sfx.fuse();
+    shake = 0.3;
+    banner('Ionizer down!');
+  }
 }
 /** The boss changes hazard and calls in some of the same kind. */
 function enrage(z: Zombie) {
@@ -749,6 +765,7 @@ for (const [n, which] of WEAPONS.entries()) {
     ui[which].blur();
   });
 }
+ui.raid.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.ionizer}"/></svg>`;
 $('run').addEventListener('click', startRun);
 ui.again.addEventListener('click', openTree);
 $('over-share').addEventListener('click', () => void shareResult({
@@ -785,7 +802,7 @@ function update(dt: number) {
   if (phase === 'wave') runWave(dt);
   if (phase === 'wave') clockHeld(dt);
   zombies.update(dt);
-  if (ionizer.update(dt, zombies)) sfx.ion();
+  ionizer.update(dt, zombies);
   takeAim();
   splats.update(dt);
   beacons.update(dt, phase === 'over' || boss ? 2 : phase === 'wave' ? 1 : 0);
@@ -812,6 +829,9 @@ function drawHud() {
     if (ui.bonkText.textContent !== text) ui.bonkText.textContent = text;
     ui.bonkBar.style.transform = `scaleX(${bonked / horde})`;
     ui.bonks.classList.toggle('done', bonked >= horde);
+    ui.raid.hidden = !ionizer.broken && !ionizer.danger;
+    ui.raid.classList.toggle('out', ionizer.broken);
+    ui.raid.style.setProperty('--left', String(1 - ionizer.danger));
   }
   lots.draw(phase !== 'tree' && phase !== 'over', cell.has('empty'));
   ui.boss.hidden = !boss || phase !== 'wave';

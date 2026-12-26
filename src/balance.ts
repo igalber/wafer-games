@@ -6,7 +6,7 @@ import type { SpecialKind } from './wafer';
 export const UNITS_PER_M = 5;
 
 /** What the fab did to them. */
-export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'boss';
+export type ZombieKind = 'walker' | 'toxic' | 'radiated' | 'frozen' | 'plasma' | 'shocked' | 'saboteur' | 'boss';
 /** color is their glow and goo. */
 export const KINDS: Record<ZombieKind, { hp: number; pace: number; score: number; color: number }> = {
   walker: { hp: 1, pace: 1, score: 1, color: 0xb0182a },
@@ -20,6 +20,8 @@ export const KINDS: Record<ZombieKind, { hp: number; pace: number; score: number
   plasma: { hp: 3, pace: 0.75, score: 3, color: 0xd040ff },
   /** High voltage: zigzags. */
   shocked: { hp: 1, pace: 1.35, score: 2, color: 0x3ad0ff },
+  /** Goes for the ionizer first; see RAID. */
+  saboteur: { hp: 1, pace: 1.1, score: 2, color: 0xff7a1a },
   boss: { hp: 1, pace: 1, score: 20, color: 0xff5a1f },
 };
 /** From which wave each kind shows up, its share then, what it gains per wave, and its largest share. Walkers make up the rest. */
@@ -70,6 +72,13 @@ export const sneakPlan = (n: number) => ({
 });
 /** The fast ones would leave no time to react, and the big ones do not fit through a tile. */
 export const canSneak = (kind: ZombieKind) => kind === 'walker' || kind === 'toxic' || kind === 'frozen';
+/** Saboteurs come from this wave on, and only for those who own the ionizer. time: seconds one hammers at it until it is out for the rest of the wave; blow: seconds from one blow to the next; stand: units before its line where it stops. */
+export const RAID = { from: 15, time: 6, blow: 1, stand: 2.2 };
+/** Which zombies of a wave are saboteurs, counted from 0: two at first, one more every 10 waves, spread evenly. They take the place of others, so the wave is no larger. */
+export const raidPlan = (n: number, ionizer: boolean) => {
+  const raiders = ionizer && n >= RAID.from ? Math.min(4, 2 + Math.floor((n - RAID.from) / 10)) : 0, { count } = wavePlan(n);
+  return Array.from({ length: raiders }, (_, i) => Math.floor(((i + 0.5) * count) / raiders));
+};
 /** The time between two zombies is the interval times something from the first to the second of these. */
 export const SPREAD = [0.6, 1.4];
 /** Seconds between two waves. */
