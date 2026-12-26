@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AT, award, checkProgress, countBonk } from './achievements';
+import { AT, award, checkProgress, countBonk, newRun } from './achievements';
 import { headingOf, makeAimLine, makeCurve, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
@@ -240,6 +240,7 @@ $('night-news-close').addEventListener('click', () => nightNews.close());
 nightNews.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes it, and must not open the menu too.
 nightNews.addEventListener('close', () => write(SAVED.nightTold.name, '1'));
 function startRun(nightly = false) {
+  newRun();
   reset(nightly);
   phase = 'ready';
 }
@@ -258,6 +259,7 @@ function callBoss(n: number) {
 }
 function startWave() {
   if (night) return startNight();
+  if (wave === AT.debtWave && Object.values(progress.stocked).every((n) => !n)) award('tech-debt');
   phase = 'wave';
   beginForBoard('defense', wave === 1);
   toSpawn = horde = paying = wavePlan(wave, gentle).count;
@@ -417,6 +419,8 @@ function endRun() {
 /* ---------- Zombies going down ---------- */
 const v3 = new THREE.Vector3();
 /** Returns whether it went down. */
+/** When the last bonks came, in milliseconds, for Sprint Velocity. */
+let bonkTimes: number[] = [];
 function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   if (cause === 'litho') sfx.expose();
   z.hp -= damage;
@@ -448,6 +452,9 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   kills++;
   bonked++;
   countBonk();
+  const now = performance.now();
+  bonkTimes = bonkTimes.filter((t) => now - t <= AT.sprintSeconds * 1000).concat(now);
+  if (bonkTimes.length >= AT.sprint) award('sprint-velocity');
   count('bonked');
   praise(z, cause, big);
   sfx.bonk(night ? (kills % 10) / 10 : bonked / horde);

@@ -31,6 +31,15 @@ export const AT = {
   misses: 10,
   /** Zombies still in the queue in front of the last one. */
   backlog: 6,
+  /** Bonks within the window, in seconds. */
+  sprint: 10,
+  sprintSeconds: 20,
+  /** Reached without buying anything from the storeroom. */
+  debtWave: 15,
+  /** Seconds from the start of a Practice session. */
+  doneSeconds: 60,
+  /** Pauses in one run. */
+  pauses: 10,
   /** Seconds. */
   ignored: 120,
 };
@@ -96,6 +105,12 @@ export const BADGES = [
   { id: 'retry', group: 'Practice', title: 'Abort, Retry, Yeet', how: `Close an error right after ${AT.retries} misses in a row`, icon: ICONS.auto },
   { id: 'unknown', group: 'Practice', title: 'Root Cause: Unknown', how: `Close ${AT.unknown} "error not exists" messages in one session`, icon: 'M12 3l10 18H2zM12 10v5M12 18v.01' },
 
+  { id: 'sprint-velocity', group: 'Zombie attack: skill', title: 'Sprint Velocity', how: `Bonk ${AT.sprint} zombies within ${AT.sprintSeconds} seconds`, icon: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+  { id: 'tech-debt', group: 'Zombie attack: progress', title: 'Technical Debt Collector', how: `Reach wave ${AT.debtWave} without buying anything from the storeroom`, icon: 'M4 20h16M7 20V10h3v10M14 20V6h3v14M5 7l5-3 5 3' },
+  { id: 'done', group: 'Practice', title: 'Definition of Done', how: `Close every kind of error within ${AT.doneSeconds} seconds of starting`, icon: 'M5 12l4 4 10-10M3 4h6v6H3z' },
+  { id: 'event-report', group: 'Zombie attack: progress', title: 'Event Report Sent', how: 'Get a result onto the World board', icon: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5' },
+  { id: 'standup', group: 'Hidden', title: 'Stand-up Cancelled', how: `Pause the game ${AT.pauses} times in one run`, icon: 'M7 4v16M17 4v16M7 12h10' },
+  { id: 'retro', group: 'Hidden', title: 'Retrospective Held', how: 'Open the privacy page from the menu', icon: 'M4 5h16v11H9l-5 4z' },
   // One line per kind of zombie, each hidden until it has been bonked.
   { id: 'kind-walker', group: 'Zombie attack: kinds', title: 'Unclassified Contamination', how: 'Bonk a plain zombie', icon: SECRET_ICON, secret: true },
   { id: 'kind-toxic', group: 'Zombie attack: kinds', title: 'Chemical Hazard, Class Toxic', how: 'Bonk a toxic zombie', icon: SECRET_ICON, secret: true },

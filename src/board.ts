@@ -1,4 +1,4 @@
-import { achievements, element } from './achievements';
+import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
 import { newKey } from './save';
@@ -103,7 +103,7 @@ export function record(mode: BoardMode, entry: Entry) {
 export async function reportResult(mode: BoardMode, place: HTMLElement) {
   const state = now[mode];
   place.textContent = '';
-  await updateBoard();
+  if (await updateBoard()) award('event-report');
   if (state !== now[mode] || !settings.board || progress.cheating) return;
   place.textContent = state.lost || (told().waiting[mode] ? LATER : '');
 }

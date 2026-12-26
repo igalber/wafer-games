@@ -65,6 +65,15 @@ export function checkProgress(quiet = false) {
   if (progress.lifetime >= AT.ram) award('ram', quiet);
 }
 
+/** Pauses in the current run of Zombie attack. */
+let pauses = 0;
+export function newRun() { pauses = 0; }
+export function countPause() {
+  if (progress.cheating) return;
+  pauses++;
+  if (pauses >= AT.pauses) award('standup');
+}
+
 /* ---------- Looks ---------- */
 
 export function element(tag: string, text = '', className = '') {

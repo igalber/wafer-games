@@ -1,5 +1,5 @@
 import { tellFresh } from './fresh'; // First: the others read what it leaves.
-import { achievements } from './achievements';
+import { achievements, award, countPause } from './achievements';
 import { setMuted, unlockAudio } from './audio';
 import { defense, runText, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
@@ -216,12 +216,15 @@ async function prepare() {
     });
   });
 }
+// Opening the privacy page from the menu.
+document.querySelector('#privacy a')?.addEventListener('click', () => award('retro'));
+
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
 startSync({
   ready,
   free,
-  pause() { if (!paused()) openMenu(); },
+  pause() { if (!paused()) { countPause(); openMenu(); } },
   changed() {
     applySettings();
     if (!playing || !mode.between?.()) return restart();
