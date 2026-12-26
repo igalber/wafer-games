@@ -9,7 +9,7 @@ import { type Dialog, Dialogs, MESSAGES } from './dialogs';
 import { HALF_WIDTH } from './fab';
 import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
-import { Traffic } from './oht';
+import { Carriers } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
@@ -21,12 +21,12 @@ import { Debris, type Wafer, WAFER_R } from './wafer';
 const ui = { ...shared, closed: $('closed'), accuracy: $('accuracy'), streak: $('streak'), best: $('best-streak'), fixes: $('fixes') };
 const root = new THREE.Group();
 const dialogs = new Dialogs();
-const traffic = new Traffic(7.2, -7.2);
+const oht = new Carriers(7.2, -7.2);
 const aimLine = makeAimLine();
 /** Only dummy wafers, and no weapons. */
 const cell = new Cell(root, { supply: practiceLot, onThrown: (wafer, v) => flights.push({ wafer, v }) });
 const { robot } = cell;
-root.add(dialogs.root, traffic.root, aimLine);
+root.add(dialogs.root, oht.root, aimLine);
 
 /* ---------- State ---------- */
 type Flight = { wafer: Wafer; v: THREE.Vector3 };
@@ -206,7 +206,7 @@ function update(dt: number) {
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of spent) d.update(dt);
   cell.update(dt);
-  traffic.update(dt);
+  oht.update(dt);
   rig.follow(dt, cell);
   camera.position.copy(rig.eye);
   camera.lookAt(rig.look);

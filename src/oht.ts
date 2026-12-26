@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clear, D, farInk, FOUP_COLORS, foupDoor, foupFrame, foupWalls, gripper, H, HANG_Y, makeRail, RAIL_Y, vehicle, W } from './foup';
 import { HALF_WIDTH } from './fab';
 import { camera } from './stage';
-import { BLACK, Kit, toon } from './toon';
+import { BLACK, GREY, Kit, steps, toon } from './toon';
 import { Wreck } from './wreck';
 
 const PER_LANE = 9;
@@ -78,124 +79,133 @@ class Fleet {
 
 }
 
-/** OHT vehicles running along the ceiling rails, one lane in each direction. */
-export class Traffic {
-  readonly root = new THREE.Group();
-  private cars: (Car & { speed: number })[] = [];
-  private fleet = new Fleet(PER_LANE * 2);
+/* ---------- The rails, and the carriers on them ---------- */
 
-  /** x positions of the lane running away from the player and of the one coming back. They must keep off the hoist rails. */
-  constructor(away: number, back: number) {
-    for (const { x, speed } of [{ x: away, speed: -15 }, { x: back, speed: 12 }]) {
-      const rail = makeRail(FAR, NEAR);
-      rail.position.set(x, RAIL_Y, 0);
-      this.root.add(rail);
-      const gap = SPAN / PER_LANE;
-      for (let i = 0; i < PER_LANE; i++) {
-        this.cars.push({ x, z: NEAR - (i + 0.2 + Math.random() * 0.6) * gap, speed, loaded: Math.random() < 0.7, color: new THREE.Color(FOUP_COLORS[this.cars.length % FOUP_COLORS.length]) });
-      }
-    }
-    this.root.add(this.fleet.root);
-    this.update(0);
-  }
-
-  update(dt: number) {
-    for (const c of this.cars) {
-      c.z += c.speed * dt;
-      if (c.z < FAR) c.z += SPAN;
-      else if (c.z > NEAR) c.z -= SPAN;
-    }
-    this.fleet.draw(this.cars, (c, m) => m.makeTranslation(c.x, 0, c.z));
-  }
-
-  /** The vehicle that a wafer at p touches, itself or its FOUP. */
-  hit(p: THREE.Vector3) {
-    return this.cars.find((c) => p.y < RAIL_Y && p.y > (c.loaded ? HANG_Y : RAIL_Y - 0.95)
-      && Math.abs(p.x - c.x) < D / 2 + 0.6 && Math.abs(p.z - c.z) < 1.6);
-  }
-  /** Takes a vehicle off the rail, for one that falls in its place. It comes back from the end of its lane. */
-  remove(c: { z: number; speed: number }) { c.z = c.speed < 0 ? NEAR : FAR; }
-  /** Whether nobody in the lane at x passes z within this many seconds. */
-  clearAt(x: number, z: number, seconds: number) {
-    return !this.cars.some((c) => {
-      const until = (z - c.z) / c.speed;
-      return Math.abs(c.x - x) < ROOM && until > -ROOM / Math.abs(c.speed) && until < seconds + ROOM / Math.abs(c.speed);
-    });
-  }
-  get lanes() { return [...new Set(this.cars.map((c) => c.x))]; }
-}
-
-/* ---------- Carriers that cross the corridor, and can be knocked down ---------- */
-
-/** Between the middles of two vehicles, so that they do not touch where their rails cross. */
+/** Between the middles of two vehicles, so that they do not touch. */
 const ROOM = 2.8;
-/** They come in and leave between the tools at the sides. */
+/** The crossing rails lead in and out between the tools at the sides. */
 const EDGE = HALF_WIDTH + 4;
+/** The radius of the corners, where a carrier changes from one direction of rails to the other. */
+const CORNER = 3;
 /** How far around the place where a carrier lands everyone is hit. */
 export const CRUSH_R = 3.2;
 const FALL = 26, LIE = 1.9, SHRINK = 0.35;
+/** After this many seconds in a queue a carrier pushes on, so that none can block another for good. */
+const PATIENCE = 4;
 
-type Falling = Car & { yaw: number; height: number; drop: number; drift: number; tilt: number; landed: number };
+export type Carrier = Car & {
+  /** Where it is heading, of length 1. */
+  hx: number; hz: number;
+  /** Units per second. */
+  speed: number;
+  /** The crossing rail it is on or turning onto, or off; null on the lanes along the corridor. */
+  line: number | null;
+  moving: boolean;
+  waited: number;
+  /** In a corner: around which point, from which angle, which way round, how far it has got, and where it ends up. */
+  bend: { cx: number; cz: number; from: number; way: number; done: number; lane: number | null } | null;
+};
+type Falling = Car & { yaw: number; height: number; drop: number; driftX: number; driftZ: number; tilt: number; landed: number };
 
-/** A rail from side to side, on which one carrier at a time crosses. A wafer makes it fall; when it lands, the mode is told. */
-export class Crossing {
+/**
+ * Two lanes along the corridor, one in each direction, and rails from side to side. Carriers change from one to the
+ * other where they meet, so nobody knows where one is going. A wafer makes a carrier fall; when it lands, the mode is told.
+ */
+export class Carriers {
   readonly root = new THREE.Group();
-  /** The one on the rail. */
-  car: (Car & { speed: number; moving: boolean }) | null = null;
+  readonly cars: Carrier[] = [];
+  /** The share of the corners that are taken. */
+  turns = 0.35;
+  private lanes: { x: number; way: number; speed: number }[];
   private falling: Falling[] = [];
   private wreck = new Wreck();
-  private fleet = new Fleet(4);
-  private rail = new THREE.Group();
-  private next = 0;
+  private fleet = new Fleet(PER_LANE * 2 + 12);
+  private crossings = new THREE.Group();
+  private next: number[] = [];
   private sent = 0;
 
-  /** z: where the rail is; pace: units per second; gap: seconds from one carrier to the next, at least and at most. */
-  constructor(readonly z: number, private pace: number, private gap: [number, number], private traffic: Traffic, private landed: (at: THREE.Vector3) => void) {
-    const rail = makeRail(-EDGE - 1.5, EDGE + 1.5);
-    rail.rotation.y = Math.PI / 2;
-    rail.position.set(0, RAIL_Y, z);
-    this.rail.add(rail);
-    this.root.add(this.rail, this.fleet.root, this.wreck.root);
+  /**
+   * away, back: x of the lane running away from the player and of the one coming back; both must keep off the hoist
+   * rails. lines: z of the rails from side to side. pace: units per second on those. gap: seconds from one carrier
+   * coming in from the side to the next, at least and at most.
+   */
+  constructor(away: number, back: number, private lines: readonly number[] = [], private pace = 4.5,
+    private gap: [number, number] = [4, 8], private landed: (at: THREE.Vector3) => void = () => {}) {
+    this.lanes = [{ x: away, way: -1, speed: 15 }, { x: back, way: 1, speed: 12 }];
+    for (const { x } of this.lanes) {
+      const rail = makeRail(FAR, NEAR);
+      rail.position.set(x, RAIL_Y, 0);
+      this.root.add(rail);
+    }
+    for (const z of lines) {
+      const rail = makeRail(-EDGE - 1.5, EDGE + 1.5);
+      rail.rotation.y = Math.PI / 2;
+      rail.position.set(0, RAIL_Y, z);
+      this.crossings.add(rail);
+    }
+    if (lines.length) this.crossings.add(corners(this.lanes.map((l) => l.x), lines));
+    this.root.add(this.crossings, this.fleet.root, this.wreck.root);
+    for (const lane of this.lanes) {
+      for (let i = 0; i < PER_LANE; i++) this.enter(lane, NEAR - (i + 0.2 + Math.random() * 0.6) * (SPAN / PER_LANE));
+    }
     this.reset(false);
   }
-  /** Whether it is in use. */
-  get on() { return this.rail.visible; }
-  /** Clears away everything that hangs, falls or lies around. */
+  private enter({ x, way, speed }: Carriers['lanes'][number], z: number) {
+    this.cars.push({ x, z, hx: 0, hz: way, speed, line: null, moving: true, waited: 0, bend: null, loaded: Math.random() < 0.7, color: this.colour() });
+  }
+  private colour() { return new THREE.Color(FOUP_COLORS[this.sent++ % FOUP_COLORS.length]); }
+  /** Whether the crossing rails are in use. */
+  get on() { return this.crossings.visible; }
+  /** Those on the crossing rails or in a corner to or from them, which move slowly enough to be aimed at. */
+  get targets() { return this.cars.filter((c) => c.line !== null); }
+  /** Uses the crossing rails or not, and clears away everything that is on them, falls or lies around. */
   reset(on: boolean) {
-    this.rail.visible = on;
-    this.car = null;
+    this.crossings.visible = on;
+    for (let i = this.cars.length - 1; i >= 0; i--) if (this.cars[i].line !== null) this.cars.splice(i, 1);
     this.falling = [];
     this.wreck.clear();
-    this.next = 1.5;
+    this.next = this.lines.map((_, i) => 1.5 + i * 2);
     this.draw();
   }
 
   /** How many pieces of wrecks are still around. */
   get pieces() { return this.wreck.count; }
+  /** How many are on their way down or lie there. */
+  get down() { return this.falling.length; }
 
-  /** Where the carrier will be in so many seconds, at the height of its middle. */
-  ahead(seconds: number, to: THREE.Vector3) {
-    const c = this.car!;
-    return to.set(c.x + (c.moving ? c.speed * seconds : 0), HANG_Y + H * 0.8, c.z);
+  /** Where this carrier will be in so many seconds if it goes straight on, at the height of its middle. */
+  ahead(c: Carrier, seconds: number, to: THREE.Vector3) {
+    const far = c.moving ? c.speed * seconds : 0;
+    return to.set(c.x + c.hx * far, HANG_Y + H * 0.8, c.z + c.hz * far);
   }
-  /** Whether a wafer at p touches the carrier on the rail, which then falls. */
+  /**
+   * The carrier that a wafer at p touches, itself or its FOUP. seconds and margin: for a throw that is only being
+   * thought about, where the carriers will be by then, and how much room to leave around them.
+   */
+  touching(p: THREE.Vector3, seconds = 0, margin = 0) {
+    if (p.y > RAIL_Y + margin) return undefined;
+    return this.cars.find((c) => {
+      if (p.y < bottomOf(c) - 0.1 - margin) return false;
+      const far = c.moving ? c.speed * seconds : 0, dx = p.x - c.x - c.hx * far, dz = p.z - c.z - c.hz * far;
+      return Math.abs(dx * c.hx + dz * c.hz) < 1.6 + margin && Math.abs(dx * c.hz - dz * c.hx) < 1.8 + margin;
+    });
+  }
+  /** Whether a wafer at p touches a carrier, which then falls. */
   hit(p: THREE.Vector3) {
-    const c = this.car;
-    if (!c || p.y > RAIL_Y || p.y < bottomOf(c) - 0.1 || Math.abs(p.x - c.x) > 1.8 || Math.abs(p.z - c.z) > W / 2 + 0.7) return false;
-    this.car = null;
-    this.next = this.pause();
-    this.fall(c, Math.PI / 2, c.speed * 0.3);
-    return true;
+    const c = this.touching(p);
+    if (c) this.drop(c);
+    return !!c;
   }
-  /** Lets a vehicle fall from its rail. drift: how fast it goes on along X. */
-  fall({ x, z, loaded, color }: Car, yaw = 0, drift = 0) {
-    this.falling.push({ x, z, loaded, color, yaw, height: 0, drop: 0, drift, tilt: 0, landed: 0 });
+  drop(c: Carrier) {
+    this.cars.splice(this.cars.indexOf(c), 1);
+    // Those from the side carry on a little on their way.
+    const on = c.line === null ? 0 : c.speed * 0.3, { x, z, loaded, color, hx, hz } = c;
+    this.falling.push({ x, z, loaded, color, yaw: Math.atan2(hx, hz), height: 0, drop: 0, driftX: hx * on, driftZ: hz * on, tilt: 0, landed: 0 });
     if (this.falling.length > 3) this.falling.shift();
   }
-  private pause() { return this.gap[0] + Math.random() * (this.gap[1] - this.gap[0]); }
 
-  /** hold: no carrier may come in now. */
-  update(dt: number, hold = false) {
+  /** hold: no carrier may come onto the crossing rail at this z now. */
+  update(dt: number, hold: (z: number) => boolean = () => false) {
     this.run(dt, hold);
     for (const f of this.falling) {
       if (f.landed) {
@@ -204,10 +214,10 @@ export class Crossing {
       }
       f.drop += FALL * dt;
       f.height -= f.drop * dt;
-      f.x = THREE.MathUtils.clamp(f.x + f.drift * dt, -HALF_WIDTH + 1, HALF_WIDTH - 1);
+      f.x = THREE.MathUtils.clamp(f.x + f.driftX * dt, -HALF_WIDTH + 1, HALF_WIDTH - 1);
+      f.z += f.driftZ * dt;
       f.tilt += dt * 0.9;
       if (f.height > -bottomOf(f)) continue;
-      f.height = -bottomOf(f);
       f.landed = dt || 0.001;
       // The FOUP bursts, and the vehicle is left to lie there.
       this.wreck.smash(f.x, f.z, f.color);
@@ -219,29 +229,91 @@ export class Crossing {
     this.wreck.update(dt);
     this.draw();
   }
-  private run(dt: number, hold: boolean) {
-    const c = this.car;
-    if (!c) {
-      if (!this.on || hold || (this.next -= dt) > 0) return;
-      const speed = this.sent % 2 ? -this.pace : this.pace; // From either side in turn.
-      this.car = { x: -Math.sign(speed) * EDGE, z: this.z, speed, moving: true, loaded: true, color: new THREE.Color(FOUP_COLORS[this.sent++ % FOUP_COLORS.length]) };
+
+  private run(dt: number, hold: (z: number) => boolean) {
+    for (const c of this.cars) {
+      // Waits for the one in the way; of two in each other's way, the one that came first goes.
+      const blocker = this.cars.find((o) => o !== c && inWay(c, o) && (!inWay(o, c) || this.cars.indexOf(o) < this.cars.indexOf(c)));
+      c.moving = !blocker || c.waited > PATIENCE;
+      c.waited = blocker ? c.waited + dt : 0;
+      if (c.moving && dt) this.move(c, c.speed * dt, hold);
+    }
+    for (let i = this.cars.length - 1; i >= 0; i--) {
+      const c = this.cars[i];
+      if (c.line !== null) {
+        if (Math.abs(c.x) > EDGE && c.x * c.hx > 0) this.cars.splice(i, 1);
+      } else if (c.z < FAR || c.z > NEAR) this.cars.splice(i, 1);
+    }
+    // Each lane is filled up again from its start.
+    for (const lane of this.lanes) {
+      const there = this.cars.filter((c) => c.line === null && c.hz === lane.way);
+      const start = lane.way < 0 ? NEAR : FAR;
+      if (there.length < PER_LANE && there.every((c) => Math.abs(c.z - start) > SPAN / PER_LANE / 2)) this.enter(lane, start);
+    }
+    if (!this.on) return;
+    this.lines.forEach((z, line) => {
+      if (this.cars.some((c) => c.line === line) || hold(z) || (this.next[line] -= dt) > 0) return;
+      const way = this.sent % 2 ? -1 : 1; // From either side in turn.
+      this.cars.push({ x: -way * EDGE, z, hx: way, hz: 0, speed: this.pace, line, moving: true, waited: 0, bend: null, loaded: true, color: this.colour() });
+      this.next[line] = this.gap[0] + Math.random() * (this.gap[1] - this.gap[0]);
+    });
+  }
+
+  private move(c: Carrier, step: number, hold: (z: number) => boolean) {
+    const b = c.bend;
+    if (b) {
+      b.done = Math.min(Math.PI / 2, b.done + step / CORNER);
+      const a = b.from + b.way * b.done;
+      c.x = b.cx + Math.cos(a) * CORNER;
+      c.z = b.cz + Math.sin(a) * CORNER;
+      c.hx = -Math.sin(a) * b.way;
+      c.hz = Math.cos(a) * b.way;
+      if (b.done < Math.PI / 2) return;
+      c.hx = Math.round(c.hx);
+      c.hz = Math.round(c.hz);
+      c.bend = null;
+      if (b.lane !== null) {
+        c.line = null;
+        c.speed = this.lanes[b.lane].speed;
+      }
       return;
     }
-    // Gives way to those on the rails along the corridor.
-    const way = Math.sign(c.speed), passing = (ROOM * 2) / this.pace;
-    c.moving = !this.traffic.lanes.some((x) => {
-      const left = (x - c.x) * way - ROOM;
-      return left >= 0 && left < this.pace * dt + 0.05 && !this.traffic.clearAt(x, c.z, passing);
-    });
-    if (c.moving) c.x += c.speed * dt;
-    if (Math.abs(c.x) <= EDGE) return;
-    this.car = null;
-    this.next = this.pause();
+    const x = c.x + c.hx * step, z = c.z + c.hz * step;
+    if (this.on && (c.line === null ? this.turnOff(c, z, hold) : this.turnIn(c, x))) return;
+    c.x = x;
+    c.z = z;
   }
+  /** From a lane onto a crossing rail, where the corner begins between c.z and z. */
+  private turnOff(c: Carrier, z: number, hold: (z: number) => boolean) {
+    const line = this.lines.findIndex((at) => passes(c.z, z, at - c.hz * CORNER));
+    if (line < 0 || Math.random() > this.turns) return false;
+    const at = this.lines[line], there = this.cars.filter((o) => o.line === line);
+    // Only one way on a rail at a time, or two would meet head on. Mostly towards the middle.
+    const way = there.length ? Math.sign(there[0].hx) || -Math.sign(c.x) : Math.random() < 0.75 ? -Math.sign(c.x) : Math.sign(c.x);
+    if (there.length > 1 || hold(at) || there.some((o) => Math.hypot(o.x - c.x, o.z - at) < CORNER + ROOM)) return false;
+    c.line = line;
+    c.speed = this.pace;
+    c.z = at - c.hz * CORNER;
+    const from = way > 0 ? Math.PI : 0;
+    // Round the point beside the start, turning until it heads along the rail.
+    c.bend = { cx: c.x + way * CORNER, cz: c.z, from, way: way * c.hz, done: 0, lane: null };
+    return true;
+  }
+  /** From a crossing rail into a lane, where the corner begins between c.x and x. */
+  private turnIn(c: Carrier, x: number) {
+    const lane = this.lanes.findIndex((l) => passes(c.x, x, l.x - c.hx * CORNER));
+    if (lane < 0 || Math.random() > this.turns) return false;
+    const l = this.lanes[lane], z = this.lines[c.line!];
+    if (this.cars.some((o) => o !== c && Math.abs(o.x - l.x) < ROOM && Math.abs(o.z - z) < CORNER + ROOM * 2)) return false;
+    c.x = l.x - c.hx * CORNER;
+    c.bend = { cx: c.x, cz: c.z + l.way * CORNER, from: -l.way * Math.PI / 2, way: c.hx * l.way, done: 0, lane };
+    return true;
+  }
+
   private draw() {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), angles = new THREE.Euler(), size = new THREE.Vector3(), place = new THREE.Vector3();
-    const all: (Car & Partial<Falling>)[] = this.car ? [this.car, ...this.falling] : this.falling;
-    this.fleet.draw(all, ({ x, z, loaded, yaw = Math.PI / 2, height = 0, tilt = 0, landed = 0 }, m) => {
+    const all: (Car & Partial<Falling> & { hx?: number; hz?: number })[] = [...this.cars, ...this.falling];
+    this.fleet.draw(all, ({ x, z, loaded, hx = 0, hz = 0, yaw = Math.atan2(hx, hz), height = 0, tilt = 0, landed = 0 }, m) => {
       const low = bottomOf({ loaded });
       // The vehicle bounces, tips over onto its side and in the end shrinks away.
       const hop = landed ? Math.abs(Math.sin(landed * 11)) * 1.3 * Math.exp(-5 * landed) : 0;
@@ -251,4 +323,22 @@ export class Crossing {
       m.compose(place.set(x, low + height + hop + (landed ? 0.5 * Math.sin(Math.min(lean, 1.25)) : 0), z), turn, size.setScalar(gone)).multiply(at.makeTranslation(0, -low, 0));
     });
   }
+}
+
+const passes = (from: number, to: number, at: number) => (at - from) * (at - to) <= 0 && from !== to;
+/** Whether o is just ahead of c. */
+function inWay(c: Carrier, o: Carrier) {
+  const dx = o.x - c.x, dz = o.z - c.z, along = dx * c.hx + dz * c.hz;
+  return along > 0 && along < ROOM + 0.6 && Math.abs(dx * c.hz - dz * c.hx) < ROOM * 0.8;
+}
+
+/** The curved rails of every place where the two directions meet, all in one mesh. */
+function corners(lanes: number[], lines: readonly number[]) {
+  const parts = lanes.flatMap((x) => lines.flatMap((z) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => {
+    // A quarter ring from the lane to the rail, lying flat.
+    const g = new THREE.TorusGeometry(CORNER, 0.16, 4, 8, Math.PI / 2).rotateX(Math.PI / 2);
+    g.rotateY(sx < 0 ? (sz < 0 ? 0 : Math.PI / 2) : sz < 0 ? -Math.PI / 2 : Math.PI);
+    return g.translate(x + sx * CORNER, RAIL_Y, z + sz * CORNER);
+  }))));
+  return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshToonMaterial({ color: GREY, gradientMap: steps }));
 }

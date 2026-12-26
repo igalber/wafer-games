@@ -10,7 +10,7 @@ import { count, track } from './diagnostics';
 import { CEILING, HALF_WIDTH, makeBestMarker, UNITS_PER_M } from './fab';
 import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
-import { Crossing, CRUSH_R, Traffic } from './oht';
+import { Carriers, CRUSH_R } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
@@ -27,10 +27,9 @@ const ui = {
 };
 const root = new THREE.Group();
 const marker = makeBestMarker();
-const traffic = new Traffic(4.35, -7.2);
 /** Over the second pair of people, where a strong throw is high enough to reach a carrier. */
-const crossing = new Crossing(-72.5, 4.5, [3, 6], traffic, landed);
-root.add(marker, traffic.root, crossing.root);
+const oht = new Carriers(4.35, -7.2, [-72.5, -153.5, -234.5], 4.5, [3, 6], landed);
+root.add(marker, oht.root);
 let crew: Crew | null = null;
 /** Height of a throw. */
 const THROW_Z = 2.6;
@@ -124,7 +123,7 @@ function clear() {
   for (const d of debris) d.dispose();
   debris = [];
   crew = flying = swipe = pending = null;
-  crossing.reset(false);
+  oht.reset(false);
   cell.clear();
   state = 'busy';
   note = '';
@@ -140,7 +139,7 @@ function start() {
   cell.reset();
   resize(isPortrait()); // For the ports bought since.
   crew = new Crew();
-  crossing.reset(true);
+  oht.reset(true);
   root.add(crew.root);
   best = readNumber(BEST_KEY);
   view('load');
@@ -185,8 +184,19 @@ function clean(power: number, loft: number, yaw: number) {
   }
   return true;
 }
-/** The aligner: the smallest change of heading, within its reach, that hurts nobody. */
+/** Whether a throw like this would about hit a carrier. */
+function atCarrier(power: number, loft: number, yaw: number) {
+  const p = new THREE.Vector3(Math.sin(yaw) * 4, THROW_Z, -Math.cos(yaw) * 4), v = new THREE.Vector3();
+  launch(v, power, loft, yaw, LOFTED, cell.boost);
+  for (let t = 0; t < 5 && p.y > 0.03; t += 1 / 60) {
+    stepFlight(p, v, 1 / 60);
+    if (oht.touching(p, t, 1)) return true;
+  }
+  return false;
+}
+/** The aligner: the smallest change of heading, within its reach, that hurts nobody. It leaves a throw at a carrier alone. */
 function assist(power: number, loft: number, yaw: number) {
+  if (atCarrier(power, loft, yaw)) return yaw;
   for (let by = 0; by <= SWERVE[progress.level('align')]; by += 0.01) {
     for (const to of [yaw - by, yaw + by]) if (clean(power, loft, to)) return to;
   }
@@ -347,13 +357,10 @@ function fly(dt: number) {
   ui.distance.textContent = metres(Math.max(0, -p.z / UNITS_PER_M));
   wantPos.set(p.x * 0.7, Math.min(p.y + 2.5, CEILING - 0.6), p.z + 5.2);
   wantLook.set(p.x, p.y - 0.4, p.z - 5);
-  const victim = crew!.hit(p, velocity), over = traffic.hit(p);
+  const victim = crew!.hit(p, velocity);
   if (victim) {
     void smash(new THREE.Vector3(-velocity.x, 0, -velocity.z).normalize(), 'You hurt someone. This throw does not count', victim);
-  } else if (crossing.hit(p)) unhook();
-  else if (over) {
-    crossing.fall(over);
-    traffic.remove(over);
+  } else if (oht.hit(p)) {
     unhook();
   } else if (p.y <= 0.03) {
     p.y = 0.03;
@@ -372,8 +379,7 @@ function update(dt: number) {
   const slow = slowmo > 0 ? dt * 0.3 : dt;
   for (const d of debris) d.update(slow);
   crew?.update(slow, camera.position);
-  traffic.update(dt);
-  crossing.update(dt);
+  oht.update(dt);
   cell.update(dt);
   if (state === 'port') viewPorts();
   const follow = 1 - Math.exp(-(state === 'flying' ? 14 : 4) * dt);
@@ -394,6 +400,6 @@ export const olympics: Mode = {
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, crossing, traffic, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
+    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, oht, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }

@@ -120,11 +120,11 @@ test.describe('the carriers that cross the corridor', () => {
   });
 
   test('in Zombie attack no throw hits one by accident, but one that is aimed at it gets there', () => {
-    for (const boost of TOSS_BOOST) for (const loft of [0, 0.5, 1]) expect(heightAt(-OHT.line, 1, loft, FLAT, boost)).toBeLessThan(LOW);
+    for (const boost of TOSS_BOOST) for (const loft of [0, 0.5, 1]) expect(heightAt(-OHT.lines[0], 1, loft, FLAT, boost)).toBeLessThan(LOW);
     for (const speed of [40, 80, 120]) for (const x of [-8, 0, 8]) {
-      const p = new Vector3(0, HOME_Z, -4), v = new Vector3(), to = new Vector3(x, 6.5, OHT.line);
+      const p = new Vector3(0, HOME_Z, -4), v = new Vector3(), to = new Vector3(x, 6.5, OHT.lines[0]);
       aimAt(v, p, to, speed, to.y);
-      while (p.z > OHT.line + 0.5) {
+      while (p.z > OHT.lines[0] + 0.5) {
         aimAt(v, p, to, Math.hypot(v.x, v.z), to.y);
         stepFlight(p, v, DT);
       }

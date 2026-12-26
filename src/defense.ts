@@ -10,7 +10,7 @@ import { count, track } from './diagnostics';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
 import { Guards, Ionizer } from './guards';
-import { Crossing, CRUSH_R, Traffic } from './oht';
+import { type Carrier, Carriers, CRUSH_R } from './oht';
 import { ICONS } from './icons';
 import { lots } from './lots';
 import { gb, progress } from './progress';
@@ -41,8 +41,7 @@ const zombies = new Zombies();
 export const strollers = new Strollers(zombies);
 const splats = new Splats();
 const beacons = new Beacons();
-const traffic = new Traffic(7.2, -7.2);
-const crossing = new Crossing(OHT.line, OHT.pace, OHT.gap, traffic, crushed);
+const oht = new Carriers(7.2, -7.2, OHT.lines, OHT.pace, OHT.gap, crushed);
 const weapons = new Weapons(zombies, hit);
 const guards = new Guards(guard);
 const ionizer = new Ionizer();
@@ -68,7 +67,7 @@ const cell = new Cell(root, {
 const { robot } = cell;
 /** Explosions in progress. */
 const effects = new THREE.Group();
-root.add(zombies.root, splats.mesh, beacons.root, traffic.root, crossing.root, weapons.root, guards.root, ionizer.root, aimLine, curve.line, effects);
+root.add(zombies.root, splats.mesh, beacons.root, oht.root, weapons.root, guards.root, ionizer.root, aimLine, curve.line, effects);
 
 /* ---------- State ---------- */
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
@@ -97,13 +96,13 @@ let aim: { weapon: 'laser' | 'xray'; at: { x: number; y: number } | null; held: 
 /** The wafers tossed in one wave. Some may still fly when it is cleared. */
 type Tally = { wave: number; tossed: number; flying: number; missed: number; cleared: boolean };
 /** struck: everyone this wafer has already hit; dropped: how many of them went down; curve: radians it turns right per unit of ground; bounces: how many times the floor will not break it; locked: tossed with the target lock, so whatever it hits, it hits the head; mark: whose head it flies at now; carrier: the overhead carrier it was sent up to; delivered: whether it has knocked one down. */
-type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null; curve: number; bounces: number; locked: boolean; mark: Zombie | null; carrier: typeof crossing.car; delivered?: boolean };
+type Flight = { wafer: Wafer; v: THREE.Vector3; struck: Set<Zombie>; dropped: number; tally: Tally | null; curve: number; bounces: number; locked: boolean; mark: Zombie | null; carrier: Carrier | null; delivered?: boolean };
 /** Whom or what the TAIKO wafer that is being tossed curves to. */
 let bound: Zombie | { x: number; z: number } | null = null;
 /** Whose head the wafer that is being tossed goes for, with the target lock. */
 let marked: Zombie | null = null;
 /** The overhead carrier that the wafer being tossed goes up to. */
-let wanted: typeof crossing.car = null;
+let wanted: Carrier | null = null;
 /** Whether a carrier has been knocked down in this run. */
 let unhooked = false;
 let flights: Flight[] = [];
@@ -151,7 +150,7 @@ function hintText() {
   if (cell.ready) {
     const held = robot.arms[robot.loaded].wafer!;
     if (held.kind) return held.label;
-    if (wave === OHT.wave && crossing.car && !unhooked) return 'Swipe through the overhead carrier to drop it';
+    if (wave === OHT.wave && oht.targets.length && !unhooked) return 'Swipe through the overhead carrier to drop it';
     return wave === 1 ? 'Swipe toward a zombie: faster flies farther' : '';
   }
   if (cell.busy) return '';
@@ -199,7 +198,7 @@ function reset() {
   ionizer.reset(progress.level('ionizer') > 0);
   aim = bound = marked = wanted = null;
   unhooked = false;
-  crossing.reset(false);
+  oht.reset(false);
   best = readNumber(BEST_KEY);
   spare = 0;
   gentle = scores.deepest <= GENTLE.until;
@@ -241,7 +240,7 @@ function startWave() {
   newWave();
   if (wave >= AT.legacyWave && progress.count <= 1) award('legacy');
   guards.arm();
-  if (wave >= OHT.wave && !crossing.on) crossing.reset(true);
+  if (wave >= OHT.wave && !oht.on) oht.reset(true);
   if (isBossWave(wave)) {
     const plan = bossPlan(wave);
     horde++;
@@ -585,42 +584,52 @@ function endOf(yaw: number, reach: number) {
     .sort((a, b) => gap(a) - gap(b))[0];
 }
 /**
- * The carrier that crosses, if a swipe along these points on the screen ends on it or passes through it, as a flick
- * of a thumb does, and a wafer will not meet it over the tools at the sides.
+ * The carrier that a swipe along these points on the screen ends on or passes through, as a flick of a thumb does,
+ * and that a wafer will not meet over the tools at the sides. Of several, the nearest.
  */
 function carrierAt(path: Sample[]) {
-  if (!crossing.car || Math.abs(crossing.ahead(0.8, v3).x) > HALF_WIDTH - 1.5) return null;
-  crossing.ahead(0, v3).project(camera);
-  const px = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.position.distanceTo(crossing.ahead(0, carrierPos));
-  const x = (v3.x + 1) * 0.5 * innerWidth, y = (1 - v3.y) * 0.5 * innerHeight, wide = 1.5 * px + 28, high = 1.8 * px + 24;
-  const through = path.some((to, i) => {
-    const from = path[Math.max(0, i - 1)], steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps;
-      if (Math.abs(from.x + (to.x - from.x) * t - x) < wide && Math.abs(from.y + (to.y - from.y) * t - y) < high) return true;
+  const half = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  let found: Carrier | null = null, nearest = Infinity;
+  for (const car of oht.targets) {
+    const distance = camera.position.distanceTo(oht.ahead(car, 0, carrierPos));
+    if (distance > nearest || Math.abs(oht.ahead(car, 0.8, v3).x) > HALF_WIDTH - 1.5) continue;
+    oht.ahead(car, 0, v3).project(camera);
+    const px = half / distance, x = (v3.x + 1) * 0.5 * innerWidth, y = (1 - v3.y) * 0.5 * innerHeight, wide = 1.5 * px + 28, high = 1.8 * px + 24;
+    const through = v3.z < 1 && path.some((to, i) => {
+      const from = path[Math.max(0, i - 1)], steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps;
+        if (Math.abs(from.x + (to.x - from.x) * t - x) < wide && Math.abs(from.y + (to.y - from.y) * t - y) < high) return true;
+      }
+      return false;
+    });
+    if (through) {
+      found = car;
+      nearest = distance;
     }
-    return false;
-  });
-  return through ? crossing.car : null;
+  }
+  return found;
 }
 const carrierPos = new THREE.Vector3();
 /** Where to throw from p at this speed to meet the carrier. */
-const meet = (p: THREE.Vector3, speed: number) => crossing.ahead(Math.hypot(crossing.car!.x - p.x, crossing.car!.z - p.z) / speed, carrierPos);
+const meet = (car: Carrier, p: THREE.Vector3, speed: number) => oht.ahead(car, Math.hypot(car.x - p.x, car.z - p.z) / speed, carrierPos);
 /** Takes a wafer up to the carrier it was tossed at, unless that is gone. */
 function climb(f: Flight) {
-  if (!f.carrier || crossing.car !== f.carrier) return;
-  const p = f.wafer.position, speed = Math.hypot(f.v.x, f.v.z), to = meet(p, speed);
+  if (!f.carrier || !oht.cars.includes(f.carrier)) return;
+  const p = f.wafer.position, speed = Math.hypot(f.v.x, f.v.z), to = meet(f.carrier, p, speed);
   aimAt(f.v, p, to, speed, to.y);
 }
 /** bend and reach: how much the swipe is bent, and how far away it ends; only for TAIKO wafers. */
-async function toss(power: number, loft: number, aim: number, bend = 0, reach = CURVE.far, carrier: typeof crossing.car = null) {
+async function toss(power: number, loft: number, aim: number, bend = 0, reach = CURVE.far, carrier: Carrier | null = null) {
   if (!cell.ready) return;
-  marked = weapons.lock.burst > 0 ? inLine(aim) : null;
+  // Whoever swipes at a carrier gets it: neither the target lock nor the aligner takes the wafer elsewhere.
+  const aloft = carrier && oht.cars.includes(carrier) ? carrier : null;
+  marked = !aloft && weapons.lock.burst > 0 ? inLine(aim) : null;
   if (marked) {
     await cell.toss(1, loft, Math.atan2(marked.position.x, -marked.position.z), FLAT);
-  } else if (carrier && carrier === crossing.car) {
-    wanted = carrier;
-    const to = meet(robot.root.position, 50);
+  } else if (aloft) {
+    wanted = aloft;
+    const to = meet(aloft, robot.root.position, 50);
     await cell.toss(Math.max(power, 0.5), loft, Math.atan2(to.x, -to.z), FLAT);
   } else if (bend && curving()) {
     const z = endOf(aim, reach), end = z ? { x: z.position.x, z: z.position.z } : pointAt(aim, reach);
@@ -716,7 +725,7 @@ function fly(f: Flight, dt: number) {
     if (kind === 'ricochet' && f.struck.size > RICOCHET.bounces) award('altic');
     if (kind === 'sic' || (kind === 'ricochet' && bounce(f))) return true;
     shatter(f, new THREE.Vector3(-f.v.x, 0, -f.v.z).normalize());
-  } else if (phase !== 'over' && crossing.hit(p)) {
+  } else if (phase !== 'over' && oht.hit(p)) {
     f.delivered = unhooked = true;
     sfx.unhook();
     shatter(f, new THREE.Vector3(0, -1, 0));
@@ -853,8 +862,7 @@ function update(dt: number) {
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of debris) d.update(dt);
   cell.update(dt);
-  traffic.update(dt);
-  crossing.update(dt, !!boss && Math.abs(boss.position.z - OHT.line) < 10); // The head of a boss is as high as the rail.
+  oht.update(dt, (z) => !!boss && Math.abs(boss.position.z - z) < 10); // The head of a boss is as high as the rails.
   shake = Math.max(0, shake - dt);
   rig.follow(dt, cell);
   camera.position.copy(rig.eye);
@@ -904,7 +912,7 @@ export const defense: Mode = {
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, crossing, zombies, strollers, progress, scores, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss, fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, oht, zombies, strollers, progress, scores, tree,
       get boss() { return boss; },
       /** Whether the curve of a swipe is shown. */
       get curving() { return curve.line.visible; },
