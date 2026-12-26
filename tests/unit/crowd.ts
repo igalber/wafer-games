@@ -44,6 +44,7 @@ export function crowd(players: number, days: number, now: number, seed = 1) {
           best = Math.max(best, wave * 300 + upTo(200));
           send('run', mode, { wave, score: wave * 300, kills: wave * 6, seconds, upgrades: owned }, seconds * 1000);
           owned = Math.min(upgrades.length, owned + upTo(4));
+          if (wave > 8) send('night', mode, { seconds: 40 + upTo(800), kills: upTo(900), ram: upTo(3000), upgrades: owned }, 60_000);
         }
         if (mode === 'olympics' && roll() < 0.7) send('lot', mode, { best: roll() * 60, total: roll() * 300, injured: upTo(3) }, 90_000);
         const some = (key: string, n: number) => (roll() < 0.4 ? { [key]: 1 + upTo(n) } : {});
@@ -60,7 +61,7 @@ export function crowd(players: number, days: number, now: number, seed = 1) {
   // Forged ones.
   const [liar] = events[0];
   for (const [name, data] of [['time', { release: 1e9, seconds: 1e9, fps: 1e9, silicon: 1e9, laser: -5 }], ['run', { release: RELEASE, wave: 2.5, seconds: 7.25, kills: 0.1 }], ['run', { release: RELEASE }], ['run', { release: RELEASE, wave: -1e9, seconds: 0, upgrades: 1e9 }],
-    ['lot', { best: 199.99 }], ['lot', { best: 5000 }], ['lot', { best: -3 }], ['share', {}], ['share', { way: 'pigeon' }], ['error', {}], ['visit', {}], ['time', {}], ['play', {}]] as const) {
+    ['night', { release: RELEASE }], ['night', { release: RELEASE, seconds: 1e9, kills: -4 }], ['night', { seconds: 99 }], ['lot', { best: 199.99 }], ['lot', { best: 5000 }], ['lot', { best: -3 }], ['share', {}], ['share', { way: 'pigeon' }], ['error', {}], ['visit', {}], ['time', {}], ['play', {}]] as const) {
     for (const mode of ['', 'defense', 'practice']) events.push([liar + events.length, 'f0000000-0000-4000-8000-000000000000', name, mode, JSON.stringify(data)]);
   }
   events.sort((a, b) => a[0] - b[0]);

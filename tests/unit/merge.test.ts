@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BADGES } from '../../src/badges';
 import { STOCK_IDS, WEB } from '../../src/balance';
-import { clean, keysOf, merge, newKey, renew, REST, type RunRow, same, type Save, seal, type Share, total } from '../../src/save';
+import { clean, keysOf, merge, newKey, renew, REST, type NightRow, type RunRow, same, type Save, seal, type Share, total } from '../../src/save';
 import { CAMERAS, settingsNow } from '../../src/settings';
 import { NAME_LENGTH } from '../../src/names';
 import * as released from './released';
@@ -31,6 +31,7 @@ const OWNED = nodes(WEB), DONE = BADGES.map((b) => b.id), T = 1.8e12;
 const device = (i: number) => `dabc${String(i).padStart(3, '0')}`;
 /** Always the same run for a time, as there is only one. */
 const run = (i: number): RunRow => { const d = dice(i); return [T + i * 86_400_123, d.upTo(d.one([90, 9_000, 9_999_999])), 1 + d.upTo(99), d.upTo(12_345), d.upTo(999_999), d.upTo(90)]; };
+const night = (i: number): NightRow => { const d = dice(i + 7); return [T + i, 1 + d.upTo(d.one([5, 3599])), 1 + d.upTo(9999)]; };
 const NAMES = ['', 'Dana', 'Mr. Wafer-Man 42', 'W'.repeat(64)];
 
 /** A save as the game writes it, of up to so many devices. */
@@ -43,6 +44,7 @@ function played(d: Dice, devices = d.one([1, 3, 10, 30, 50])): Save {
     owned: d.some(OWNED, much), done: d.some(DONE, much), stock: Object.fromEntries(d.some(STOCK_IDS, much).map((id) => [id, 1 + d.upTo(28)])),
     score: count(), metres: d.next() * 89, streak: count(),
     runs: d.some(d.list(60, run), much), throws: d.some(d.list(14, (i) => [T + i, dice(i).next() * d.one([1, 89])]), much), streaks: d.some(d.list(14, (i) => [T + i, d.upTo(9999)]), much),
+    nights: d.next() < 0.5 ? d.some(d.list(14, night), much) : [],
     settings: Object.fromEntries(d.some([
       ['volume', [d.upTo(100) / 100, at()]], ['hideTips', [d.one([true, false]), at()]], ['camera', [d.one(['auto', 'overview']), at()]], ['name', [d.one(NAMES), at()]],
       ['country', [d.one(['', 'IL']), at()]], ['board', [d.one(['', 'x'.repeat(22)]), at()]], ['freshTold', [d.one([true, false]), at()]],
@@ -69,7 +71,7 @@ function forged(d: Dice) {
   })));
 }
 
-const NEVER_LEFT_OUT = ['era', 'since', 'devices', 'owned', 'done', 'stock', 'score', 'metres', 'streak', 'throws', 'streaks', 'settings'] as const;
+const NEVER_LEFT_OUT = ['era', 'since', 'devices', 'owned', 'done', 'stock', 'score', 'metres', 'streak', 'throws', 'streaks', 'nights', 'settings'] as const;
 const only = (s: Save, fields: readonly string[]) => Object.fromEntries(Object.entries(s).filter(([k]) => fields.includes(k)));
 const unknown = (s: Save) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'runs' && !(NEVER_LEFT_OUT as readonly string[]).includes(k)));
 const text = (s: Save) => JSON.stringify(s);
@@ -108,7 +110,7 @@ test('forged saves too are cleaned once and for all, and put together the same w
 test('only the oldest runs that are not among the best are left out for want of room, and never for an unknown field', () => {
   const d = dice(3);
   for (let i = 0; i < 300; i++) {
-    const s = { ...played(d, 60), runs: d.some(d.list(60, run)) } as Save, before = released.clean(s), now = clean({ ...s, season: 'y'.repeat(100), daily: [1, 2] });
+    const s = { ...played(d, 60), runs: d.some(d.list(60, run)), nights: [] } as Save, before = released.clean(s), now = clean({ ...s, season: 'y'.repeat(100), daily: [1, 2] });
     expect(only(now, NEVER_LEFT_OUT)).toEqual(only(before, NEVER_LEFT_OUT));
     expect(text(clean(s))).toBe(text(clean({ ...only(now, NEVER_LEFT_OUT), runs: now.runs })));
     const kept = new Set(now.runs.map(String)), out = before.runs.filter((r) => !kept.has(String(r))), best = [...before.runs].sort((a, b) => b[1] - a[1]).slice(0, 10).map(String);
@@ -118,10 +120,10 @@ test('only the oldest runs that are not among the best are left out for want of 
   }
 });
 
-test('saves of up to ten devices are read and put together as the released version does', () => {
+test('saves of up to nine devices, without a night, are read and put together as the released version does', () => {
   const d = dice(4), real = (s: Save) => ({ ...s, devices: Object.fromEntries(Object.entries(s.devices).filter(([, n]) => n[0] || n[1])) });
   for (let i = 0; i < 500; i++) {
-    const [a, b] = d.list(2, () => ({ ...played(d, 10), era: d.one([0, 1, 999, 1000, 1001]), since: d.one([0, 1, 1000, undefined]), devices: Object.fromEntries(d.some(d.list(10, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
+    const [a, b] = d.list(2, () => ({ ...played(d, 9), nights: [], era: d.one([0, 1, 999, 1000, 1001]), since: d.one([0, 1, 1000, undefined]), devices: Object.fromEntries(d.some(d.list(9, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
     expect(text(clean(a)), `${i}`).toBe(text(real(released.clean(a))));
     expect(text(merge(clean(a), clean(b))), `${i}`).toBe(text(real(released.merge(released.clean(a), released.clean(b)))));
   }
@@ -217,6 +219,7 @@ class Device {
     all.owned = [...new Set([...all.owned ?? [], d.one(OWNED)])];
     all.done = [...new Set([...all.done ?? [], d.one(DONE)])];
     all.throws = [...all.throws ?? [], [T + at, d.next() * 89]].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    if (this.version !== released) all.nights = [...all.nights ?? [], night(at)];
     all.settings = { ...all.settings, [d.one(['volume', 'name'])]: [d.one(NAMES), T + at] };
     if (this.version === later) all.season++, all.skins = [...all.skins, `s${d.upTo(5)}`];
   }
@@ -246,7 +249,10 @@ test('devices of the released, this and a later version become level, and then s
     for (const x of devices) expect(x.ram).toBe(ram);
     expect(saved).toMatchObject({ season, skins: devices[2].all.skins });
     expect(season).toBeGreaterThan(0);
-    for (const x of [b, c]) expect(only(x.known!, [...NEVER_LEFT_OUT, 'runs'])).toEqual(a.known);
+    for (const x of [b, c]) expect(only(x.known!, [...NEVER_LEFT_OUT, 'runs'])).toEqual({ ...a.known, nights: x.known!.nights });
+    // The released version leaves them out of what it sends, and the others put them back.
+    expect(saved.nights).toHaveLength(10);
+    expect(b.known!.nights).toEqual(c.known!.nights);
     expect(devices.some((x) => x.sync(server))).toBe(false);
   }
 });
@@ -298,6 +304,15 @@ test('devices also become level with a save that was forged', () => {
   expect(tried).toBeGreaterThan(50);
 });
 
+test('the longest nights are kept, and of two that were as long the one with more zombies', () => {
+  const nights = [[T, 60, 9], [T + 1, 60, 12], [T + 2, 90, 1], ...Array.from({ length: 9 }, (_, i) => [T + 10 + i, 100 + i, 5])];
+  expect(clean({ nights }).nights!.map((n) => n[1])).toEqual([108, 107, 106, 105, 104, 103, 102, 101, 100, 90]);
+  expect(clean({ nights: nights.slice(0, 3) }).nights).toEqual([[T + 2, 90, 1], [T + 1, 60, 12], [T, 60, 9]]);
+  for (const odd of [undefined, [], 'x', [[T, 'x']], [[T, 1e9, 1e9]]]) expect(clean({ nights: odd }), String(odd)).not.toHaveProperty('nights');
+  // Starting over takes them along with the rest.
+  expect(merge(clean({ era: 1000, nights }), clean({ era: 1001 }))).not.toHaveProperty('nights');
+});
+
 test('a device that has added nothing takes no room, and loses nothing however late it comes back', () => {
   const server = new Server(), pc = new Device(current, device(0)), phone = new Device(current, device(1)), tablet = new Device(released, device(2));
   pc.ram = 100;
@@ -338,8 +353,13 @@ test('what can also get shorter never takes more than what is kept free for it, 
 
 test('with everything reached, fifty devices fit', async () => {
   const keys = await keysOf(newKey()), sealed = async (n: number) => (await seal(keys, clean(everything(n)))).length;
-  expect(clean(everything(10)).runs).toHaveLength(25);
+  expect(clean(everything(9)).runs).toHaveLength(25);
   for (let n = 1; n <= 50; n++) expect(await sealed(n), `${n}`).toBeLessThanOrEqual(5_000);
+  // The nights take the place of a few runs.
+  const nights = Array.from({ length: 12 }, (_, i) => [T + i, 3_600, 99_999 - i]), full = (n: number) => clean({ ...everything(n), nights });
+  expect(full(9).nights).toEqual(nights.slice(0, 10));
+  expect(full(9).runs.length).toBeGreaterThanOrEqual(15);
+  for (let n = 1; n <= 45; n++) expect((await seal(keys, full(n))).length, `${n}`).toBeLessThanOrEqual(5_000);
   await expect(sealed(70)).rejects.toThrow(RangeError);
   // The backup of a device has no limit.
   expect(clean(everything(70), true).runs).toHaveLength(60);

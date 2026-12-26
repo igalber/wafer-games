@@ -1,7 +1,7 @@
 import { tellFresh } from './fresh'; // First: the others read what it leaves.
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
-import { defense, strollers } from './defense';
+import { defense, runText, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
 import { applySettings, BUILD, optionsButton, refillOptions, showSettings } from './options';
@@ -88,7 +88,7 @@ shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fa
 function modeText() {
   if (mode === olympics) return 'Olympics';
   if (mode === practice) return `Practice, ${$('closed').textContent} errors closed`;
-  return `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`;
+  return `Zombie attack, ${runText()}`;
 }
 reportButton($('open-tfs'), () => [
   `Build: ${BUILD}`,

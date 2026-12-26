@@ -70,7 +70,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
   // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner, early is 1 or 2 for those who had come far in the first release.
   'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER, early INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
-  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score or the metres. seconds is how long after its ticket it arrived, null for those from before that was kept.
+  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score, the seconds of a night, or the metres; wave the wave of a score, and the zombies bonked in a night. seconds is how long after its ticket it arrived, null for those from before that was kept.
   'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, seconds INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',
 ];

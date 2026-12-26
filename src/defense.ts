@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk } from './achievements';
 import { headingOf, makeAimLine, makeCurve, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, PAUSE, RAM_YIELD, reward, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
+import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, NIGHT, nightBoss, nightPlan, PAUSE, RAM_YIELD, reward, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -13,7 +13,7 @@ import { Guards, Ionizer } from './guards';
 import { Traffic } from './oht';
 import { lots } from './lots';
 import { gb, progress } from './progress';
-import { scores } from './scores';
+import { nightOpen, scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
 import { readNumber, SAVED, saveNumber } from './storage';
@@ -24,6 +24,7 @@ import { cancelTweens, updateTweens, wait } from './tween';
 import { tree } from './tree';
 import type { Wafer } from './wafer';
 import { explode, Weapons } from './weapons';
+import { clockText } from './world';
 import { makeTosses, REACH, reachOf } from './toss';
 import { makeTrigger, WEAPONS } from './trigger';
 import { type Cause, type Zombie, Zombies } from './zombies';
@@ -33,7 +34,8 @@ const ui = {
   banner: $('banner'), pops: $('pops'),
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'),
-  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overBoard: $('over-board'), again: $('again'),
+  again: $('again'), nightRun: $('night-run'),
+  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overBoard: $('over-board'),
 };
 
 const zombies = new Zombies();
@@ -72,12 +74,20 @@ const trigger = makeTrigger({
 /** tree: choosing upgrades before a run; ready: before the first wafer is picked, no zombies yet; cleared: between waves. */
 type Phase = 'tree' | 'ready' | 'wave' | 'cleared' | 'over';
 let phase: Phase = 'tree';
+/** Whether this run is the Night Shift: a single endless `wave` that goes by `nightPlan`, with `lasted` as its clock. It ranks by time, so nothing in it has a score. */
+let night = false;
 let wave = 1;
 let toSpawn = 0, spawnIn = 0;
 /** Seconds until the next one may come in behind the ionizer, and the ways that were used in this run. */
 let sneakIn = 0;
 const breached = new Set<Way>();
 let boss: Zombie | null = null;
+/** The wave whose boss came last, or to which one of the night belongs. */
+let bossWave = 0;
+/** In the night: the surge under way, how many bosses have come, and seconds until the next one. */
+let surge = 0, bosses = 0, bossIn = 0;
+/** In the night: RAM that has come up since the last one came in, and what those who are here bring. */
+let owed = 0, bounty = new WeakMap<Zombie, number>();
 let score = 0, kills = 0;
 /** Zombies of this wave: dropped so far, and all of them, with the boss and those it calls in. */
 let bonked = 0, horde = 0;
@@ -102,19 +112,19 @@ const tripped = new Set<GuardId>();
 /** Whom each weapon has dropped since it was last fired. */
 const volley: Partial<Record<Cause, ZombieKind[]>> = {};
 /** Seconds each wafer has been on the robot. */
-const heldFor = new Map<Wafer, number>();
+let heldFor = new WeakMap<Wafer, number>();
 function newWave() {
   tosses.newWave(wave);
   helped = false;
   tripped.clear();
-  heldFor.clear();
+  heldFor = new WeakMap();
 }
 
 function refresh() {
-  ui.wave.textContent = String(wave);
-  ui.score.textContent = String(score);
+  ui.wave.textContent = night ? clockText(lasted) : String(wave);
+  ui.score.textContent = String(night ? kills : score);
   ui.ram.textContent = gb(earned);
-  ui.best.textContent = String(Math.max(best, score));
+  ui.best.textContent = night ? clockText(Math.max(best, lasted)) : String(Math.max(best, score));
 }
 function banner(text: string) {
   ui.banner.textContent = text;
@@ -132,11 +142,11 @@ function hintText() {
   if (cell.ready) {
     const held = robot.arms[robot.loaded].wafer!;
     if (held.kind) return held.label;
-    return wave === 1 ? 'Swipe toward a zombie: faster flies farther' : '';
+    return wave === 1 && !night ? 'Swipe toward a zombie: faster flies farther' : '';
   }
   if (cell.busy) return '';
   if (needsOrder()) return 'Choose the next FOUP';
-  if (wave > 1) return '';
+  if (night ? phase !== 'ready' : wave > 1) return '';
   if (cell.has('open')) return phase === 'ready' ? 'Tap a wafer. The zombies come once you hold one' : 'Tap a wafer';
   if (cell.has('closed')) return 'Tap the FOUP to open it';
   if (cell.has('load')) return 'Tap the FOUP to load it';
@@ -159,10 +169,14 @@ function earn(base: number) {
 }
 
 /* ---------- Game flow ---------- */
-/** Clears the floor and sets up the robot with the upgrades bought so far. */
-function reset() {
+/** Clears the floor and sets up the robot with the upgrades bought so far, for a run of waves or for the Night Shift. */
+function reset(nightly = false) {
   cancelTweens(); // Abandons every running sequence.
   progress.renew();
+  night = nightly;
+  const turn = night ? NIGHT.turn : 0;
+  for (const [b, name] of [[ui.wave, night ? 'Time' : 'Wave'], [ui.score, night ? 'Bonked' : 'Score']] as const) b.previousElementSibling!.textContent = name;
+  ui.wave.parentElement!.classList.toggle('clock', night);
   tosses.clear();
   effects.clear();
   ui.pops.replaceChildren();
@@ -172,17 +186,19 @@ function reset() {
   splats.clear();
   boss = null;
   setMood(true);
-  weapons.reset(progress.level, progress.stock);
-  guards.reset((id) => progress.level(id) > 0);
+  weapons.reset(progress.level, progress.stock, turn);
+  guards.reset((id) => progress.level(id) > 0, turn);
   ionizer.reset(progress.level('ionizer') > 0);
   trigger.clear();
-  best = readNumber(BEST_KEY);
+  best = night ? scores.bestNight : readNumber(BEST_KEY);
   spare = 0;
   gentle = scores.deepest <= GENTLE.until;
-  score = earned = gained = kills = lasted = toSpawn = bonked = horde = 0;
+  score = earned = gained = kills = lasted = toSpawn = bonked = horde = surge = bosses = owed = 0;
+  bossIn = NIGHT.boss.first;
+  bounty = new WeakMap();
   breached.clear();
   lots.reset();
-  wave = progress.firstWave;
+  wave = night ? 1 : progress.firstWave;
   phase = 'tree';
   ui.over.hidden = true;
   tree.close();
@@ -193,10 +209,11 @@ function reset() {
 }
 function openTree() {
   reset();
+  ui.nightRun.hidden = !nightOpen();
   tree.open();
 }
-function startRun() {
-  reset();
+function startRun(nightly = false) {
+  reset(nightly);
   phase = 'ready';
 }
 /** Until the first RAM is earned there is nothing to buy, so a new player goes straight into a run. */
@@ -204,7 +221,16 @@ function enter() {
   if (progress.lifetime || progress.unlocked) openTree();
   else startRun();
 }
+function callBoss(n: number) {
+  const plan = bossPlan(n);
+  bossWave = n;
+  boss = zombies.spawnBoss(plan.speed, Math.round(plan.hp * (night ? NIGHT.boss.hp : 1)), plan.look);
+  ui.bossName.textContent = plan.name;
+  banner(`Boss: ${plan.name}`);
+  sfx.roar();
+}
 function startWave() {
+  if (night) return startNight();
   phase = 'wave';
   beginForBoard('defense', wave === 1);
   toSpawn = horde = paying = wavePlan(wave, gentle).count;
@@ -218,31 +244,62 @@ function startWave() {
   if (wave >= AT.legacyWave && progress.count <= 1) award('legacy');
   guards.arm();
   if (isBossWave(wave)) {
-    const plan = bossPlan(wave);
     horde++;
-    boss = zombies.spawnBoss(plan.speed, plan.hp, plan.look);
-    ui.bossName.textContent = plan.name;
-    banner(`Boss: ${plan.name}`);
-    sfx.roar();
+    callBoss(wave);
   } else banner(`Wave ${wave}`);
   sfx.alarm();
   refresh();
 }
-/** Brings one in through the floor or the ceiling. Returns false when the floor is full. */
+function startNight() {
+  phase = 'wave';
+  beginForBoard('night', true);
+  spawnIn = 0.5;
+  sneakIn = sneakPlan(level()).gap;
+  newWave();
+  refresh();
+}
+/** How hard it is now, as the number of a wave: which kinds come, and which ways in are open. */
+const level = () => (night ? nightPlan(lasted).level : wave);
+/** Brings one in through the floor or the ceiling. Returns null when the floor is full. */
 function sneak(speed: number, ways: Way[]) {
-  const way = ways[Math.floor(Math.random() * ways.length)], kind = kindFor(wave);
-  if (!zombies.spawn(speed, canSneak(kind) ? kind : 'walker', undefined, way)) return false;
+  const way = ways[Math.floor(Math.random() * ways.length)], kind = kindFor(level());
+  const z = zombies.spawn(speed, canSneak(kind) ? kind : 'walker', undefined, way);
+  if (!z) return null;
   sfx.hatch();
   if (!breached.has(way)) banner(way === 'floor' ? 'Floor breach!' : 'Ceiling breach!');
   breached.add(way);
-  return true;
+  return z;
+}
+/** What only the night has: surges and lulls, bosses by the clock, and RAM by the second. */
+function runNight(dt: number) {
+  const plan = nightPlan(lasted);
+  if (plan.surge !== surge) {
+    surge = plan.surge;
+    banner(`Surge ${surge}`);
+    sfx.alarm();
+  }
+  owed += plan.ram * dt;
+  toSpawn = Infinity;
+  spawnIn = Math.min(spawnIn, plan.interval * SPREAD[1]); // A lull does not go on into the surge.
+  bossIn -= dt;
+  if (bossIn <= 0 && !boss) {
+    bossIn = NIGHT.boss.every;
+    helped = false;
+    callBoss(nightBoss(bosses++));
+  }
+  guards.update(dt);
+  if (Math.floor(lasted) !== Math.floor(lasted - dt)) refresh(); // The clock.
 }
 function runWave(dt: number) {
-  const plan = wavePlan(wave, gentle), { ways, gap } = sneakPlan(wave);
+  if (night) runNight(dt);
+  const plan = night ? nightPlan(lasted) : wavePlan(wave, gentle), { ways, gap } = sneakPlan(level());
   spawnIn -= dt;
   sneakIn -= dt;
   const sneaks = ways.length > 0 && sneakIn <= 0;
-  if (toSpawn > 0 && spawnIn <= 0 && (sneaks ? sneak(plan.speed, ways) : zombies.spawn(plan.speed, kindFor(wave)))) {
+  const came = toSpawn > 0 && spawnIn <= 0 ? (sneaks ? sneak(plan.speed, ways) : zombies.spawn(plan.speed, kindFor(level()))) : null;
+  if (came) {
+    bounty.set(came, owed);
+    owed = 0;
     if (sneaks) sneakIn = gap * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
     toSpawn--;
     spawnIn = plan.interval * (SPREAD[0] + Math.random() * (SPREAD[1] - SPREAD[0]));
@@ -272,10 +329,13 @@ function clockHeld(dt: number) {
     heldFor.set(wafer, t);
     if (t >= AT.queueTime) award('queue-time');
   }
+  if (!night) return;
+  if (lasted >= AT.night) award('overtime');
+  if (lasted >= AT.longNight) award('graveyard');
 }
 function gameOver() {
   phase = 'over';
-  if (wave === 1) award('scrapped');
+  if (wave === 1 && !night) award('scrapped');
   weapons.cease();
   trigger.endAim();
   swipe = null;
@@ -283,6 +343,25 @@ function gameOver() {
   shake = 0.6;
   sfx.over();
   document.body.classList.add('lost');
+  ui.overRam.textContent = progress.cheating ? 'Cheating, so nothing was saved' : `+${gb(earned)} of RAM`;
+  if (night) endNight();
+  else endRun();
+  refresh();
+  void wait(1.8).then(() => { ui.over.hidden = false; });
+}
+const bonkedText = () => `${kills} ${kills === 1 ? 'zombie' : 'zombies'}`;
+function endNight() {
+  const seconds = Math.floor(lasted);
+  best = scores.bestNight;
+  record = seconds > best && !progress.cheating;
+  scores.addNight(seconds, kills);
+  best = Math.max(best, seconds);
+  recordForBoard('night', [seconds, kills]);
+  void reportResult('night', ui.overBoard);
+  ui.overText.textContent = `${record ? 'New best time: you' : 'You'} held out for ${clockText(seconds)} and dropped ${bonkedText()}.`;
+  if (!progress.cheating) track('night', { seconds, kills, ram: earned, upgrades: progress.count }, 'defense');
+}
+function endRun() {
   best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   record = score > best && !progress.cheating;
   scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
@@ -292,11 +371,8 @@ function gameOver() {
   }
   recordForBoard('defense', [score, wave, kills]);
   void reportResult('defense', ui.overBoard);
-  ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${kills} ${kills === 1 ? 'zombie' : 'zombies'} and fell in wave ${wave}.`;
-  ui.overRam.textContent = progress.cheating ? 'Cheating, so nothing was saved' : `+${gb(earned)} of RAM`;
+  ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${bonkedText()} and fell in wave ${wave}.`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');
-  refresh();
-  void wait(1.8).then(() => { ui.over.hidden = false; });
 }
 
 /* ---------- Zombies going down ---------- */
@@ -314,11 +390,12 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   const { score: factor } = KINDS[z.kind];
   const big = z === boss, head = cause === 'headshot';
   // Those whom a boss has called in come on top of the wave, and bring nothing.
-  const ram = big ? BOSS_RAM : paying > 0 ? worth : 0;
+  const ram = big ? BOSS_RAM : night ? bounty.get(z) ?? 0 : paying > 0 ? worth : 0;
   if (!big) paying--;
   splats.burst(z.position, z.glow, big ? 90 : 14, big ? 2 : 1);
   if (big) {
     boss = null;
+    bossIn = Math.max(bossIn, NIGHT.boss.rest);
     shake = 1;
     sfx.boom();
     explode(effects, z.position.clone().setY(4), 12);
@@ -331,7 +408,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   countBonk();
   count('bonked');
   praise(z, cause, big);
-  sfx.bonk(bonked / horde);
+  sfx.bonk(night ? (kills % 10) / 10 : bonked / horde);
   ui.bonks.animate([{ transform: 'scale(1.22)', filter: 'brightness(1.8)' }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'cubic-bezier(0.2, 1.6, 0.4, 1)' });
   score += points;
   earn(ram);
@@ -340,16 +417,19 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   // One shout at a time, or they pile up.
   const words = SHOUTS[cause];
   const shout = big || head || !ui.pops.querySelector('b') ? words[Math.floor(Math.random() * words.length)] : '';
-  popUp(ui.pops, v3.copy(z.position).setY(5.4), `+${points}`, shout).classList.toggle('headshot', head);
+  popUp(ui.pops, v3.copy(z.position).setY(5.4), night ? '+1' : `+${points}`, shout).classList.toggle('headshot', head);
   refresh();
   return true;
 }
 /** Achievements for dropping this zombie. */
 function praise(z: Zombie, cause: Cause, big: boolean) {
   if (big) {
-    const { name } = bossPlan(wave);
-    if (name === 'Shift Manager') award('manager');
-    if (name === 'The Auditor') award('auditor');
+    const { name } = bossPlan(bossWave);
+    if (!night) {
+      if (bossWave === NIGHT.opens) award('owner');
+      if (name === 'Shift Manager') award('manager');
+      if (name === 'The Auditor') award('auditor');
+    }
     if (!helped) award('wafers-only');
   }
   if (cause === 'headshot' && !tosses.guided) award('headshot');
@@ -391,12 +471,12 @@ function enrage(z: Zombie) {
   sfx.roar();
   shake = 0.5;
   splats.burst(z.position, z.glow, 40, 1.7);
-  const { calls } = bossPlan(wave), { ways } = sneakPlan(wave), speed = wavePlan(wave).speed * 0.8;
+  const { calls } = bossPlan(bossWave), { ways } = sneakPlan(level()), speed = (night ? nightPlan(lasted) : wavePlan(wave)).speed * 0.8;
   for (let i = 0; i < calls; i++) {
     const side = i % 2 ? 1 : -1;
     if (ways.length && i % 3 === 0) {
       if (sneak(speed, [ways[(i / 3) % ways.length]])) horde++; // Every way in turn.
-    } else if (zombies.spawn(speed, kindFor(wave), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5))) horde++;
+    } else if (zombies.spawn(speed, kindFor(level()), new THREE.Vector3(side * (4 + (i >> 1) % 2 * 2.5), 0, z.position.z - 4 - (i >> 1) * 2.5))) horde++;
   }
 }
 
@@ -450,13 +530,18 @@ function up(e: PointerEvent) {
   if (dy > -TAP_PX) return;
   void tosses.toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY));
 }
-$('run').addEventListener('click', startRun);
+$('run').addEventListener('click', () => startRun());
+ui.nightRun.addEventListener('click', () => startRun(true));
 ui.again.addEventListener('click', openTree);
-$('over-share').addEventListener('click', () => void shareResult({
-  mode: 'Zombie attack', label: 'Final score', value: String(score), record, color: '#ffc247',
+const VIEW = { color: '#ffc247', eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9) };
+$('over-share').addEventListener('click', () => void (night ? shareResult({
+  ...VIEW, mode: 'Night Shift', label: 'Time survived', value: clockText(lasted), record,
+  stats: [['Best time', clockText(best)], ['Zombies bonked', String(kills)]],
+}, `I survived the Night Shift in Wafer Games for ${clockText(lasted)} and bonked ${bonkedText()}. Can you beat that?`) : shareResult({
+  ...VIEW,
+  mode: 'Zombie attack', label: 'Final score', value: String(score), record,
   stats: [['High score', String(best)], ['Reached wave', String(wave)], ['Zombies bonked', String(kills)]],
-  eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9),
-}, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`));
+}, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`)));
 
 /** The next sensible step, for scripts: toss at the nearest zombie, or move a FOUP along. */
 function autoStep() {
@@ -505,9 +590,15 @@ function update(dt: number) {
 function drawHud() {
   const hint = hintText();
   if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
-  ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && cell.ready && !swipe);
-  ui.bonks.hidden = !horde || phase === 'over';
-  if (!ui.bonks.hidden) {
+  ui.swipe.hidden = !(wave === 1 && !night && phase === 'wave' && !kills && cell.ready && !swipe);
+  const now = night && phase === 'wave' ? nightPlan(lasted) : null;
+  ui.bonks.hidden = !(now || horde) || phase === 'over';
+  if (now) { // How far the surge has come. A new one starts at the left, without sliding back there.
+    const text = now.lull ? 'Lull: load up' : `Surge ${now.surge}`;
+    if (ui.bonkText.textContent !== text) ui.bonkText.textContent = text;
+    ui.bonkBar.style.transform = `scaleX(${now.into})`;
+    ui.bonks.classList.toggle('done', now.lull);
+  } else if (!ui.bonks.hidden) {
     const text = `${bonked}/${horde} bonked`;
     if (ui.bonkText.textContent !== text) ui.bonkText.textContent = text;
     ui.bonkBar.style.transform = `scaleX(${bonked / horde})`;
@@ -520,22 +611,27 @@ function drawHud() {
 }
 
 export const defense: Mode = {
-  root, hud: $('hud-defense'), start: enter, stop: reset, update, resize, down, move, up, key, cancel,
+  root, hud: $('hud-defense'), start: enter, stop: () => reset(), update, resize, down, move, up, key, cancel,
   between: () => phase === 'tree' || phase === 'over',
   renew() { if (phase === 'tree') openTree(); }, // After a run, the button to the upgrades does it.
 };
+
+/** What is being played, for a report. */
+export const runText = () => (night ? `Night Shift, ${clockText(lasted)}, ${kills} bonked` : `wave ${wave}, score ${score}`);
 
 // Lets a script play faster than real time, to check the balance and take screenshots.
 if (import.meta.env.DEV) {
   Object.assign(window, {
     game: {
-      update, camera, eye: rig.eye, look: rig.look, autoStep, toss: tosses.toss, fire: trigger.fire, startRun, openTree, startWave, lots, robot, weapons, guards, ionizer, zombies, strollers, progress, scores, tree,
+      update, camera, eye: rig.eye, look: rig.look, autoStep, toss: tosses.toss, fire: trigger.fire, startRun, startNight: () => startRun(true), openTree, startWave, lots, robot, weapons, guards, ionizer, zombies, strollers, progress, scores, tree,
       get boss() { return boss; },
       /** Whether the curve of a swipe is shown. */
       get curving() { return curve.line.visible; },
       get stations() { return cell.stations; },
-      get state() { return { phase, wave, score, earned, kills, bonked, horde, toSpawn, gentle, walking: zombies.walking.length }; },
+      get state() { return { phase, night, lasted, wave, score, earned, kills, bonked, horde, toSpawn, gentle, walking: zombies.walking.length }; },
       set wave(n: number) { wave = n; refresh(); },
+      /** Goes on from another moment of the night. */
+      set lasted(n: number) { lasted = n; refresh(); },
       set score(n: number) { score = n; refresh(); },
     },
   });

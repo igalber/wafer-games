@@ -10,7 +10,7 @@ import { DAILY, erase, FULL, hasRoom, NEW, NEXT, stored } from '../upkeep';
 
 interface Context { request: Request & { cf?: { country?: string } }; env: { DB?: Database; STATS_KEY?: string }; waitUntil?: (work: Promise<unknown>) => void }
 
-const NAMES = ['visit', 'play', 'time', 'run', 'lot', 'share', 'error'];
+const NAMES = ['visit', 'play', 'time', 'run', 'night', 'lot', 'share', 'error'];
 /** A real event is under 3,000. */
 const MAX_BODY = 4_000;
 /** Bytes that the data of an event may take. Real ones have about 200; the text of an error, with a message of 200 characters and a stack of 300, up to 1,600. */

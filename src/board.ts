@@ -6,7 +6,7 @@ import { progress } from './progress';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
 import { follow, keep, look, SAVED } from './storage';
-import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
+import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
@@ -21,8 +21,8 @@ type Told = {
   key: string;
   /** Name, flag and month, as last sent. */
   profile: string;
-  /** The week and the value of the last result of each mode that got through. */
-  sent: Partial<Record<BoardMode, [number, number]>>;
+  /** The week of the last result of each mode that got through, and that result. */
+  sent: Partial<Record<BoardMode, [week: number, ...Entry]>>;
   /** Results that did not get through yet. */
   waiting: Partial<Record<BoardMode, Played>>;
   /** The key that is to get the results of `key`, if any; see `carryOver`. */
@@ -58,7 +58,7 @@ const JOINED_LATER = 'You joined the World board after this began, so it does no
 const REFUSED = 'The World board did not accept this result.';
 const LATER = 'Not on the World board yet. The game will try again.';
 /** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, and why a result is lost for the board. */
-const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
+const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, night: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
 /** To be called when a run or lot begins, with `fresh`; and in between, to try again if there is no ticket yet. */
 export function begin(mode: BoardMode, fresh: boolean) {
   if (fresh) {
@@ -83,10 +83,10 @@ let storing = Promise.resolve();
 export function record(mode: BoardMode, entry: Entry) {
   const mine = tickets[mode], state = now[mode];
   refreshSettings();
-  if (!settings.board || progress.cheating || entry[0] <= 0) return;
+  if (!settings.board || progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
   const better = (at: number) => {
-    const { sent, waiting } = told(), [week, value] = sent[mode] ?? [0, 0];
-    return !(week === weekOf(at) && entry[0] <= value || entry[0] <= (waiting[mode]?.entry[0] ?? 0));
+    const { sent, waiting } = told(), [week, ...before] = sent[mode] ?? [0, 0];
+    return (week !== weekOf(at) || beats(mode, entry, before)) && beats(mode, entry, waiting[mode]?.entry ?? [0]);
   };
   storing = storing.then(async () => {
     const ticket = await mine?.ticket, key = settings.board;
@@ -156,7 +156,7 @@ async function level() {
     // A better one may have come in meanwhile.
     const { sent, waiting: { ...waiting } } = told();
     if (waiting[mode]?.ticket === played.ticket && waiting[mode].entry[0] === played.entry[0]) delete waiting[mode];
-    remember({ waiting, ...(taken && { sent: { ...sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
+    remember({ waiting, ...(taken && { sent: { ...sent, [mode]: [weekOf(parseInt(played.ticket)), ...played.entry] } }) });
   }
   if (told().profile === profile) return;
   await post(key, null);
@@ -268,9 +268,10 @@ async function load() {
     const answer = await fetch(`api/board?span=${span}`, { signal: AbortSignal.timeout(20_000) });
     if (!answer.ok) throw new Error(`board ${answer.status}`);
     const all = await answer.json() as Record<BoardMode, unknown>, me = await shownName();
-    const rows = (mode: BoardMode) => (all[mode] as unknown[]).filter(isRow);
+    const rows = (mode: BoardMode) => (Array.isArray(all[mode]) ? all[mode] : []).filter(isRow);
     const lists = [
       ...list('Zombie attack', ['Wave', 'Score'], rows('defense'), me, (r) => [String(r.wave), r.value.toLocaleString('en')]),
+      ...list('Night Shift', ['Time', 'Bonked'], rows('night'), me, (r) => [clockText(r.value), String(r.wave)]),
       ...list('Olympics', ['Distance'], rows('olympics'), me, (r) => [`${r.value.toFixed(1)} m`]),
     ];
     if (mine === asked) $('world-lists').replaceChildren(...lists);

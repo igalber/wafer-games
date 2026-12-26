@@ -4,6 +4,7 @@ import { type Series, drawChart, drawGrid, forget } from './charts';
 import { STATS_KEY } from './diagnostics';
 import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
 import { nodes } from './progress';
+import { clockText } from './world';
 
 /* The owner's page with the play statistics, at /stats. The numbers come from functions/api/diagnostics.ts, which asks for the key.
    Texts from there may have been sent by anyone, so they only ever go into textContent. */
@@ -56,7 +57,7 @@ const LENGTHS = [0, 1, 2, 3, 5, 10, 15, 20, 30], MINUTES = [0, 1, 5, 15, 30, 60,
 const date = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function draw(s: Stats, period: number) {
-  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0], counts = s.counts[0], progress = s.progress[0], before = s.before[0], funnel = s.funnel[0], retention = s.retention[0];
+  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], nights = s.nights?.[0], practice = s.practice[0], counts = s.counts[0], progress = s.progress[0], before = s.before[0], funnel = s.funnel[0], retention = s.retention[0];
   const wafers = Object.entries(WAFERS).map(([key, name]) => ({ name, n: Number({ ...counts, ...practice }[key] ?? 0) }));
   const tossed = wafers.reduce((sum, w) => sum + w.n, 0), seconds = s.modes.reduce((sum, m) => sum + m.seconds, 0);
   const shift = -new Date().getTimezoneOffset() / 60;
@@ -136,6 +137,10 @@ function draw(s: Stats, period: number) {
       () => drawChart({ kind: 'stacked', about: 'Average wave reached by number of upgrades', labels: owned, names: owned.map((o) => `${o} upgrades`), series: [{ name: 'average wave', color: BLUE, values: power.map((p) => p?.wave ?? null) }], text: (n) => String(Math.round(n * 10) / 10), more: (i) => `${whole(power[i]?.runs ?? 0)} runs` })),
     section('Time to progress', 'Average time in finished runs until each was reached, and players who did', [...milestones('wave', (n) => `Wave ${n}`), ...milestones('upgrades', (n) => `${n} ${n === '1' ? 'upgrade' : 'upgrades'}`)]),
 
+    // Missing in an answer that was kept from before there were nights.
+    ...(nights?.nights ? [element('h3', 'Night Shift'),
+      section('Length of a night', `${whole(nights.nights)} finished by ${whole(nights.players)} players, on average ${span(nights.seconds)} and ${whole(nights.kills)} zombies. The longest took ${span(nights.longest)}. They are not in the numbers above`, s.dawns.map((l) => [lengths[LENGTHS.indexOf(l.minutes)], l.runs, `${whole(l.runs)} · ${share(l.runs, nights.nights)}`]),
+        bars('Finished nights by their length in minutes', groups(LENGTHS), LENGTHS.map((m) => Number(s.dawns.find((l) => l.minutes === m)?.runs ?? 0)), 'nights'))] : []),
     element('h3', 'Abilities and upgrades'),
     section('Abilities: who uses them', 'Of the players who own a weapon or special wafer, how many have used it', abilities.map((a) => [a.name, a.owners ? a.users / a.owners : 0, a.owners ? `${share(a.users, a.owners)} · ${whole(a.users)} of ${whole(a.owners)}` : 'nobody owns it'])),
     section('Abilities: how often', 'Times used, in unfinished runs too, and per player who used it', [...abilities].sort((a, b) => b.uses - a.uses).map((a) => [a.name, a.uses, `${whole(a.uses)}× · ${(a.users ? a.uses / a.users : 0).toFixed(1)} each`])),
@@ -201,7 +206,7 @@ async function loadWorld(saved: string) {
     cell.append(button);
     const who = element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`);
     who.append(...(p.doubts ?? []).map((why: string) => element('small', why)));
-    tr.append(who, element('td', p.score === null ? '–' : whole(p.score)), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
+    tr.append(who, element('td', p.score === null ? '–' : whole(p.score)), element('td', typeof p.nights === 'number' ? clockText(p.nights) : '–'), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
     return tr;
   }));
 }

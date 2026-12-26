@@ -5,15 +5,16 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 - **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. They differ by fab hazard (toxic, radiated, frozen, plasma, shocked), and every 10th wave is a boss fight, every 5th from wave 20 on. Every zombie and every wave
   earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers, weapons and safety barriers.
   FOUPs of special wafers and supplies for the weapons are bought in advance in the storeroom, up to a quota. They are yours for good; each works once per run.
+  **Night Shift** is a second kind of run, open to whoever has beaten the boss of wave 10: one endless wave that only gets worse, with surges, short lulls and a boss every two minutes. What counts is the time survived. It has its own high scores and its own list on the World board.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
 - **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.
 
 Upgrades of the robot and its load ports count in every mode. Weapons, special wafers and safety barriers are for Zombie attack only.
 
-There are 37 **achievements**, seven of them hidden, and two that only players of the first release could earn. The menu lists them.
+There are 40 **achievements**, seven of them hidden, and two that only players of the first release could earn. The menu lists them.
 
-**High scores** in the menu lists the ten best results of each mode, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and up to fifteen of the newest.
+**High scores** in the menu lists the ten best results of each mode and of the Night Shift, and in a second tab every finished zombie run. They are kept in the browser, and go along with the sync link: the ten best runs and up to fifteen of the newest.
 
 When a run or a lot ends, **Share your result** makes a picture with your score, your high score and the game's address. On a phone, the WhatsApp button sends the picture itself through the share menu; on a computer it copies the picture, to be pasted into the chat.
 
@@ -45,7 +46,7 @@ It needs the secret `GITHUB_TOKEN` in the Pages project: a fine-grained token fo
 without the link nobody can read a save, and a lost link cannot be recovered. A save that is not used for a year is erased. A day takes 15,000 requests and 200 new links, within Cloudflare's free plan; deleting a save always works.
 Before a link takes over, the game keeps a backup of the progress in that browser, and the options have a button to go back to it.
 
-**World board:** a tab of the high scores that shows the best score and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
+**World board:** a tab of the high scores that shows the best score, longest Night Shift and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
 Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results.
 It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
 The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.

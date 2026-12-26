@@ -21,6 +21,8 @@ export const SAVED = {
   streak: { name: 'wafer-games.best-streak', reset: true, erase: true, sync: ['streak'] },
   /** Every finished run of Zombie attack, and the ten best throws and streaks. */
   scores: { name: 'wafer-games.scores-2', reset: true, erase: true, sync: ['runs', 'throws', 'streaks'] },
+  /** The ten longest Night Shifts. An item of its own, as a version that does not know it, open in another tab, would drop it from the one before. */
+  nights: { name: 'wafer-games.nights', reset: true, erase: true, sync: ['nights'] },
   /** The cheats that are on; not there without any. */
   cheat: { name: 'wafer-games.cheat', reset: true, erase: true, sync: [] },
   /** The progress from before a sync link took over; see sync.ts. */

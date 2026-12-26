@@ -132,6 +132,7 @@ test('everything that the list of saved items marks as synced reaches the other 
     achievements: { bonks: 7, done: ['edge', 'first'] },
     score: 900, metres: 20.5, streak: 6,
     scores: { runs: [{ at: 5, score: 900, wave: 6, kills: 40, ram: 30, upgrades: 2 }], throws: [{ at: 6, value: 20.5 }], streaks: [{ at: 7, value: 6 }] },
+    nights: { nights: [[8, 310, 120]] },
     options: { volume: 0.4, hideTips: true, camera: 'tactical', name: 'Dana', country: 'IL', board: 'k'.repeat(22), freshTold: true, times: { volume: 1, hideTips: 2, camera: 3, name: 4, country: 5, board: 6, freshTold: 7 } },
   };
   const synced = Object.entries<Item>(SAVED).filter(([, item]) => item.sync.length);

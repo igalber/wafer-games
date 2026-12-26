@@ -53,7 +53,7 @@ test('no two items have the same name, and no name in the browsers of players ha
 });
 
 test('each part of a save belongs to an item of the list', () => {
-  const parts = Object.keys(clean({})).filter((part) => !['era', 'since'].includes(part)); // These two are about the save itself.
+  const parts = Object.keys(clean({ nights: [[1, 1, 1]] })).filter((part) => !['era', 'since'].includes(part)); // These two are about the save itself.
   expect([...new Set(LIST.flatMap(([, { sync }]) => sync))].sort(), 'In src/storage.ts, `sync` must name the parts of `Save` that carry the item, and every part must have an item').toEqual(parts.sort());
   for (const [key, { reset, erase }] of LIST) expect(erase || !reset, `${key}: Reset progress must not erase what Delete all my data keeps`).toBe(true);
 });

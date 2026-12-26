@@ -61,7 +61,7 @@ let state: (() => State) | null = null;
 /** Tells how to find out what the player has reached. It goes with every event, so a lost one does no harm. */
 export function describe(how: () => State) { state = how; }
 
-type Name = 'visit' | 'play' | 'time' | 'run' | 'lot' | 'share' | 'error';
+type Name = 'visit' | 'play' | 'time' | 'run' | 'night' | 'lot' | 'share' | 'error';
 export type ModeName = 'defense' | 'olympics' | 'practice';
 export function track(name: Name, data: Record<string, string | number> = {}, mode?: ModeName) {
   if (!sending() || !identify()) return;

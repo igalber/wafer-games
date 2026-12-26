@@ -8,6 +8,7 @@ export type Share = [ram: number, bonks: number];
 /** Result first, then what else is shown of it. All start with the time, which also tells one from another; 0 for a best from before they were listed. */
 export type RunRow = [at: number, score: number, wave: number, kills: number, ram: number, upgrades: number];
 export type MarkRow = [at: number, value: number];
+export type NightRow = [at: number, seconds: number, kills: number];
 /** A later version may add a field, or a setting: `clean` and `merge` keep those that they do not know, within limits (see `foreign`). Whatever is added inside another field gets lost on a device that does not know it. */
 export interface Save {
   /** Goes up when the player starts over, so that no other device brings back what was erased. */
@@ -28,6 +29,8 @@ export interface Save {
   runs: RunRow[];
   throws: MarkRow[];
   streaks: MarkRow[];
+  /** The longest Night Shifts, the best first. Missing while there are none, so that such a save is the same as before there were any. */
+  nights?: NightRow[];
   /** Each with the time it was changed; the later one counts. */
   settings: Record<string, [value: string | number | boolean, at: number]>;
 }
@@ -53,6 +56,8 @@ function rows<T extends number[]>(v: unknown, length: T['length'], longest = Inf
   return [...all.values()].sort((a, b) => a[0] - b[0]);
 }
 const best = <T extends number[]>(all: T[], most = TOP) => [...all].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, most);
+/** The longest nights come first, and of two that were as long the one with more zombies. */
+export const byNight = (a: NightRow, b: NightRow) => b[1] - a[1] || b[2] - a[2] || a[0] - b[0];
 /** The runs that go into a save, at most so many: the best ones first, then the newest. */
 function pick(all: RunRow[], most: number) {
   const kept = new Set([...best(all, Math.min(most, TOP)), ...(most > TOP ? all.slice(TOP - most) : [])]);
@@ -61,13 +66,15 @@ function pick(all: RunRow[], most: number) {
 
 /* A save must always fit, so the more there is in it, the fewer runs go along; each device keeps its own anyway. All devices must leave out the same ones, whatever the order in which
    they put the saves together, or they would send them to each other for ever. So the room for runs only ever shrinks when something is added: it depends neither on the runs that are
-   there nor on the unknown fields, and what can also get shorter, such as a name, counts as much as the game can make of it. (More than that must have been put there by hand. It still
+   there nor on the unknown fields. Of the nights only their number counts, which never goes down. And what can also get shorter, such as a name, counts as much as the game can make of it. (More than that must have been put there by hand. It still
    fits, and the devices still end up level, as the room is the same for all once they agree on the rest.) */
 
 /** Characters that the server takes (DATA in functions/api/save.ts), and how many bytes of text that is: 6 bits each, without the 28 bytes that the encryption adds. */
 const SEALED = 5_000, ROOM = SEALED * 6 / 8 - 28;
 /** The most that a run takes, with 25 digits after its time. A longer one is not from the game, and left out. */
 const RUN = 46;
+/** The same for a night: 12 digits after its time, which is far more than anyone can last. */
+const NIGHT_ROW = 27, NIGHTS = ',"nights":[]'.length;
 /** The most that the game puts into the fields that can also get shorter, with a little to spare for another setting. A test checks it with every setting there is. */
 export const REST = 1_010;
 /** The most that an unknown field may take, with its name. */
@@ -127,10 +134,10 @@ export function clean(v: unknown, every = false): Save {
       return fits ? [[key, [value, whole(at)]]] : [];
     })),
   };
-  const { devices, owned, done, stock, ...rest } = known;
-  const room = ROOM - bytes({ devices, owned, done, stock }) - Math.max(REST, bytes(rest));
+  const { devices, owned, done, stock, ...rest } = known, nights = rows<NightRow>(s.nights, 3, NIGHT_ROW).filter((n) => n[1]).sort(byNight).slice(0, TOP);
+  const room = ROOM - bytes({ devices, owned, done, stock }) - Math.max(REST, bytes(rest)) - (nights.length && NIGHTS + nights.length * (NIGHT_ROW + 1));
   known.runs = every ? rows(s.runs, 6) : pick(rows(s.runs, 6, RUN - 3), Math.min(TOP + NEWEST, Math.max(0, Math.floor(room / RUN))));
-  return { ...known, ...foreign(s, known, room - (TOP + NEWEST) * RUN) }; // Never in the place of a run, so what is known does not depend on what is not.
+  return { ...known, ...(nights.length && { nights }), ...foreign(s, { ...known, nights }, room - (TOP + NEWEST) * RUN) }; // Never in the place of a run, so what is known does not depend on what is not.
 }
 
 /** All devices together. */
@@ -158,7 +165,7 @@ export function merge(a: Save, b: Save): Save {
     devices: union(a.devices, b.devices, (x, y) => x.map((n, i) => Math.max(n, y[i])) as Share),
     owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done], stock: union(a.stock, b.stock, Math.max),
     score: Math.max(a.score, b.score), metres: Math.max(a.metres, b.metres), streak: Math.max(a.streak, b.streak),
-    runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks],
+    runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks], nights: [...a.nights ?? [], ...b.nights ?? []],
     settings,
   });
 }

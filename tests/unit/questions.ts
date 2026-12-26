@@ -59,6 +59,8 @@ export const QUERIES = {
   waves: `SELECT ${value('wave')} AS wave, COUNT(*) AS runs, AVG(${amount('seconds')}) AS seconds FROM events WHERE name = 'run' AND ${SINCE} AND at >= ?1 GROUP BY wave ORDER BY wave LIMIT 200`,
   lengths: `SELECT ${group(amount('seconds'), LENGTHS, 60)} AS minutes, COUNT(*) AS runs
     FROM events WHERE name = 'run' AND ${SINCE} AND at >= ?1 GROUP BY minutes ORDER BY minutes`,
+  nights: `SELECT COUNT(*) AS nights, COUNT(DISTINCT player) AS players, AVG(${amount('seconds')}) AS seconds, MAX(${amount('seconds')}) AS longest, AVG(${amount('kills')}) AS kills FROM events WHERE name = 'night' AND ${SINCE} AND at >= ?1`,
+  dawns: `SELECT ${group(amount('seconds'), LENGTHS, 60)} AS minutes, COUNT(*) AS runs FROM events WHERE name = 'night' AND ${SINCE} AND at >= ?1 GROUP BY minutes ORDER BY minutes`,
   // Seconds spent in finished runs until a wave was reached, that run included, or until the run that began with so many upgrades.
   // Always counted from a player's first run since the fresh start; the period only chooses who played in it. Whoever began with upgrades brought them from another device, or from runs that were left.
   progress: `SELECT ${[...WAVES.map((n) => `wave${n}`), ...UPGRADES.map((n) => `upgrades${n}`)].map((k) => `AVG(${k}) AS ${k}, COUNT(${k}) AS ${k}_players`).join(', ')} FROM (

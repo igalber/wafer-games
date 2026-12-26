@@ -19,12 +19,15 @@ function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mater
 class Guard {
   readonly root = new THREE.Group();
   armed = false;
+  /** Seconds until it is armed again by itself; 0 when it waits for the next wave. */
+  private wait = 0;
   /** pose: 1 is armed, 0 is spent. */
   constructor(readonly id: GuardId, private pose: (k: number) => void) {
     this.root.position.z = GUARDS[id].line;
   }
   set(owned: boolean) {
     this.root.visible = this.armed = owned;
+    this.wait = 0;
     this.pose(1);
   }
   arm() {
@@ -32,9 +35,14 @@ class Guard {
     this.armed = true;
     void tween(0.5, this.pose);
   }
-  spend() {
+  /** turn: seconds that it takes to be armed again, in a run without waves. */
+  spend(turn: number) {
     this.armed = false;
+    this.wait = turn;
     void tween(0.2, (k) => this.pose(1 - k));
+  }
+  update(dt: number) {
+    if (this.wait > 0 && (this.wait -= dt) <= 0) this.arm();
   }
 }
 
@@ -123,14 +131,20 @@ export class Guards {
   constructor(private strike: (z: Zombie, id: GuardId) => void) {
     this.root.add(...this.all.map((g) => g.root));
   }
-  reset(owned: (id: GuardId) => boolean) { for (const g of this.all) g.set(owned(g.id)); }
+  private turn = 0;
+  /** turn: as in `Guard`, or 0 with waves, where `arm` does it. */
+  reset(owned: (id: GuardId) => boolean, turn = 0) {
+    this.turn = turn;
+    for (const g of this.all) g.set(owned(g.id));
+  }
+  update(dt: number) { for (const g of this.all) g.update(dt); }
   arm() { for (const g of this.all) g.arm(); }
   /** Strikes the first zombie over each line that is still armed. */
   watch(zombies: Zombies) {
     for (const g of this.all) {
       const z = g.armed && zombies.walking.find((o) => o.position.z > g.root.position.z);
       if (!z) continue;
-      g.spend();
+      g.spend(this.turn);
       this.strike(z, g.id);
     }
   }

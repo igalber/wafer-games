@@ -1,6 +1,6 @@
 /* What the owner's page at /stats is told: the play statistics, summed up. Handles no address itself.
    D1 charges for every row that is read, also for reading again what the database has put aside or sorted, and stops all of the account after 5 million in a day.
-   So the events are read twice only: once by player and day (PEOPLE), and once for the runs, lots, shares and errors (RESULTS). Everything else comes from what these two make of them. */
+   So the events are read twice only: once by player and day (PEOPLE), and once for the runs, nights, lots, shares and errors (RESULTS). Everything else comes from what these two make of them. */
 
 import { BADGES, TAKEN_BACK } from '../src/badges';
 import { WEB, type WebNode } from '../src/balance';
@@ -86,7 +86,7 @@ const PEOPLE = `WITH deeds AS MATERIALIZED (
 /** Runs since the fresh start, one after another for each player. A player's runs count from the first one, however old; the period only chooses which of them are told. */
 const RESULTS = `WITH results AS MATERIALIZED (
     SELECT rowid AS id, player, at, name, ${list(['wave', 'upgrades', 'seconds', 'kills', 'best', 'injured'].map((k) => `${amount(k)} AS ${k}`))}, json_extract(data, CASE name WHEN 'share' THEN '$.way' ELSE '$.message' END) AS what
-    FROM events WHERE (name IN ('lot', 'share', 'error') OR (name = 'run' AND ${SINCE})) AND ${KNOWN}
+    FROM events WHERE (name IN ('lot', 'share', 'error') OR (name IN ('run', 'night') AND ${SINCE})) AND ${KNOWN}
   ), runs AS MATERIALIZED (
     SELECT player, at, wave, upgrades, seconds, kills, record, last_at, last_wave, before + 1 AS n, COALESCE(spent, 0) + seconds AS total, CASE before WHEN 0 THEN upgrades ELSE brought END AS brought FROM (
       SELECT *, COUNT(*) OVER earlier AS before, SUM(seconds) OVER earlier AS spent, MAX(wave) OVER earlier AS record, FIRST_VALUE(upgrades) OVER earlier AS brought, LAST_VALUE(at) OVER earlier AS last_at, LAST_VALUE(wave) OVER earlier AS last_wave
@@ -101,13 +101,15 @@ const RESULTS = `WITH results AS MATERIALIZED (
   ), others AS MATERIALIZED (
     SELECT name, CASE name WHEN 'lot' THEN CASE WHEN best >= 0 AND best < 200 THEN CAST(best / 5 AS INTEGER) * 5 END ELSE what END AS what, COUNT(*) AS times, COUNT(DISTINCT player) AS players, MAX(at) AS last,
       ${list(['best', 'injured'].map((k) => `SUM(${k}) AS ${k}, COUNT(${k}) AS ${k}_known`))}
-    FROM results WHERE name != 'run' AND at >= ?1 GROUP BY 1, 2
+    FROM results WHERE name NOT IN ('run', 'night') AND at >= ?1 GROUP BY 1, 2
   ) SELECT
     ${one({
       runs: 'COALESCE(SUM(runs), 0)', seconds: 'SUM(seconds) / SUM(timed)', kills: 'SUM(kills) / SUM(counted)', ...Object.fromEntries([...LENGTHS, 0].map((n) => [`minutes${n}`, `SUM(minutes${n})`])),
       ...Object.fromEntries([...UPGRADES, 0].flatMap((n) => [[`owned${n}`, `SUM(owned${n})`], [`wave${n}`, `SUM(wave * owned${n}) / SUM(owned${n}) FILTER (WHERE wave IS NOT NULL)`]])),
     }, 'ends')} AS sums,
     ${one({ lots: 'COALESCE(SUM(times), 0)', best: 'SUM(best) / SUM(best_known)', injured: 'SUM(injured) / SUM(injured_known)' }, "others WHERE name = 'lot'")} AS lots,
+    ${one({ nights: 'COUNT(*)', players: 'COUNT(DISTINCT player)', seconds: 'AVG(seconds)', longest: 'MAX(seconds)', kills: 'AVG(kills)', ...Object.fromEntries([...LENGTHS, 0].map((n) => [`minutes${n}`, `COUNT(*) FILTER (WHERE minutes = ${n})`])) },
+      `(SELECT *, ${group('seconds', LENGTHS, 60)} AS minutes FROM results WHERE name = 'night' AND at >= ?1)`)} AS nights,
     ${rows(same('wave', 'runs', 'seconds'), '(SELECT wave, SUM(runs) AS runs, SUM(seconds) / SUM(timed) AS seconds FROM ends GROUP BY 1 ORDER BY 1 LIMIT 200)')} AS waves,
     ${rows({ ...same('wave', 'runs'), again: 'COALESCE(again, 0)', stopped: 'runs - COALESCE(soon, 0)' }, '(SELECT wave, SUM(old) AS runs FROM ends GROUP BY 1 HAVING SUM(old) > 0 ORDER BY 1 LIMIT 200) LEFT JOIN nexts ON last_wave IS wave')} AS after,
     ${rows(same('run', 'players', 'wave', 'seconds', 'better'), '(SELECT n AS run, SUM(runs) AS players, SUM(wave * runs) / SUM(runs) FILTER (WHERE wave IS NOT NULL) AS wave, SUM(seconds) / SUM(timed) AS seconds, SUM(better) AS better FROM ends WHERE n IS NOT NULL GROUP BY 1)')} AS attempts,
@@ -138,7 +140,7 @@ export async function sumUp(db: Database, since: number, now: number) {
   const answers = await run(db, [...STATEMENTS, ...BADGE_OWNERS, ...UPGRADE_OWNERS].map((sql) => db.prepare(sql).bind(...(sql.includes('?2') ? [since, now] : [since]))));
   const [[people], [results], [totals], countries, ...owned] = answers.map((a) => a.results as Row[]);
   const p = Object.fromEntries(Object.entries(people).map(([k, v]) => [k, JSON.parse(v)])) as Record<string, Row[]>, r = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, JSON.parse(v)])) as Record<string, Row[]>;
-  const [sums] = p.sums, [users] = p.users, [ends] = r.sums;
+  const [sums] = p.sums, [users] = p.users, [ends] = r.sums, [nights] = r.nights;
   const pick = (from: Row, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, from[k]]));
   const holders = (list: Row[][]) => list.flatMap(([row]) => Object.entries(row)).filter(([, n]) => n > 0).map(([id, players]) => ({ id, players }));
   /** The groups that anyone is in, in order. */
@@ -161,6 +163,9 @@ export async function sumUp(db: Database, since: number, now: number) {
       runs: [pick(ends, 'runs', 'seconds', 'kills')],
       waves: r.waves,
       lengths: grouped(LENGTHS, (n) => ({ minutes: n, runs: ends[`minutes${n}`] })),
+      // Night Shift, the endless runs. They are in none of the others here.
+      nights: [pick(nights, 'nights', 'players', 'seconds', 'longest', 'kills')],
+      dawns: grouped(LENGTHS, (n) => ({ minutes: n, runs: nights[`minutes${n}`] })),
       // Seconds spent in finished runs until a wave was reached, that run included, or until the run that began with so many upgrades.
       // Always counted from a player's first run since the fresh start; the period only chooses who played in it. Whoever began with upgrades brought them from another device, or from runs that were left.
       progress: r.progress,
