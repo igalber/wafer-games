@@ -47,7 +47,7 @@ test('all names are taken from the list', () => {
 
 test('no two items have the same name, and no name in the browsers of players has changed', () => {
   expect(new Set(NAMES).size).toBe(NAMES.length);
-  for (const name of ['progress-2', 'achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2', 'cheat', 'backup', 'options', 'sync-2', 'sync-hint', 'fresh-start', 'board-2', 'player', 'no-stats', 'stats-key', 'progress', 'achievements', 'best-score', 'scores', 'sync', 'board']) {
+  for (const name of ['progress-2', 'achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2', 'cheat', 'backup', 'options', 'muted', 'sync-2', 'sync-hint', 'fresh-start', 'board-2', 'player', 'no-stats', 'stats-key', 'progress', 'achievements', 'best-score', 'scores', 'sync', 'board']) {
     expect(NAMES, `wafer-games.${name} is gone from the list in src/storage.ts, so what players have saved under it is lost, and Reset progress leaves it behind`).toContain(`wafer-games.${name}`);
   }
 });
@@ -64,7 +64,7 @@ test('Reset progress erases what the list says, and nothing else', async () => {
   const { wipe } = await import('../../src/progress');
   wipe();
   for (const [key, { name, reset }] of LIST) expect(name in saved, `${key} after Reset progress; see \`reset\` in src/storage.ts, and \`wipe\` in src/progress.ts`).toBe(!reset);
-  expect(Object.keys(saved).sort()).toEqual(['other', 'wafer-games.board', 'wafer-games.board-2', 'wafer-games.fresh-start', 'wafer-games.no-stats', 'wafer-games.options', 'wafer-games.player', 'wafer-games.stats-key', 'wafer-games.sync', 'wafer-games.sync-2', 'wafer-games.sync-hint', 'wafer-games.unknown']);
+  expect(Object.keys(saved).sort()).toEqual(['other', 'wafer-games.board', 'wafer-games.board-2', 'wafer-games.fresh-start', 'wafer-games.muted', 'wafer-games.no-stats', 'wafer-games.options', 'wafer-games.player', 'wafer-games.stats-key', 'wafer-games.sync', 'wafer-games.sync-2', 'wafer-games.sync-hint', 'wafer-games.unknown']);
 });
 
 test('Delete all my data erases every item of the game but those that the list keeps', async () => {

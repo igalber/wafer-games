@@ -27,6 +27,8 @@ export const SAVED = {
   backup: { name: 'wafer-games.backup', reset: true, erase: true, sync: [] },
   /** What the player sets in the options, with the time of each change, the nickname, the flag and the key of the World board. */
   options: { name: 'wafer-games.options', reset: false, erase: true, sync: ['settings'] },
+  /** There while the sound is muted. Not synced: whether it may be heard depends on where the device is. */
+  muted: { name: 'wafer-games.muted', reset: false, erase: true, sync: [] },
   /** The key of the sync link, the id of this device in it, and what the other devices have added. It goes on after a reset, which reaches the other devices through it. */
   sync: { name: 'wafer-games.sync-2', reset: false, erase: true, sync: [] },
   /** The day of the last hint about the sync, empty before the first, `never` once there was a link. */

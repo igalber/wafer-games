@@ -64,7 +64,7 @@ Events are kept for 13 months. A day takes 8,000 of them and 1,500 new players. 
 - Zombie attack and Practice: the wafer goes where the swipe points. In Zombie attack weapons have buttons. After the laser or X-ray button, tap (or drag and let go) where it should fire.
 - Olympics: a longer swipe flies higher.
 - Escape pauses, and goes on. In Zombie attack Q, W, E, R and T order the next FOUP, and 1 to 5 are the weapons: laser, X-ray, litho scanner, chill and Kill All. EMO and target lock have only their buttons. There are no other keys.
-- **Options** in the menu: nickname and flag, syncing devices, volume, hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, turning off the play statistics, starting over, deleting all data, and the build number.
+- **Options** in the menu: nickname and flag, syncing devices, volume (Mute, on the menu, is kept for each device), hiding the tips, the camera for a phone held upright (on touch devices only), a cheat code, turning off the play statistics, starting over, deleting all data, and the build number.
 
 | File | What it holds |
 | --- | --- |

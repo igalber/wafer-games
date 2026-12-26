@@ -105,6 +105,8 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await expect.poll(players).toEqual([{ name: 'Dana', country: '' }]);
   const lot = sent.length; // Once for the whole lot.
   expect(lot).toBe(2);
+  // Exactly what was thrown: rounded twice, the board could show 35.1 m for a throw that the game calls 35.2 m.
+  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.scores-2']).throws.map((t: any) => t.value))).toContain(sent[1].body.result.entry[0]);
   await page.click('#pause');
   await page.click('#open-options');
   await page.selectOption('#country', { label: 'Israel' });
@@ -386,6 +388,37 @@ test('two synced devices share their lines on the board', async ({ page, other }
   expect(players()).toHaveLength(1);
   expect(new Set(sent.map((s) => s.body.key)).size).toBe(1);
   expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+});
+
+for (const [where, leave] of [
+  ['in the options', async (p: Page) => { await p.click('#open-options'); await p.uncheck('#on-world'); }],
+  ['on the board', async (p: Page) => { await openWorld(p); await p.click('#world-leave'); }],
+] as const) test(`who leaves the board ${where} has left it on the other devices too, even if this one stops syncing right after`, async ({ page, other }) => {
+  for (const p of [page, other]) await connect(p);
+  await joined(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
+  await open(page);
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
+  await other.goto(`/${new URL(await page.evaluate(() => (window as any).copied as string)).hash}`);
+  await loaded(other);
+  await other.click('#join-yes');
+  const board = (p: Page) => p.evaluate(() => JSON.parse(localStorage['wafer-games.options']).board as string);
+  const version = () => db.sqlite.prepare('SELECT version FROM saves').get()!.version as number;
+  expect(await board(other)).toBe('k'.repeat(22));
+  await expect.poll(players).toHaveLength(1);
+
+  const before = version();
+  await leave(other);
+  await expect.poll(version).toBeGreaterThan(before); // At once, not with the next sync in a minute.
+  await other.evaluate(() => document.getElementById('sync-leave')!.click());
+  await expect(other.locator('#sync-status')).toHaveText('This device no longer syncs. The link still works on the others.');
+  await page.reload();
+  await loaded(page);
+  await expect.poll(() => board(page)).toBe('');
+  expect(players()).toEqual([]);
 });
 
 test('two devices that were both on the board keep the best of both when they are linked', async ({ page, other }) => {

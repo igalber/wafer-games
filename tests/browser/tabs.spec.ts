@@ -147,6 +147,38 @@ test('settings from two tabs are all kept, and show in both', async ({ page, tab
   await page.click('#hide-tips');
   await expect(tab.locator('#hud')).toHaveClass(/no-tips/);
   expect(await read(page, 'options')).toMatchObject({ name: 'Dana', volume: 0.4, hideTips: true });
+  await tab.click('#options-close');
+  await tab.click('#mute');
+  await expect(page.locator('#mute')).toHaveText('Unmute');
+});
+
+test('open options show what is changed in another tab, but leave alone a name that is being typed', async ({ page, tab }) => {
+  for (const p of [page, tab]) await p.route('**/api/board', (route) => route.fulfill({ status: 204 }));
+  await start(page);
+  await join(tab);
+  for (const p of [page, tab]) await p.click('#open-options');
+  await page.fill('#name', 'Dana');
+  await page.press('#name', 'Enter');
+  await expect(tab.locator('#name')).toHaveValue('Dana');
+  await page.fill('#volume', '40');
+  await expect(tab.locator('#volume')).toHaveValue('40');
+  await expect(tab.locator('#volume-level')).toHaveText('40%');
+  await tab.fill('#name', 'Dan');
+  await page.uncheck('#on-world');
+  await page.check('#hide-tips');
+  await page.selectOption('#country', 'JP');
+  await expect(tab.locator('#on-world')).not.toBeChecked();
+  await expect(tab.locator('#hide-tips')).toBeChecked();
+  await expect(tab.locator('#country')).toHaveValue('JP');
+  await expect(tab.locator('#name')).toHaveValue('Dan');
+  // Nor one that was refused and is still to be corrected.
+  await tab.fill('#name', 'Shit');
+  await tab.press('#name', 'Enter');
+  await page.uncheck('#hide-tips');
+  await expect(tab.locator('#hide-tips')).not.toBeChecked();
+  await expect(tab.locator('#name')).toHaveValue('Shit');
+  await expect(tab.locator('#name-status')).toContainText('did not pass');
+  expect((await read(page, 'options')).name).toBe('Dana');
 });
 
 const FULL = {

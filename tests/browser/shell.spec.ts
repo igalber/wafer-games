@@ -17,6 +17,23 @@ test('pausing stops the game, and resuming goes on with it', async ({ page }) =>
   await expect.poll(where).toBeGreaterThan(paused);
 });
 
+test('a banner that has been shown does not come back after a pause', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  await page.evaluate(() => (window as any).game.startWave());
+  const banner = page.locator('#banner'), playing = () => banner.evaluate((b) => b.getAnimations().length);
+  await expect(banner).toHaveText('Wave 1');
+  expect(await playing()).toBe(1);
+  await banner.evaluate((b) => new Promise((done) => { b.addEventListener('animationend', done); b.getAnimations()[0].finish(); }));
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+  expect(await playing()).toBe(0);
+  await page.evaluate(() => (window as any).game.startWave());
+  expect(await playing()).toBe(1); // The next one shows.
+});
+
 test('switching modes swaps the HUD and leaves nothing running', { tag: '@critical' }, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');

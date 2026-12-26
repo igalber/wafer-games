@@ -1,5 +1,5 @@
 import { setVolume, sfx } from './audio';
-import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { chooseBoard, joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
 import { COUNTRIES, acceptCountry, flagOf } from './countries';
 import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
@@ -35,6 +35,7 @@ export function showSettings() {
   $('hud').classList.toggle('no-tips', settings.hideTips);
   $('menu-name').textContent = settings.name;
   $('menu-name').hidden = !settings.name;
+  refillOptions();
 }
 /** To be called where they were changed: the World board hears of it too. */
 export function applySettings() {
@@ -58,14 +59,23 @@ function showStats() {
 }
 function fillIn() {
   name.value = settings.name;
+  judgeName('');
+  fillRest();
+}
+/** All but the name. */
+function fillRest() {
   showFlag();
   world.checked = onBoard();
-  $('world-told').textContent = '';
-  judgeName('');
   showVolume();
   tips.checked = settings.hideTips;
   showStats();
   for (const c of cameras) c.checked = c.value === settings.camera;
+}
+/** Shows in the open dialog what another tab or device has changed, but leaves alone a name that is being typed or corrected. */
+export function refillOptions() {
+  if (!dialog.open) return;
+  if (document.activeElement === name || nameStatus.textContent) fillRest();
+  else fillIn();
 }
 function showCheat() {
   $('cheat').hidden = !progress.cheating;
@@ -84,6 +94,7 @@ function askReset(asking: boolean) {
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
     fillIn();
+    $('world-told').textContent = '';
     codeStatus.textContent = '';
     code.value = '';
     showCheat();
@@ -148,7 +159,7 @@ country.addEventListener('change', () => {
 world.addEventListener('change', async () => {
   const on = world.checked, told = $('world-told'), was = !!settings.board;
   told.textContent = '';
-  const fine = await setBoard(on);
+  const fine = await chooseBoard(on);
   if (on !== world.checked) return; // Changed again meanwhile.
   if (!on && was) told.textContent = fine ? 'Your results are erased from the board.' : 'Your results could not be erased yet. The game tries again the next time it is opened.';
 });

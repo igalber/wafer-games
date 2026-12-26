@@ -167,6 +167,15 @@ export function setBoard(on: boolean) {
   if (on !== !!settings.board || !boardChosen()) change('board', on ? newKey() : '');
   return updateBoard();
 }
+let onChoice = () => {};
+/** For the sync, which cannot be imported here: called when the player has joined or left. */
+export const whenChosen = (then: () => void) => { onChoice = then; };
+/** To be called when the player has chosen it. The synced devices hear of it at once. */
+export function chooseBoard(on: boolean) {
+  const told = setBoard(on);
+  onChoice();
+  return told;
+}
 /** A name that was entered puts the player on the board, but not one who has left it. */
 export function joinByName() {
   if (settings.name && !boardChosen()) change('board', newKey());
@@ -282,7 +291,7 @@ for (const s of spans) s.addEventListener('change', () => void load());
 
 async function press(button: HTMLButtonElement, on: boolean, done: string, failed: string) {
   button.disabled = true;
-  const told = setBoard(on);
+  const told = chooseBoard(on);
   await drawMe();
   status.textContent = await told ? done : failed;
   button.disabled = false;

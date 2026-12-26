@@ -13,6 +13,9 @@ const shelf = $('shelf'), body = $('stock-body');
 /** Room for it next to the web; the same in style.css. */
 const wide = matchMedia('(min-width: 1100px) and (min-height: 600px)');
 let bought = () => {};
+/** The last purchase. A click on the same button this soon after it, in ms, is the second one of a double click: by then the button offers the next one, and nothing can be given back. */
+let last = { id: '', at: 0 };
+const TWICE = 400;
 
 const known = () => STOCK_IDS.filter((id) => progress.level(id));
 const USES: Record<SupplyId, string> = { laser: 'laser shots', xray: 'X-ray shots', cryo: 'deep chills' };
@@ -42,9 +45,14 @@ function row(id: StockId) {
     buy.setAttribute('aria-label', own >= most ? `${name}: quota reached` : `Buy ${wanted} ${name}, ${gb(wanted * price)}`);
   };
   set(1); // So that one tap on the button buys one.
-  slider.addEventListener('input', () => set(Number(slider.value) - own));
-  buy.addEventListener('click', () => {
+  slider.addEventListener('input', () => {
+    set(Number(slider.value) - own);
+    last.id = ''; // The next click is for what was chosen now.
+  });
+  buy.addEventListener('click', (e) => {
+    if (last.id === id && e.timeStamp - last.at < TWICE) return;
     if (!progress.restock(id, n)) return draw(); // The RAM has just been spent in another tab.
+    last = { id, at: e.timeStamp };
     sfx.buy();
     draw();
     bought();

@@ -225,7 +225,7 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   } else {
     lotBest = Math.max(lotBest, d);
     scores.addThrow(d);
-    recordForBoard('olympics', [Math.round(d * 100) / 100]);
+    recordForBoard('olympics', [d]); // Not rounded, or the board, which rounds it again, could show another distance than the game.
     if (d > AT.metres) award('die-shot');
   }
   best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.

@@ -4,7 +4,7 @@ import { setMuted, unlockAudio } from './audio';
 import { defense, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
-import { applySettings, BUILD, optionsButton, showSettings } from './options';
+import { applySettings, BUILD, optionsButton, refillOptions, showSettings } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
@@ -12,7 +12,7 @@ import { refreshSettings } from './settings';
 import { shareButtons } from './share';
 import { $ } from './dom';
 import { bays, camera, canvas, isPortrait, type Mode, renderer, scene, shared, tools } from './stage';
-import { follow, readNumber, SAVED } from './storage';
+import { drop, follow, read, readNumber, SAVED, write } from './storage';
 import { RELEASE } from './world';
 import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
@@ -108,14 +108,19 @@ describe(() => ({
 // The last event that a phone reliably gives before the page is closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });
 
-let muted = false;
-function silence(m: boolean) {
-  muted = m;
-  setMuted(muted);
-  mute.textContent = muted ? 'Unmute' : 'Mute';
-  mute.setAttribute('aria-pressed', String(muted));
+const muted = () => read(SAVED.muted.name) !== null;
+function showMuted() {
+  setMuted(muted());
+  mute.textContent = muted() ? 'Unmute' : 'Mute';
+  mute.setAttribute('aria-pressed', String(muted()));
 }
-mute.addEventListener('click', () => silence(!muted));
+function silence(m: boolean) {
+  if (m) write(SAVED.muted.name, 'yes');
+  else drop(SAVED.muted.name);
+  showMuted();
+}
+showMuted();
+mute.addEventListener('click', () => silence(!muted()));
 optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart });
 
 /* ---------- Input ---------- */
@@ -161,6 +166,8 @@ function catchUp(e?: StorageEvent) {
     showSettings();
     resize(); // For another camera.
   }
+  showMuted();
+  refillOptions();
   if (free()) {
     progress.renew();
     tree.refresh();

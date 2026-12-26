@@ -387,6 +387,39 @@ test('a link can be turned down, and a device can stop syncing and join again wi
   }
 });
 
+test('what was changed last still reaches the others when a device stops syncing, which takes nothing over any more', async ({ page, other }) => {
+  await start(page, { ram: 100 });
+  const link = await createLink(page);
+  await start(other, {}, link);
+  await other.click('#join-yes');
+  await other.click('#open-options');
+  await expect(other.locator('#sync-status')).toHaveText('Synced.');
+  allowRefusals(other); // 409, as this device has not seen what the other one is about to store.
+  await earn(page, 7);
+  await hide(page, true);
+  await expect.poll(() => savedRam(link)).toBe(107);
+  await earn(other, 20);
+  await other.fill('#volume', '40');
+  await other.click('#sync-leave');
+  await expect(other.locator('#sync-status')).toHaveText('This device no longer syncs. The link still works on the others.');
+  expect((await progress(other)).ram).toBe(120);
+  expect(await savedRam(link)).toBe(127);
+  await page.reload();
+  await loaded(page);
+  await expect.poll(async () => (await progress(page)).ram).toBe(127);
+  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.options']).volume)).toBe(0.4);
+
+  // A server in trouble keeps nobody from leaving, but they are told.
+  allowRefusals(page);
+  broken = 502;
+  await earn(page, 1);
+  await page.click('#open-options');
+  await page.click('#sync-leave');
+  await expect(page.locator('#sync-status')).toContainText('What you changed last could not be sent');
+  await expect(page.locator('#sync-on')).toBeVisible();
+  expect((await progress(page)).ram).toBe(128);
+});
+
 test('without a server the game goes on, and what was reached follows later', async ({ page }) => {
   allowRefusals(page);
   broken = 502;

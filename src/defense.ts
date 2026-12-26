@@ -122,6 +122,7 @@ function banner(text: string) {
   void ui.banner.offsetWidth; // Restarts the animation.
   ui.banner.classList.add('show');
 }
+ui.banner.addEventListener('animationend', () => ui.banner.classList.remove('show')); // Or it would play again whenever the HUD comes back after a pause.
 /** Every port stands empty, and nothing is on order. */
 const needsOrder = () => !lots.ordered && cell.stations.every((s) => s.state === 'empty');
 function hintText() {

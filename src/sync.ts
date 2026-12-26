@@ -1,5 +1,5 @@
 import { achievements, adoptAchievements } from './achievements';
-import { carryOver } from './board';
+import { carryOver, whenChosen } from './board';
 import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
@@ -18,6 +18,8 @@ const KEY = SAVED.sync.name, HINTED = SAVED.syncHint.name, NEVER = 'never', BACK
 const RECORDS = { score: SAVED.score.name, metres: SAVED.metres.name, streak: SAVED.streak.name } as const;
 /** Milliseconds between two saves while playing. More often would use up the requests of a day sooner; see DAILY in the function. */
 const EVERY = 60_000;
+/** How long a device that stops syncing waits for the server, in ms. */
+const PATIENCE = 6_000;
 
 /** What this browser remembers. `others`: what the other devices had added to the counters when their part was last taken over; the rest is from here. */
 interface Link { key: string; device: string; era: number; since: number; others: Save['devices'] }
@@ -137,8 +139,10 @@ async function read(answer: Response, k: Keys) {
 /** The shell. `free`: whether progress may change now; `changed`: shows it once it has, and ends a run that is under way. */
 interface Shell { ready: Promise<void>; free(): boolean; pause(): void; changed(): void }
 let shell: Shell;
+/** While this device is about to stop syncing: it only tells the others what it has, and takes nothing over any more. */
+let parting = false;
 function settle() {
-  if (shell.free() && takeOver()) shell.changed();
+  if (!parting && shell.free() && takeOver()) shell.changed();
 }
 
 /** Whether the save on the server may have changed since it was seen. */
@@ -167,28 +171,39 @@ async function level(l: Link) {
   throw new Error('save: the other devices were always faster');
 }
 /** `again`: a sync was asked for while one was under way, which may have been too late for what the player has just reached. */
-let running = false, again = false, arrived: () => void;
+let running: Promise<boolean> | null = null, again = false, arrived: () => void;
 /** Resolves once this device knows what the others have done, or has no others. Without a connection that can be never. */
 export const levelled = new Promise<void>((done) => { arrived = done; });
-/** Brings this device and the server level. Never fails; the options show how it went. */
-export async function sync() {
-  if (!link || !linked()) return arrived();
-  if (running) {
-    again = true;
-    return;
+/** Brings this device and the server level. Never fails: returns whether it has worked, and the options show how it went. */
+export function sync(): Promise<boolean> {
+  again = true;
+  return running ??= (async () => {
+    let fine = true;
+    while (again) {
+      again = false;
+      fine = await attempt();
+    }
+    running = null;
+    return fine;
+  })();
+}
+async function attempt() {
+  if (!link || !linked()) {
+    arrived();
+    return true;
   }
   const l = link;
-  running = true;
-  again = false;
   try {
     await level(l);
     arrived();
     if (link?.key === l.key) say('Synced.');
+    return true;
   } catch (e) {
-    if (link?.key !== l.key) return;
+    if (link?.key !== l.key) return true;
     if (e instanceof RangeError) { // From `seal`. What the others have is here by now, and nothing is asked of the server before something changes.
       arrived();
-      return say('This link is full: too many devices have joined it. To sync again, delete it and create a new one. Your progress is still on this device.');
+      say('This link is full: too many devices have joined it. To sync again, delete it and create a new one. Your progress is still on this device.');
+      return false;
     }
     stale = true;
     if (e instanceof Refused && e.status === 410) {
@@ -196,9 +211,7 @@ export async function sync() {
       arrived();
       say('The sync link was deleted, or not used for a year. Your progress is still on this device.');
     } else say(problem(e, 'Not synced yet. Your progress is on this device, and the next try is in a minute.'));
-  } finally {
-    running = false;
-    if (again) void sync();
+    return false;
   }
 }
 const problem = (e: unknown, other: string) => (e instanceof Refused && e.status === 429 ? 'Too many players are syncing today. Please try again tomorrow.' : other);
@@ -264,9 +277,15 @@ $('sync-paste').addEventListener('submit', (e) => {
   say('');
   void open(key);
 });
-button('sync-leave', () => {
+button('sync-leave', async () => {
+  say('Disconnecting…');
+  // What was changed last is for the others too, such as leaving the World board. A server that does not answer keeps nobody from disconnecting.
+  parting = true;
+  const told = await Promise.race([sync(), new Promise<boolean>((done) => setTimeout(done, PATIENCE, false))]);
+  parting = false;
+  if (!link) return; // It was deleted on another device, and `sync` has said so.
   forget();
-  say('This device no longer syncs. The link still works on the others.');
+  say(told ? 'This device no longer syncs. The link still works on the others.' : 'This device no longer syncs. What you changed last could not be sent to the others, where the link still works.');
 });
 $('sync-delete').addEventListener('click', () => {
   $('sync-ways').hidden = true;
@@ -434,6 +453,7 @@ function openAddress() {
 
 export function startSync(s: Shell) {
   shell = s;
+  whenChosen(() => void sync());
   show();
   const opening = openAddress();
   offerSync(opening);
