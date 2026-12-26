@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
 import { onRequestGet as readTotals } from '../../functions/api/totals';
 import { SITE } from '../../functions/shared';
+import { DAILY } from '../../functions/upkeep';
 import { BADGES } from '../../src/badges';
 import { WEB, type WebNode } from '../../src/balance';
 import { RELEASE } from '../../src/world';
@@ -40,9 +41,8 @@ test('a player is erased with all events, and the totals on the menu go on', asy
   await send({ player: BOB, name: 'time', data: { silicon: 1, bonked: 1 }, state: nothing });
   sqlite.exec('UPDATE totals SET at = at - 61000');
   expect(await totals()).toEqual({ shattered: 16, bonked: 7 });
-  sqlite.exec("UPDATE limits SET n = 20 WHERE name = 'erase'");
-  expect(await erase(BOB)).toBe(429);
-  expect(count('players')).toBe(1);
+  expect(await erase(BOB)).toBe(204);
+  expect([count('events'), count('players')]).toEqual([0, 0]);
 });
 
 test('events are summed up per player, mode and result', async () => {
@@ -58,7 +58,8 @@ test('events are summed up per player, mode and result', async () => {
   await send({ player: BOB, name: 'share', touch: true, data: { way: 'link' }, state: { ...nothing, badges: ['first'] } });
 
   const s = await read();
-  expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, load: 3, score: 900 });
+  expect(s.totals[0]).toMatchObject({ players: 2, fresh: 2, returned: 0, visits: 2, score: 900 });
+  expect(s.loads).toEqual([expect.objectContaining({ day: new Date().toISOString().slice(0, 10), mouse3: 1, mouse5: 0, touch3: 0, touch5: 1 })]);
   expect(s.days).toEqual([{ day: new Date().toISOString().slice(0, 10), players: 2, fresh: 2, visits: 2, defense: 120, olympics: 60, practice: 60 }]);
   expect(s.funnel).toEqual([{ visited: 2, played: 2, attacked: 1, runs1: 1, runs3: 0, runs10: 0 }]);
   expect(s.habits).toEqual(expect.arrayContaining([{ touch: 0, minutes: 1, fps: 55, players: 1 }, { touch: 1, minutes: 1, fps: 20, players: 1 }]));
@@ -214,6 +215,17 @@ test('reading needs the key, and both need to be set up', async () => {
   expect(await send({ player: ANN, name: 'visit' }, SITE, {})).toBe(503);
 });
 
+test('a page that was left loading for hours does not count as a loading time', async () => {
+  for (const load of [1.7, 60, 60.1, 69_746.5, -1]) await send({ player: ANN, name: 'visit', data: { load }, state: nothing });
+  // Out of sight while it loaded.
+  await send({ player: ANN, name: 'visit', data: {}, state: nothing });
+  const s = await read();
+  expect(s.totals[0].visits).toBe(6);
+  expect(s.loads).toHaveLength(1);
+  const { day, ...counts } = s.loads[0];
+  expect(Object.entries(counts).filter(([, n]) => n)).toEqual([['mouse2', 1], ['mouse11', 1]]);
+});
+
 test('huge numbers do not break the statistics', async () => {
   const time = (seconds: number) => send({ player: ANN, name: 'time', mode: 'defense', data: { seconds, fps: 60, silicon: seconds }, state: { ...nothing, score: 1e300 } });
   for (const seconds of [9e18, 9e18, -9e18]) expect(await time(seconds)).toBe(204);
@@ -226,7 +238,7 @@ test('huge numbers do not break the statistics', async () => {
 test('a day takes only so many events, and the next day starts afresh', async () => {
   const visit = () => send({ player: ANN, name: 'visit', state: nothing });
   expect(await visit()).toBe(204);
-  sqlite.exec('UPDATE limits SET n = 13999');
+  sqlite.exec(`UPDATE limits SET n = ${DAILY - 1} WHERE name = 'events'`);
   expect(await visit()).toBe(204);
   expect(await visit()).toBe(429);
   expect((await read()).totals[0].visits).toBe(2);

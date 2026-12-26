@@ -255,7 +255,7 @@ function haloTexture() {
 }
 
 /** What dropped a zombie: decides how the body flies and looks. */
-export type Cause = 'wafer' | 'headshot' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall';
+export type Cause = 'wafer' | 'headshot' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall' | 'oht';
 
 export class Zombie {
   private root = new THREE.Object3D();
@@ -603,14 +603,14 @@ export class Zombies {
     this.root.add(this.halos);
   }
 
-  /** Returns false when the floor is full; try again later. */
+  /** Returns null when the floor is full; try again later. */
   spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3, way: Way | null = null) {
-    if (this.walking.length >= CAP - MAX_BODIES) return false;
+    if (this.walking.length >= CAP - MAX_BODIES) return null;
     const z = new Zombie(speed, kind, undefined, way);
     if (at) z.position.copy(at);
     if (way) this.hatches.add(z);
     this.walking.push(z);
-    return true;
+    return z;
   }
   spawnBoss(speed: number, hp: number, look = 0) {
     const z = new Zombie(speed, 'boss', hp, null, look);

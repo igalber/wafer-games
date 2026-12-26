@@ -45,6 +45,7 @@ export class Cell {
   }
   reset() {
     this.clear();
+    progress.renew();
     this.robot.dual = progress.level('arm') > 0;
     this.robot.pace = SERVO_PACE[progress.level('servo')] * (this.setup.tempo ?? 1);
     for (let i = 0; i <= progress.level('port'); i++) {

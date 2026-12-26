@@ -10,10 +10,12 @@ import { type Dialog, Dialogs, MESSAGES } from './dialogs';
 import { HALF_WIDTH } from './fab';
 import { FLAT, stepFlight } from './flight';
 import { practiceLot } from './lots';
-import { Traffic } from './oht';
+import { Carriers } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { cancelTweens, updateTweens } from './tween';
 import { Debris, type Wafer, WAFER_R } from './wafer';
 
@@ -22,12 +24,12 @@ import { Debris, type Wafer, WAFER_R } from './wafer';
 const ui = { ...shared, closed: $('closed'), accuracy: $('accuracy'), streak: $('streak'), best: $('best-streak'), fixes: $('fixes') };
 const root = new THREE.Group();
 const dialogs = new Dialogs();
-const traffic = new Traffic(7.2, -7.2);
+const oht = new Carriers(7.2, -7.2);
 const aimLine = makeAimLine();
 /** Only dummy wafers, and no weapons. */
 const cell = new Cell(root, { supply: practiceLot, onThrown: (wafer, v) => flights.push({ wafer, v }) });
 const { robot } = cell;
-root.add(dialogs.root, traffic.root, aimLine);
+root.add(dialogs.root, oht.root, aimLine);
 
 /* ---------- State ---------- */
 type Flight = { wafer: Wafer; v: THREE.Vector3 };
@@ -37,7 +39,7 @@ let spent: Debris[] = [];
 const MAX_SPENT = 12;
 /** Throws that have landed, and how many of them closed a message. */
 let thrown = 0, closed = 0, streak = 0;
-const BEST_KEY = 'wafer-games.best-streak';
+const BEST_KEY = SAVED.streak.name;
 let best = 0;
 /** The entry of the current streak in the high scores. */
 let kept: ReturnType<typeof scores.keepStreak> = null;
@@ -122,8 +124,9 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     closed++;
     count('closed');
     streak++;
-    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     kept = scores.keepStreak(streak, kept);
+    best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
+    if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) award('all-errors');
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');
@@ -207,7 +210,7 @@ function update(dt: number) {
   for (let i = 0; i < 4; i++) flights = flights.filter((f) => fly(f, dt / 4));
   for (const d of spent) d.update(dt);
   cell.update(dt);
-  traffic.update(dt);
+  oht.update(dt);
   rig.follow(dt, cell);
   camera.position.copy(rig.eye);
   camera.lookAt(rig.look);

@@ -29,6 +29,26 @@ test('the volume is kept, and changing it ends the silence', async ({ page }) =>
   await expect(page.locator('#menu')).toBeVisible();
 });
 
+test('the game stays muted after a reload, until the sound is turned on again', async ({ page }) => {
+  await open(page);
+  const mute = page.locator('#mute');
+  await mute.click();
+  await page.reload();
+  await loaded(page);
+  await expect(mute).toHaveText('Unmute');
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await mute.click();
+  await page.reload();
+  await loaded(page);
+  await expect(mute).toHaveText('Mute');
+  await mute.click();
+  await page.click('#open-options');
+  await page.fill('#volume', '40'); // Whoever sets the volume wants to hear something.
+  await page.reload();
+  await loaded(page);
+  await expect(mute).toHaveText('Mute');
+});
+
 test('the tips can be hidden in every mode, and stay hidden after a reload', async ({ page }) => {
   await open(page);
   const hint = page.locator('#hint');
@@ -269,6 +289,7 @@ test('starting over erases what was reached, after a question, and keeps the opt
   await loaded(page);
   await page.click('#open-options');
   await page.click('#reset');
+  await expect(page.locator('#reset-text span').last()).toBeHidden(); // Only synced devices keep a backup.
   await page.click('#reset-no');
   await expect(page.locator('#reset')).toBeVisible();
   expect(await saved(page, 'best-score-2')).toBe('900');

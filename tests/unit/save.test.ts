@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestPost, onRequestPut } from '../../functions/api/save';
 import { onRequestPost as onEvent } from '../../functions/api/diagnostics';
 import { SITE } from '../../functions/shared';
-import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal, honours, renew, FRESH_ERA } from '../../src/save';
+import { clean, keyIn, keysOf, linkTo, merge, newKey, type Save, seal, total, unseal, worth, honours, renew, FRESH_ERA } from '../../src/save';
 import { database } from './d1';
 
 /* Syncing: how saves are put together and encrypted, and the server side. The game's part is in tests/browser/sync.spec.ts. */
@@ -72,6 +72,18 @@ test('a save from the first release keeps all but Zombie attack, whichever devic
 test('of what two devices have in the storeroom, the larger number of each counts', () => {
   expect(merge(save({ stock: { laser: 3, sic: 1 } }), save({ stock: { laser: 2, cryo: 4 } })).stock).toEqual({ cryo: 4, laser: 3, sic: 1 });
   expect(clean({ stock: { laser: 2.9, sic: -1, cryo: '3', XRAY: 4, xray: 1e9 } }).stock).toEqual({ laser: 2, xray: 99 });
+});
+
+test('the backup of a device has all its runs, and the richer of two is known in every mode', () => {
+  const runs = Array.from({ length: 40 }, (_, i) => [1000 + i, i, 4, 20, 90, 1] as Save['runs'][number]);
+  expect(clean({ runs }).runs).toHaveLength(15); // The newest are also the best.
+  expect(clean({ runs: [...runs, null, 'x'] }, true).runs).toEqual(runs);
+  expect(worth(save())).toBe(0);
+  const old = save({ devices: { dhere: [300, 40] }, done: ['first', 'edge'], metres: 20, streak: 4 });
+  for (const less of [{ devices: { dhere: [250, 40] } }, { done: ['first'] }, { metres: 19 }, { streak: 3 }] satisfies Partial<Save>[]) expect(worth(save({ ...old, ...less })), JSON.stringify(less)).toBeLessThan(worth(old));
+  // What several devices have earned, and a start in one mode against much in the others.
+  expect(worth(save({ ...old, devices: { dhere: [200, 0], dpc: [100, 0] } }))).toBe(worth(old));
+  expect(worth(save({ devices: { dhere: [30, 5] }, done: ['first'] }))).toBeLessThan(worth(save({ done: ['edge', 'z-max', 'fly'], metres: 41 })));
 });
 
 test('a save with anything in it becomes a valid one', () => {
@@ -162,6 +174,23 @@ test('a day has a limit of requests, and one of new links that leaves the others
   sqlite.exec("UPDATE limits SET n = 15000 WHERE name = 'saves'");
   expect((await send('POST', { id: ID }))[0]).toBe(429);
   expect(rows('saves')).toBe(1);
+});
+
+test('a save can be erased on a day when all requests are used up', async () => {
+  await send('PUT', { id: ID, version: 0, data: data('a') });
+  const used = () => sqlite.prepare("SELECT n FROM limits WHERE name = 'saves'").get()!.n;
+  sqlite.exec("UPDATE limits SET n = 15000 WHERE name = 'saves'");
+  expect((await send('POST', { id: ID }))[0]).toBe(429);
+  expect((await send('PUT', { id: ID, version: 1, data: data('b') }))[0]).toBe(429);
+  expect((await send('DELETE', { id: ID }, { origin: 'https://other.example' }))[0]).toBe(403);
+  expect((await send('DELETE', 'x'.repeat(5_201)))[0]).toBe(413);
+  expect((await send('DELETE', { id: 'me' }))[0]).toBe(400);
+  expect(rows('saves')).toBe(1);
+  expect(await send('DELETE', { id: OTHER })).toEqual([204, null]);
+  expect(rows('saves')).toBe(1);
+  expect(await send('DELETE', { id: ID })).toEqual([204, null]);
+  expect(rows('saves')).toBe(0);
+  expect(used()).toBe(15000);
 });
 
 test('a save that was not used for a year is erased, on a day when someone makes a new link', async () => {

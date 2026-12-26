@@ -12,7 +12,7 @@ interface Context { request: Request; env: { DB?: Database; TICKET_KEY?: string 
 const MAX_BODY = 500;
 /** Results accepted in a day, from everyone together. Each writes about 12 rows, with taking it off again; with the moves, the statistics and the saves that stays under the 100,000 of Cloudflare's free plan. */
 const DAILY = 700;
-/** Moves in a day, from everyone together. Each writes up to about 40 rows. */
+/** Moves in a day, from everyone together. Each writes up to about 50 rows. */
 const MOVES = 30;
 /** Days that a player stays on the board after the last message; the game sends one a month to those who still play. */
 const KEPT = 365;
@@ -21,8 +21,9 @@ const VALID = 2 * DAY;
 /** What a ticket may have been late, in ms, because of a slow connection. */
 const SLACK = 10_000;
 
-const LIST = `SELECT name, country, value, wave, early FROM board JOIN board_players ON id = player
-  WHERE mode = ? AND week = ? AND hidden = 0 ORDER BY value DESC, at LIMIT ${LINES}`;
+/** In the Night Shift `wave` is the number of zombies, which decides between two of the same length. */
+const list = (mode: BoardMode) => `SELECT name, country, value, wave, early FROM board JOIN board_players ON id = player
+  WHERE mode = ? AND week = ? AND hidden = 0 ORDER BY value DESC, ${mode === 'night' ? 'wave DESC, ' : ''}at LIMIT ${LINES}`;
 /** `?span=all` for all time, otherwise this week. Public, so it gives no ids. */
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   const url = new URL(request.url);
@@ -32,7 +33,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
   if (!DB) return reply(503, { error: 'not configured' });
   const week = url.searchParams.get('span') === 'all' ? 0 : weekOf(Date.now());
   try {
-    const lists = await run(DB, BOARDS.map((mode) => DB.prepare(LIST).bind(stored(mode), week)));
+    const lists = await run(DB, BOARDS.map((mode) => DB.prepare(list(mode)).bind(stored(mode), week)));
     return reply(200, Object.fromEntries(BOARDS.map((mode, i) => [mode, lists[i].results])));
   } catch (e) {
     console.error('board', e);
@@ -40,6 +41,8 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
   }
 }
 
+/** The better one of two results stays, as `beats` in world.ts says. */
+const BETTER = 'ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at, seconds = excluded.seconds WHERE excluded.value > value OR (mode = \'night\' AND excluded.value = value AND excluded.wave > wave)';
 /** Takes a name, a flag and `early`, which only goes up (see `Row`), and with `result` also what a player has reached: `entry`, and the `ticket` from api/ticket.ts of the run or lot. */
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
@@ -49,10 +52,10 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   if (body instanceof Response) return body;
   const { key, name, country, early = 0 } = body, result = body.result === null ? null : Object(body.result) as Record<string, unknown>;
   const at = Date.now(), thisWeek = weekOf(at), mode = result?.mode as BoardMode, entry = result?.entry;
-  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && (!BOARDS.includes(mode) || (mode === 'defense' && result.release !== RELEASE)))
+  if (typeof key !== 'string' || !BOARD_KEY.test(key) || (result && (!BOARDS.includes(mode) || (mode !== 'olympics' && result.release !== RELEASE)))
     || typeof name !== 'string' || name !== tidyName(name) || nameProblem(name) || country !== acceptCountry(country) || ![0, 1, 2].includes(early as number)) return reply(400, { error: 'bad request' });
   const id = await boardId(key), shown = name || aliasOf(id), today = Math.floor(at / DAY);
-  let week = 0;
+  let week = 0, seconds = 0;
   if (result) {
     if (!TICKET_KEY) return reply(503, { error: 'not configured' });
     if (!possible(mode, entry)) return reply(400, { error: 'not possible' });
@@ -60,6 +63,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     if (began === null || at - began > VALID) return reply(400, { error: 'ticket' });
     if (at - began + SLACK < quickest(mode, entry) * 1000) return reply(400, { error: 'too fast' });
     week = weekOf(began);
+    seconds = Math.max(0, Math.round((at - began) / 1000));
   }
   try {
     if (!await takePlace(DB, 'board', DAILY)) return reply(429, { error: 'daily limit' });
@@ -74,8 +78,8 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       return new Response(null, { status: 204 });
     }
     const [value, wave = 0] = entry as number[];
-    const put = (span: number) => DB.prepare(`INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at WHERE excluded.value > value`).bind(id, stored(mode), span, value, wave, at);
+    const put = (span: number) => DB.prepare(`INSERT INTO board (player, mode, week, value, wave, at, seconds) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ${BETTER}`).bind(id, stored(mode), span, value, wave, at, seconds);
     await run(DB, [
       // `hidden` stays as the owner has set it.
       DB.prepare(`INSERT INTO board_players (id, name, country, hidden, day, early) VALUES (?, ?, ?, 0, ?, ?)
@@ -93,8 +97,8 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
 const move = (db: Database, from: string, into: string) => [
   db.prepare(`INSERT INTO board_players (id, name, country, hidden, day, early) SELECT ?2, name, country, hidden, day, early FROM board_players WHERE id = ?1
     ON CONFLICT (id) DO UPDATE SET hidden = MAX(hidden, excluded.hidden), day = MAX(day, excluded.day), early = MAX(early, excluded.early)`).bind(from, into),
-  db.prepare(`INSERT INTO board (player, mode, week, value, wave, at) SELECT ?2, mode, week, value, wave, at FROM board WHERE player = ?1
-    ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at WHERE excluded.value > value`).bind(from, into),
+  db.prepare(`INSERT INTO board (player, mode, week, value, wave, at, seconds) SELECT ?2, mode, week, value, wave, at, seconds FROM board WHERE player = ?1
+    ${BETTER}`).bind(from, into),
 ];
 /** Takes a player off the board. With `into`, another key, the results go there first: two devices that were on the board have been linked.
     Leaving has no daily limit, so that it always works. It writes nothing for an unknown key, and what it erases was counted when it was sent. */

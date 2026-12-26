@@ -193,7 +193,8 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 /* ---------- Achievements ---------- */
 
-#scores { width: min(640px, calc(100% - 24px)); }
+/* Held at the top rather than in the middle, or its tabs would move with the length of the list. */
+#scores { --top: max(12px, 7%); top: var(--top); transform: translateX(-50%); width: min(640px, calc(100% - 24px)); max-height: calc(100% - var(--top) - 12px); }
 .tabs { display: grid; grid-auto-flow: column; gap: 8px; margin-top: 16px; border-bottom: 4px solid var(--ink); }
 .tabs button { min-height: 48px; border: 4px solid var(--ink); border-bottom: 0; border-radius: 6px 6px 0 0; background: #f0d79a; color: #3a2f14; font: 400 23px var(--shout); letter-spacing: 0.04em; }
 .tabs [aria-selected=true] { background: var(--red); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
@@ -264,7 +265,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #options [role=switch]::before { content: ''; box-sizing: border-box; position: absolute; inset: -4px auto -4px -4px; width: 30px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; transition: translate 0.12s; }
 #options [role=switch]:checked { background: var(--red); }
 #options [role=switch]:checked::before { translate: 32px; }
+#options [role=switch]:disabled { opacity: 0.5; cursor: default; }
 #options label:has(+ [role=switch]) { flex: 1; align-content: center; min-height: 44px; cursor: pointer; }
+#options label:has(+ :disabled) { cursor: default; }
 .picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .picks label { position: relative; grid-column: span 2; cursor: pointer; }
 .picks label:nth-child(n + 4) { grid-column: span 3; }
@@ -285,7 +288,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .country select { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; font-size: 16px; cursor: pointer; }
 .country:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 #options #name-seen { margin: 6px 0 0; font-size: 14px; }
-#options #on-world-about { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
+#options :is(#on-world-about, #send-stats-about) { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; }
 #options #world-told { flex-basis: 100%; margin: 6px 0 0; font-weight: 700; }
 #options #world-told:empty { display: none; }
 #options #erase-status { margin: 10px 0 0; font-weight: 700; }
@@ -301,7 +304,10 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #options #sync-title { margin-bottom: 6px; }
 #sync-share { margin: 0 0 10px; }
+#sync-share button:only-child b { all: unset; } /* Alone it has room for its name on every screen. */
 #sync-paste { margin-top: 14px; }
+#sync-backup { margin-top: 10px; }
+#reset-synced[hidden] + span { display: none; }
 #options :is(#sync-status, #name-status) { margin: 10px 0 0; font-weight: 700; }
 #options :is(#sync-status, #name-status):empty { display: none; }
 #options #name-status { margin-top: 6px; color: #a30f18; }
@@ -375,9 +381,13 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #go { display: flex; gap: 10px; }
 #go button { flex: 1; margin: 0; min-width: 0; }
-/* The way in: a door with hazard stripes. */
-#run { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
-#run span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); }
+/* With two ways in, the storeroom gives them room; on a phone it gets a line of its own, and they share the next. */
+#go:has(#night-run:not([hidden])) #open-stock { flex: 0.6; }
+@media (max-width: 480px) { #go:has(#night-run:not([hidden])) { flex-wrap: wrap; & #open-stock { flex-basis: 100%; min-height: 44px; } } }
+/* The ways in: doors with hazard stripes, red for the waves and blue for the night. */
+:is(#run, #night-run) { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
+:is(#run, #night-run) span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); line-height: 1; }
+#night-run span { background: #2568ba; }
 
 /* ---------- The storeroom, and the news of the fresh start ---------- */
 
@@ -456,7 +466,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   #tally svg { width: 46px; height: 46px; margin-top: -4px; }
   #tally span { font-size: 13px; letter-spacing: 0.02em; }
   .corner { padding: 0 10px; }
-  #run { font-size: 24px; }
+  :is(#run, #night-run) { font-size: 24px; }
   #stock-list svg { display: none; }
   #stock-list li b { font-size: 21px; letter-spacing: 0; }
   #hud-olympics .stats { gap: 10px; }
@@ -471,6 +481,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 }
 @media (max-width: 380px) {
   .pair .secondary { font-size: 17px; }
+  #go:has(#night-run:not([hidden])) .primary { padding: 5px; font-size: 19px; letter-spacing: 0; }
   #join-saves { font-size: 15px; }
   #tally div { column-gap: 3px; padding-right: 6px; }
   #tally span { font-size: 12px; letter-spacing: 0; }
@@ -478,6 +489,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   .stats b { font-size: 26px; }
   #hud-olympics:has(#injured-stat:not([hidden])) .stats div:first-child { display: none; }
 }
+@media (max-width: 340px) { #join-saves { font-size: 13px; } #join-saves :is(th, td) { padding-left: 6px; } }
 /* Kill All goes between the laser and the X-ray. */
 @media (max-width: 700px) and (min-aspect-ratio: 4/5) {
   #killall { right: calc(50% - 50px); bottom: max(24px, env(safe-area-inset-bottom)); }
@@ -554,6 +566,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   #offer { flex-direction: column; align-items: stretch; }
   #go { grid-row: 2; flex-direction: column; }
   #go button { flex: none; }
+  #go:has(#night-run:not([hidden])) { flex-flow: row wrap; & #open-stock { flex-basis: 100%; min-height: 44px; } & .primary { flex: 1; padding: 3px; font-size: 18px; letter-spacing: 0; } }
   #buy { width: 100%; }
 }
 /* The chosen cameras show more of the corridor at the top: the numbers get smaller, and the FOUP buttons go down the left edge. */

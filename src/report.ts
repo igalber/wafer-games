@@ -1,4 +1,4 @@
-import { $ } from './stage';
+import { $ } from './dom';
 
 /* "Open TFS": the dialog in which a player reports a bug or an idea. functions/api/report.ts makes a GitHub issue of it. */
 

@@ -1,18 +1,22 @@
 import { tellFresh } from './fresh'; // First: the others read what it leaves.
 import { achievements } from './achievements';
 import { setMuted, unlockAudio } from './audio';
-import { defense, strollers } from './defense';
+import { defense, runText, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
-import { applySettings, BUILD, optionsButton } from './options';
+import { applySettings, BUILD, optionsButton, refillOptions, showSettings } from './options';
 import { practice } from './practice';
 import { progress } from './progress';
 import { reportButton } from './report';
+import { refreshSettings } from './settings';
 import { shareButtons } from './share';
-import { $, bays, camera, canvas, isPortrait, type Mode, readNumber, renderer, scene, shared, tools } from './stage';
+import { $ } from './dom';
+import { bays, camera, canvas, isPortrait, type Mode, renderer, scene, shared, tools } from './stage';
+import { drop, follow, read, readNumber, SAVED, write } from './storage';
 import { RELEASE } from './world';
 import { endHint, levelled, startSync, sync, takeOver } from './sync';
 import { showTotals } from './totals';
+import { tree } from './tree';
 
 /* Shell: the menu, choosing a mode, and passing input and time to it. */
 
@@ -21,13 +25,15 @@ let mode: Mode = defense;
 /** Whether a game has been started since the page was opened. */
 let playing = false;
 const paused = () => !menu.hidden;
+/** Whether what the player has reached may change now. */
+const free = () => !playing || !!mode.between?.();
 const modeName = (): ModeName => (mode === olympics ? 'olympics' : mode === practice ? 'practice' : 'defense');
 
 /** What has been reached so far, on the menu. */
 function showRecords() {
-  $('menu-score').textContent = `Best ${readNumber('wafer-games.best-score-2')}`;
-  $('menu-far').textContent = `Best ${readNumber('wafer-games.best').toFixed(1)} m`;
-  $('menu-streak').textContent = `Best streak ${readNumber('wafer-games.best-streak')}`;
+  $('menu-score').textContent = `Best ${readNumber(SAVED.score.name)}`;
+  $('menu-far').textContent = `Best ${readNumber(SAVED.metres.name).toFixed(1)} m`;
+  $('menu-streak').textContent = `Best streak ${readNumber(SAVED.streak.name)}`;
   achievements.count();
 }
 function openMenu() {
@@ -82,12 +88,12 @@ shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fa
 function modeText() {
   if (mode === olympics) return 'Olympics';
   if (mode === practice) return `Practice, ${$('closed').textContent} errors closed`;
-  return `Zombie attack, wave ${$('wave').textContent}, score ${$('score').textContent}`;
+  return `Zombie attack, ${runText()}`;
 }
 reportButton($('open-tfs'), () => [
   `Build: ${BUILD}`,
   `Mode: ${playing ? modeText() : 'not started'}`,
-  `Best: ${readNumber('wafer-games.best-score-2')} points, ${readNumber('wafer-games.best').toFixed(1)} m, streak ${readNumber('wafer-games.best-streak')}`,
+  `Best: ${readNumber(SAVED.score.name)} points, ${readNumber(SAVED.metres.name).toFixed(1)} m, streak ${readNumber(SAVED.streak.name)}`,
   `Progress: ${progress.count} upgrades, ${progress.ram} GB${progress.cheating ? ', cheating' : ''}`,
   `Screen: ${innerWidth}x${innerHeight} at ${devicePixelRatio}`,
   `Browser: ${navigator.userAgent}`,
@@ -97,19 +103,24 @@ describe(() => ({
   release: RELEASE,
   badges: achievements.earned,
   upgrades: progress.bought,
-  score: readNumber('wafer-games.best-score-2'), metres: readNumber('wafer-games.best'), streak: readNumber('wafer-games.best-streak'),
+  score: readNumber(SAVED.score.name), metres: readNumber(SAVED.metres.name), streak: readNumber(SAVED.streak.name),
 }));
 // The last event that a phone reliably gives before the page is closed.
 document.addEventListener('visibilitychange', () => { if (document.hidden) reportTime(modeName()); });
 
-let muted = false;
-function silence(m: boolean) {
-  muted = m;
-  setMuted(muted);
-  mute.textContent = muted ? 'Unmute' : 'Mute';
-  mute.setAttribute('aria-pressed', String(muted));
+const muted = () => read(SAVED.muted.name) !== null;
+function showMuted() {
+  setMuted(muted());
+  mute.textContent = muted() ? 'Unmute' : 'Mute';
+  mute.setAttribute('aria-pressed', String(muted()));
 }
-mute.addEventListener('click', () => silence(!muted));
+function silence(m: boolean) {
+  if (m) write(SAVED.muted.name, 'yes');
+  else drop(SAVED.muted.name);
+  showMuted();
+}
+showMuted();
+mute.addEventListener('click', () => silence(!muted()));
 optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart });
 
 /* ---------- Input ---------- */
@@ -147,6 +158,27 @@ function resize() {
   mode.resize(portrait);
 }
 addEventListener('resize', resize);
+
+/* ---------- Other tabs ---------- */
+/** Another tab has saved something, or may have. It is shown here at once, but upgrades count only from the next run on. */
+function catchUp(e?: StorageEvent) {
+  if (!follow(e)) return; // It was all erased, so this page is loaded again.
+  if (!e || e.key === SAVED.options.name) {
+    refreshSettings();
+    showSettings();
+    resize(); // For another camera.
+  }
+  showMuted();
+  refillOptions();
+  if (free()) {
+    progress.renew();
+    tree.refresh();
+  }
+  if (paused()) showRecords();
+}
+addEventListener('storage', catchUp);
+// The browser may keep a page aside, and show it again as it was.
+addEventListener('pageshow', (e) => { if (e.persisted) catchUp(); });
 
 olympics.root.visible = practice.root.visible = false;
 scene.add(defense.root, olympics.root, practice.root);
@@ -188,7 +220,7 @@ async function prepare() {
 export const ready = prepare();
 startSync({
   ready,
-  free: () => !playing || !!mode.between?.(),
+  free,
   pause() { if (!paused()) openMenu(); },
   changed() {
     applySettings();

@@ -167,3 +167,48 @@ test('a closed tip comes back only after a different one', async ({ page, hasTou
   }, LOAD);
   expect(shown).toEqual([false, false, true, false, true, true]);
 });
+
+test('the tip about the overhead carrier closes, and does not keep a swipe from the carrier', async ({ page, hasTouch }) => {
+  await open(page);
+  await page.click('#play-defense');
+  // Stops the clock of the page, but not the input, which a pause would.
+  await page.evaluate(async () => {
+    const { renderer } = await import('/src/stage.ts' as string);
+    renderer.setAnimationLoop(null);
+  });
+  const at = await page.evaluate(async () => {
+    const g = (window as any).game, { oht } = g, near = () => oht.targets.find((c: any) => c.line === 0);
+    const step = async () => { g.update(1 / 60); for (let k = 0; k < 8; k++) await null; };
+    g.startRun();
+    g.wave = 5;
+    g.startWave();
+    oht.turns = 0;
+    for (let i = 0; i < 900 && !(g.robot.loaded >= 0 && near()); i++) {
+      if (i % 10 === 0 && g.robot.loaded < 0) g.autoStep();
+      await step();
+    }
+    for (let i = 0; i < 60; i++) await step(); // Until the robot is ready.
+    Object.assign(near(), { x: 0, speed: 0.001 });
+    g.update(0);
+    g.camera.updateMatrixWorld();
+    const p = oht.ahead(near(), 0, g.camera.position.clone()).project(g.camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  });
+  const tip = page.locator(TIP), from = { x: at.x, y: page.viewportSize()!.height * 0.75 };
+  const carriers = () => page.evaluate(() => (window as any).game.oht.down as number);
+  await expect(tip).toHaveText('Swipe through the overhead carrier to drop it');
+  await cover(page, TIP, at);
+  await tap(page, !!hasTouch, at);
+  await expect(tip).toBeHidden({ timeout: 5000 });
+  expect(await held(page)).toBe(0);
+  expect(await carriers()).toBe(0);
+
+  // Another one in front of it.
+  await page.evaluate(async () => (await import('/src/dismiss.ts' as string)).tell('Another tip'));
+  await expect(tip).toBeVisible();
+  await swipe(page, !!hasTouch, from, at);
+  await expect(tip).not.toHaveClass(/dismissed/);
+  await pass(page, 'game', 0.75);
+  expect(await held(page)).toBe(-1);
+  expect(await carriers()).toBe(1);
+});
