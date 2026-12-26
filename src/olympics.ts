@@ -269,10 +269,10 @@ async function settle(wafer: Wafer, what: string, victims: THREE.Vector3[], wrec
   ui.result.textContent = record ? `New best. ${what}` : what;
   refresh();
   if (victim && wreck) {
-    // With the victim before the wreck, not behind it.
-    const x = THREE.MathUtils.clamp(victim.x + (victim.x < wreck.x ? -4.8 : 4.8), -8.6, 8.6);
-    wantPos.set(x, 4.2, victim.z + 7 - Math.abs(x - victim.x));
-    wantLook.set((victim.x + wreck.x) / 2, 1.5, victim.z - 1.5);
+    // Bodies fall away from the wreck, to any side: from far enough to see both.
+    const x = victim.x + Math.sign(victim.x - wreck.x) * 1.5;
+    wantPos.set(x * 0.7, 6, Math.max(victim.z, wreck.z) + 12);
+    wantLook.set(x, 1.2, victim.z);
   } else if (victim) {
     // From the middle of the corridor, so that the whole body is in view.
     wantPos.set(victim.x + (victim.x > 0 ? -4.8 : 4.8), 4.2, victim.z + 2.2);
