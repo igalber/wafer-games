@@ -9,6 +9,10 @@ const loading = document.getElementById('loading')!, hud = document.getElementBy
 // A load may be too short for more than one caption, so each visit starts at another one.
 loading.style.setProperty('--from', String(Math.floor(Math.random() * loading.querySelectorAll('li').length)));
 
+/** Whether the page was out of sight while it loaded. Browsers draw nothing then, so the game is only ready once the player looks at it, maybe hours later. */
+let hidden = document.hidden;
+document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
+
 /** Resolves once the loading screen has been drawn. A hidden tab draws nothing, hence the time limit. */
 const drawn = new Promise<void>((done) => {
   requestAnimationFrame(() => requestAnimationFrame(() => done()));
@@ -33,7 +37,7 @@ try {
   await drawn;
   await (await import('./main')).ready;
   hud.inert = false;
-  track('visit', { load: Math.round(performance.now() / 100) / 10 });
+  track('visit', hidden ? {} : { load: Math.round(performance.now() / 100) / 10 });
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500); // After the fade.
   keepOffline();

@@ -55,6 +55,24 @@ test('the sliders of the storeroom go up to the quota, and what is bought stays'
   expect(await page.evaluate(() => { const { progress: p } = (window as any).game; return [p.stock('explosive'), p.stock('laser'), p.stock('xray'), p.lifetime]; })).toEqual([5, 10, 0, 10 + 8 + 32 + 64 + 48 + 4 * 90 + 9 * 70]);
 });
 
+test('a double click in the storeroom buys once, and the next click buys again', async ({ page }) => {
+  await open(page, { ram: 1000, owned: ['servo1', 'explosive1', 'laser1', 'power1'] });
+  await page.click('#play-defense');
+  const foup = page.locator('#stock-list [data-id=explosive]'), power = page.locator('#stock-list [data-id=laser]');
+  await foup.locator('input').fill('3');
+  await foup.locator('button').dblclick();
+  await expect(foup.locator('.owned')).toHaveText('3 of 5');
+  // Whoever has moved the slider means it, however soon.
+  await foup.locator('input').press('End');
+  await foup.locator('button').click();
+  await expect(foup.locator('.owned')).toHaveText('5 of 5');
+  await power.locator('button').click();
+  await page.waitForTimeout(450);
+  await power.locator('button').click();
+  await expect(power.locator('.owned')).toHaveText('3 of 10');
+  expect((await progress(page)).ram).toBe(1000 - 4 * 90 - 2 * 70);
+});
+
 test('the slider stops where the RAM ends, and formulas keep their small letters', async ({ page }) => {
   await open(page, { ram: 300, owned: ['servo1', 'laser1', 'cryo1', 'explosive1', 'ricochet1'] });
   await page.click('#play-defense');

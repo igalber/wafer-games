@@ -6,7 +6,7 @@ import { expect, type Page, test as base } from '@playwright/test';
 async function prepare(page: Page, graphics: boolean) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim()); });
   if (!graphics) await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype;
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
@@ -28,7 +28,7 @@ async function prepare(page: Page, graphics: boolean) {
 }
 
 /** `test` with repeatable randomness, which fails when the page reports an error (a shader that does not compile included). */
-export const test = base.extend<{ watch: void; graphics: boolean; other: Page }>({
+export const test = base.extend<{ watch: void; graphics: boolean; other: Page; tab: Page }>({
   /** Off in the fast suite: everything runs, shaders are compiled too, but nothing is drawn. */
   graphics: [true, { option: true }],
   watch: [async ({ page, graphics }, use) => {
@@ -43,6 +43,12 @@ export const test = base.extend<{ watch: void; graphics: boolean; other: Page }>
     await use(page);
     await context.close();
     expect(errors, 'errors on the other device').toEqual([]);
+  },
+  /** Another tab of the same browser as `page`, with the same storage. */
+  tab: async ({ page, graphics }, use) => {
+    const tab = await page.context().newPage(), errors = await prepare(tab, graphics);
+    await use(tab);
+    expect(errors, 'errors in the other tab').toEqual([]);
   },
 });
 export { expect };

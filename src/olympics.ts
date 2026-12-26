@@ -13,7 +13,9 @@ import { showLot } from './lots';
 import { Carriers, CRUSH_R } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
-import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
+import { $ } from './dom';
+import { aimSun, camera, canvas, isPortrait, type Mode, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
+import { readNumber, SAVED, saveNumber } from './storage';
 import { shareResult } from './share';
 import { cancelTweens, updateTweens, wait } from './tween';
 import { Debris, Wafer, WAFER_R } from './wafer';
@@ -60,7 +62,7 @@ const INJURY_PENALTY = 20;
 let shake = 0;
 const velocity = new THREE.Vector3(), jolt = new THREE.Vector3();
 let debris: Debris[] = [];
-const BEST_KEY = 'wafer-games.best';
+const BEST_KEY = SAVED.metres.name;
 let best = readNumber(BEST_KEY);
 const metres = (m: number) => `${m.toFixed(1).replace('-', '\u2212')} m`;
 
@@ -265,9 +267,10 @@ async function settle(wafer: Wafer, what: string, victims: THREE.Vector3[], wrec
   } else {
     lotBest = Math.max(lotBest, d);
     scores.addThrow(d);
-    recordForBoard('olympics', [Math.round(d * 100) / 100]);
+    recordForBoard('olympics', [d]); // Not rounded, or the board, which rounds it again, could show another distance than the game.
     if (d > AT.metres) award('die-shot');
   }
+  best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   const record = !victim && d > best && !progress.cheating;
   if (record) {
     best = d;

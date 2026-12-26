@@ -1,15 +1,15 @@
 import { setVolume, sfx } from './audio';
-import { joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { chooseBoard, joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
 import { COUNTRIES, acceptCountry, flagOf } from './countries';
-import { eraseStats, forgetAll } from './diagnostics';
+import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
-import { $ } from './stage';
+import { $ } from './dom';
 import { eraseLink, startOver } from './sync';
 
-/* The options in the menu: player name, volume, tips, camera, cheat codes, starting over, and the build number. The sync has its part in sync.ts. */
+/* The options in the menu: player name, volume, tips, camera, cheat codes, play statistics, starting over, and the build number. The sync has its part in sync.ts. */
 
 /** The day and time (UTC) and the id of the commit that was built; see vite.config.ts. */
 declare const __BUILD__: string;
@@ -19,6 +19,7 @@ const dialog = $('options') as HTMLDialogElement;
 const volume = $('volume') as HTMLInputElement, tips = $('hide-tips') as HTMLInputElement;
 const name = $('name') as HTMLInputElement, nameStatus = $('name-status'), country = $('country') as HTMLSelectElement, world = $('on-world') as HTMLInputElement;
 const code = $('code') as HTMLInputElement, codeStatus = $('code-status');
+const stats = $('send-stats') as HTMLInputElement, statsNote = $('send-stats-note'), STATS_NOTE = statsNote.textContent;
 const reset = $('reset'), sure = $('reset-sure');
 const cameras = [...dialog.querySelectorAll<HTMLInputElement>('[name=camera]')];
 
@@ -28,12 +29,17 @@ function showVolume() {
   volume.style.setProperty('--at', `${percent}%`);
   $('volume-level').textContent = percent ? `${percent}%` : 'Off';
 }
-/** Puts the settings into effect, but for the camera. */
-export function applySettings() {
+/** Puts the settings into effect on this page, but for the camera. */
+export function showSettings() {
   setVolume(settings.volume);
   $('hud').classList.toggle('no-tips', settings.hideTips);
   $('menu-name').textContent = settings.name;
   $('menu-name').hidden = !settings.name;
+  refillOptions();
+}
+/** To be called where they were changed: the World board hears of it too. */
+export function applySettings() {
+  showSettings();
   void updateBoard(); // The name and the flag are on it.
 }
 function judgeName(problem: string) {
@@ -45,15 +51,31 @@ function showFlag() {
   $('country-flag').className = settings.country ? 'flag' : '';
   $('country-flag').textContent = settings.country ? flagOf(settings.country) : 'Flag';
 }
-function showSettings() {
+function showStats() {
+  const { on, fixed, why } = statsChoice();
+  stats.checked = on;
+  stats.disabled = fixed;
+  statsNote.textContent = why || STATS_NOTE;
+}
+function fillIn() {
   name.value = settings.name;
+  judgeName('');
+  fillRest();
+}
+/** All but the name. */
+function fillRest() {
   showFlag();
   world.checked = onBoard();
-  $('world-told').textContent = '';
-  judgeName('');
   showVolume();
   tips.checked = settings.hideTips;
+  showStats();
   for (const c of cameras) c.checked = c.value === settings.camera;
+}
+/** Shows in the open dialog what another tab or device has changed, but leaves alone a name that is being typed or corrected. */
+export function refillOptions() {
+  if (!dialog.open) return;
+  if (document.activeElement === name || nameStatus.textContent) fillRest();
+  else fillIn();
 }
 function showCheat() {
   $('cheat').hidden = !progress.cheating;
@@ -71,7 +93,8 @@ function askReset(asking: boolean) {
 /** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when a cheat is turned on or off, which ends the game that is paused. */
 export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
   button.addEventListener('click', () => {
-    showSettings();
+    fillIn();
+    $('world-told').textContent = '';
     codeStatus.textContent = '';
     code.value = '';
     showCheat();
@@ -136,13 +159,17 @@ country.addEventListener('change', () => {
 world.addEventListener('change', async () => {
   const on = world.checked, told = $('world-told'), was = !!settings.board;
   told.textContent = '';
-  const fine = await setBoard(on);
+  const fine = await chooseBoard(on);
   if (on !== world.checked) return; // Changed again meanwhile.
   if (!on && was) told.textContent = fine ? 'Your results are erased from the board.' : 'Your results could not be erased yet. The game tries again the next time it is opened.';
 });
 tips.addEventListener('change', () => {
   change('hideTips', tips.checked);
   applySettings();
+});
+stats.addEventListener('change', () => {
+  chooseStats(stats.checked);
+  showStats();
 });
 reset.addEventListener('click', () => {
   askReset(true);

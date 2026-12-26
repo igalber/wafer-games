@@ -88,6 +88,32 @@ export const bossPlan = (n: number) => {
 export const waveRam = (n: number) => 15 + 12 * Math.min(n, 10);
 /** GB for a boss, on top of its wave. */
 export const BOSS_RAM = 60;
+
+/* ---------- Night Shift ---------- */
+
+/** Night Shift: one endless run instead of waves. The crowd comes in surges with a lull after each, and only ever gets worse, so that every run ends.
+    What counts in waves elsewhere goes by `turn` here, the seconds from one surge to the next: weapons that reload by waves, and each safety device after it has struck. */
+export const NIGHT = {
+  /** Can be chosen once the boss of this wave has been beaten. */
+  opens: BOSS_EVERY,
+  turn: 40, lull: 10,
+  /** The first boss, and seconds from one to the next: each comes with a lull. While one still stands the next one waits, and then for `rest` more. hp: their share of the health they have in the waves, as the crowd does not wait for them. */
+  boss: { first: 110, every: 120, rest: 10, hp: 0.7 },
+};
+/** The night after so many seconds. level: the wave whose kinds of zombies and ways in there are; interval and speed as in `wavePlan`; ram: GB that a second brings, shared among those who come in. */
+export function nightPlan(t: number) {
+  const minutes = t / 60, surge = Math.floor(t / NIGHT.turn) + 1, into = t % NIGHT.turn, lull = into >= NIGHT.turn - NIGHT.lull;
+  return {
+    surge, lull, into: into / NIGHT.turn,
+    level: Math.floor(8 + 5 * minutes),
+    interval: (lull ? 3 : 1) / (0.42 + 0.14 * minutes + 0.018 * minutes ** 2),
+    speed: HURRY * (5 + 0.2 * minutes),
+    ram: 1.5 + 0.35 * minutes,
+  };
+}
+/** The bosses of the night come by rank too, and get stronger as in the waves where they belong. n starts at 0; gives the wave. */
+export const nightBoss = (n: number) => (n ? BOSS_RUSH.from + BOSS_RUSH.every * (n - 1) : BOSS_EVERY);
+
 /** Score for a zombie dropped at this distance (world units): 10, plus 1 per metre. */
 export const reward = (distance: number) => 10 + Math.round(distance / UNITS_PER_M);
 

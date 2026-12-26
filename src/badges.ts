@@ -1,4 +1,4 @@
-import { LASER, RICOCHET } from './balance';
+import { LASER, NIGHT, RICOCHET } from './balance';
 import { ICONS } from './icons';
 
 /** What the achievements ask for. The texts below use the same numbers. */
@@ -16,6 +16,9 @@ export const AT = {
   yieldTosses: 5,
   edgeMetres: 1.5,
   legacyWave: 5,
+  /** Seconds of a Night Shift. */
+  night: 300,
+  longNight: 600,
   metres: 35,
   injured: 3,
   /** Seconds. */
@@ -54,10 +57,13 @@ export const BADGES = [
   { id: 'sil3', group: 'Zombie attack: progress', title: 'Safety Integrity Level 3', how: 'Own the light curtain, the protective bar and the safety mat', icon: 'M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5zM8.5 12l2.5 2.5 4.5-5' },
   { id: 'ram', group: 'Zombie attack: progress', title: 'High-Bandwidth Memory', how: 'Earn 1 TB of RAM in total', icon: ICONS.yield },
   { id: 'bonks', group: 'Zombie attack: progress', title: 'High-Volume Manufacturing', how: `Bonk ${AT.bonks} zombies in total`, icon: 'M3 21V10l6 4v-4l6 4V4h5v17z' },
+  { id: 'owner', group: 'Zombie attack: progress', title: 'Transfer of Ownership', how: `Beat the Tool Owner in wave ${NIGHT.opens}. It opens the Night Shift`, icon: 'M9 12a5 5 0 1 0 0-.01M14 12h8M19 12v4M22 12v3' },
   { id: 'manager', group: 'Zombie attack: progress', title: 'Management Excursion', how: 'Beat the Shift Manager in wave 20', icon: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V13M14 7.5V13' },
   { id: 'auditor', group: 'Zombie attack: progress', title: 'Audit Finding: Closed', how: 'Beat The Auditor in wave 40', icon: 'M6 4h12v17H6zM9 2h6v4H9zM9 13l2.5 2.5L16 10.5' },
   { id: 'early', group: 'Zombie attack: progress', title: 'Early Adopter', how: 'Owned 30% of the upgrades of the first release', icon: EARLY, past: true },
   { id: 'cog', group: 'Zombie attack: progress', title: 'Cog of the Month Award', how: 'Owned 80% of the upgrades of the first release', icon: COG, past: true },
+  { id: 'overtime', group: 'Zombie attack: progress', title: 'Overtime Approved', how: `Hold out for ${AT.night / 60} minutes in the Night Shift`, icon: `${circle(9)}M12 6v6l4 3` },
+  { id: 'graveyard', group: 'Zombie attack: progress', title: 'Graveyard Shift', how: `Hold out for ${AT.longNight / 60} minutes in the Night Shift`, icon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500z' },
   { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
 
   { id: 'headshot', group: 'Zombie attack: skill', title: 'Decapsulation', how: 'Drop a zombie with a headshot: a long, fast swipe', icon: 'M4 13h16v6H4zM5 9.5L19 4M8 19v3M12 19v3M16 19v3M10 16h4' },
