@@ -62,7 +62,7 @@ const cell = new Cell(root, {
     marked = null;
     const aloft = locked ? null : wanted;
     wanted = null;
-    flights.push({ carrier: aloft,  wafer, v, struck: new Set(), dropped: 0, tally: counted, locked: !!locked, mark: locked, curve: locked ? 0 : curveOf(wafer.position, v), bounces: wafer.kind === 'taiko' ? progress.level('taikomask') : wafer.kind ? 0 : progress.level('mask') });
+    flights.push({ carrier: aloft, wafer, v, struck: new Set(), dropped: 0, tally: counted, locked: !!locked, mark: locked, curve: locked ? 0 : curveOf(wafer.position, v), bounces: wafer.kind === 'taiko' ? progress.level('taikomask') : wafer.kind ? 0 : progress.level('mask') });
   },
 });
 const { robot } = cell;
@@ -584,9 +584,9 @@ function endOf(yaw: number, reach: number) {
     .filter((z) => z.exposed && gap(z) < CURVE.catch && Math.abs(turn(yaw, Math.atan2(z.position.x, -z.position.z))) < off)
     .sort((a, b) => gap(a) - gap(b))[0];
 }
-/** The carrier that crosses, if this point on the screen is on it. */
+/** The carrier that crosses, if this point on the screen is on it, and a wafer will not meet it over the tools at the sides. */
 function carrierAt(x: number, y: number) {
-  if (!crossing.car) return null;
+  if (!crossing.car || Math.abs(crossing.ahead(0.8, v3).x) > HALF_WIDTH - 1.5) return null;
   crossing.ahead(0, v3).project(camera);
   const px = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.position.distanceTo(crossing.ahead(0, carrierPos));
   return Math.abs((v3.x + 1) * 0.5 * innerWidth - x) < 1.3 * px + 16 && Math.abs((1 - v3.y) * 0.5 * innerHeight - y) < 1.7 * px + 12 ? crossing.car : null;
