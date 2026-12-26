@@ -46,6 +46,11 @@ function openMenu() {
   // The shop or the game-over panel may be open underneath.
   mode.hud.hidden = shared.hint.hidden = true;
 }
+/** A pause that the player asked for, unlike one of the sync. */
+function playerPause() {
+  if (mode === defense) countPause();
+  openMenu();
+}
 function closeMenu() {
   endHint();
   menu.hidden = true;
@@ -80,7 +85,7 @@ function play(next: Mode) {
 $('play-defense').addEventListener('click', () => play(defense));
 $('play-olympics').addEventListener('click', () => play(olympics));
 $('play-practice').addEventListener('click', () => play(practice));
-pause.addEventListener('click', openMenu);
+pause.addEventListener('click', playerPause);
 resume.addEventListener('click', closeMenu);
 
 shareButtons($('menu-share'), () => 'Zombies in bunny suits have breached the fab, and I am the robot throwing wafers at them. Try it:');
@@ -144,7 +149,7 @@ addEventListener('keydown', (e) => {
     if (!paused() && !e.ctrlKey && !e.altKey && !e.metaKey) mode.key?.(e.code);
     return;
   }
-  if (!paused()) openMenu();
+  if (!paused()) playerPause();
   else if (playing) closeMenu();
 });
 
@@ -217,14 +222,14 @@ async function prepare() {
   });
 }
 // Opening the privacy page from the menu.
-document.querySelector('#privacy a')?.addEventListener('click', () => award('retro'));
+document.querySelector('#privacy a')?.addEventListener('click', () => award('rh'));
 
 /** Resolves when the game can be played; see boot.ts. */
 export const ready = prepare();
 startSync({
   ready,
   free,
-  pause() { if (!paused()) { countPause(); openMenu(); } },
+  pause() { if (!paused()) openMenu(); },
   changed() {
     applySettings();
     if (!playing || !mode.between?.()) return restart();

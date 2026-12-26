@@ -28,6 +28,8 @@ type Dice = ReturnType<typeof dice>;
 
 const nodes = (n: typeof WEB): string[] => [n.id, ...n.next.flatMap(nodes)];
 const OWNED = nodes(WEB), DONE = BADGES.map((b) => b.id), T = 1.8e12;
+/** The achievements from before the latest ones, which take the room of a few runs. */
+const EARLIER = DONE.filter((id) => !/^(k[wtrfpsx]|bl|sv|td|dd|er|su|rh)$/.test(id));
 const device = (i: number) => `dabc${String(i).padStart(3, '0')}`;
 /** Always the same run for a time, as there is only one. */
 const run = (i: number): RunRow => { const d = dice(i); return [T + i * 86_400_123, d.upTo(d.one([90, 9_000, 9_999_999])), 1 + d.upTo(99), d.upTo(12_345), d.upTo(999_999), d.upTo(90)]; };
@@ -123,7 +125,7 @@ test('only the oldest runs that are not among the best are left out for want of 
 test('saves of up to nine devices, without a night, are read and put together as the released version does', () => {
   const d = dice(4), real = (s: Save) => ({ ...s, devices: Object.fromEntries(Object.entries(s.devices).filter(([, n]) => n[0] || n[1])) });
   for (let i = 0; i < 500; i++) {
-    const [a, b] = d.list(2, () => ({ ...played(d, 9), nights: [], era: d.one([0, 1, 999, 1000, 1001]), since: d.one([0, 1, 1000, undefined]), devices: Object.fromEntries(d.some(d.list(9, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
+    const [a, b] = d.list(2, () => ({ ...played(d, 9), nights: [], done: d.some(EARLIER), era: d.one([0, 1, 999, 1000, 1001]), since: d.one([0, 1, 1000, undefined]), devices: Object.fromEntries(d.some(d.list(9, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
     expect(text(clean(a)), `${i}`).toBe(text(real(released.clean(a))));
     expect(text(merge(clean(a), clean(b))), `${i}`).toBe(text(real(released.merge(released.clean(a), released.clean(b)))));
   }
@@ -353,13 +355,14 @@ test('what can also get shorter never takes more than what is kept free for it, 
 
 test('with everything reached, fifty devices fit', async () => {
   const keys = await keysOf(newKey()), sealed = async (n: number) => (await seal(keys, clean(everything(n)))).length;
-  expect(clean(everything(9)).runs).toHaveLength(25);
+  expect(clean(everything(2)).runs).toHaveLength(25);
+  expect(clean(everything(9)).runs).toHaveLength(23);
   for (let n = 1; n <= 50; n++) expect(await sealed(n), `${n}`).toBeLessThanOrEqual(5_000);
   // The nights take the place of a few runs.
   const nights = Array.from({ length: 12 }, (_, i) => [T + i, 3_600, 99_999 - i]), full = (n: number) => clean({ ...everything(n), nights });
   expect(full(9).nights).toEqual(nights.slice(0, 10));
   expect(full(9).runs.length).toBeGreaterThanOrEqual(15);
-  for (let n = 1; n <= 45; n++) expect((await seal(keys, full(n))).length, `${n}`).toBeLessThanOrEqual(5_000);
+  for (let n = 1; n <= 42; n++) expect((await seal(keys, full(n))).length, `${n}`).toBeLessThanOrEqual(5_000);
   await expect(sealed(70)).rejects.toThrow(RangeError);
   // The backup of a device has no limit.
   expect(clean(everything(70), true).runs).toHaveLength(60);

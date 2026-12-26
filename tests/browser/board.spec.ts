@@ -203,6 +203,7 @@ test('a run is sent when it ends, and takes longer than the server asks for', as
   await expect.poll(() => sent.at(-1)!.body.result?.entry).toEqual([score, wave, kills]);
   await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense-2' AND week = 0").get()!.value).toBe(score);
   await expect(page.locator('#over-board')).toBeEmpty();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2'] ?? '{}').done)).toContain('er');
 });
 
 test('a result that does not get on the board says why', async ({ page }) => {

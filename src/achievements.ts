@@ -71,7 +71,7 @@ export function newRun() { pauses = 0; }
 export function countPause() {
   if (progress.cheating) return;
   pauses++;
-  if (pauses >= AT.pauses) award('standup');
+  if (pauses >= AT.pauses) award('su');
 }
 
 /* ---------- Looks ---------- */

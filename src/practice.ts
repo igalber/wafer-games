@@ -132,7 +132,7 @@ function land({ wafer, v }: Flight, normal: THREE.Vector3, target?: Dialog) {
     if (streak > best && !progress.cheating) saveNumber(BEST_KEY, best = streak);
     if (kinds.every((n) => n)) {
       award('all-errors');
-      if (performance.now() - sessionAt <= AT.doneSeconds * 1000) award('done');
+      if (performance.now() - sessionAt <= AT.doneSeconds * 1000) award('dd');
     }
     if (MESSAGES.some(({ text }, i) => text === 'error not exists' && kinds[i] >= AT.unknown)) award('unknown');
     if (closed === thrown && thrown >= AT.flawless) award('flawless');

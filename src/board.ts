@@ -103,7 +103,7 @@ export function record(mode: BoardMode, entry: Entry) {
 export async function reportResult(mode: BoardMode, place: HTMLElement) {
   const state = now[mode];
   place.textContent = '';
-  if (await updateBoard()) award('event-report');
+  await updateBoard();
   if (state !== now[mode] || !settings.board || progress.cheating) return;
   place.textContent = state.lost || (told().waiting[mode] ? LATER : '');
 }
@@ -151,8 +151,10 @@ async function level() {
     const state = now[mode], taken = await post(key, { mode, ...played });
     refreshSettings();
     if (settings.board !== key) return;
-    if (taken) remember({ profile });
-    else state.lost = REFUSED;
+    if (taken) {
+      remember({ profile });
+      award('er');
+    } else state.lost = REFUSED;
     // A better one may have come in meanwhile.
     const { sent, waiting: { ...waiting } } = told();
     if (waiting[mode]?.ticket === played.ticket && waiting[mode].entry[0] === played.entry[0]) delete waiting[mode];

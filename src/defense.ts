@@ -34,7 +34,7 @@ import type { BadgeId } from './badges';
 
 /** The hidden line of each kind of zombie, earned by bonking one. */
 const KIND_BADGE: Record<Exclude<ZombieKind, 'boss'>, BadgeId> = {
-  walker: 'kind-walker', toxic: 'kind-toxic', radiated: 'kind-radiated', frozen: 'kind-frozen', plasma: 'kind-plasma', shocked: 'kind-shocked', saboteur: 'kind-saboteur',
+  walker: 'kw', toxic: 'kt', radiated: 'kr', frozen: 'kf', plasma: 'kp', shocked: 'ks', saboteur: 'kx',
 };
 
 const ui = {
@@ -259,7 +259,7 @@ function callBoss(n: number) {
 }
 function startWave() {
   if (night) return startNight();
-  if (wave === AT.debtWave && Object.values(progress.stocked).every((n) => !n)) award('tech-debt');
+  if (wave === AT.debtWave && Object.values(progress.stocked).every((n) => !n)) award('td');
   phase = 'wave';
   beginForBoard('defense', wave === 1);
   toSpawn = horde = paying = wavePlan(wave, gentle).count;
@@ -445,7 +445,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     banner(`${ui.bossName.textContent} down`);
   }
   // The last zombie of the queue, with a crowd still in front of it.
-  if (!big && zombies.walking.length - 1 >= AT.backlog && zombies.walking.every((o) => o === z || o.distance <= z.distance)) award('backlog');
+  if (!big && zombies.walking.length - 1 >= AT.backlog && zombies.walking.every((o) => o === z || o.distance <= z.distance)) award('bl');
   if (z.kind !== 'boss') award(KIND_BADGE[z.kind]);
   const points = Math.round(reward(z.distance) * factor * (head ? HEADSHOT : 1));
   zombies.drop(z, dir ?? new THREE.Vector2(z.position.x, z.position.z), cause);
@@ -454,7 +454,7 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
   countBonk();
   const now = performance.now();
   bonkTimes = bonkTimes.filter((t) => now - t <= AT.sprintSeconds * 1000).concat(now);
-  if (bonkTimes.length >= AT.sprint) award('sprint-velocity');
+  if (bonkTimes.length >= AT.sprint) award('sv');
   count('bonked');
   praise(z, cause, big);
   sfx.bonk(night ? (kills % 10) / 10 : bonked / horde);

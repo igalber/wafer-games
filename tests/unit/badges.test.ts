@@ -13,7 +13,7 @@ test('there are 56 achievements with ids and titles of their own', () => {
 });
 
 test('the fresh start takes back what was earned in Zombie attack, and nothing else', () => {
-  expect(BADGES.map((b) => b.id).filter((id) => !TAKEN_BACK.includes(id))).toEqual(['early', 'cog', 'die-shot', 'zero-defects', 'z-max', 'all-errors', 'flawless', 'retry', 'unknown', 'done', 'standup', 'retro', 'ehs', 'negative-yield', 'no-repro', 'wont-fix', 'oht']);
+  expect(BADGES.map((b) => b.id).filter((id) => !TAKEN_BACK.includes(id))).toEqual(['early', 'cog', 'die-shot', 'zero-defects', 'z-max', 'all-errors', 'flawless', 'retry', 'unknown', 'dd', 'su', 'rh', 'ehs', 'negative-yield', 'no-repro', 'wont-fix', 'oht']);
 });
 
 test('the distance asked for in Olympics can be thrown, but not by just any throw', () => {
