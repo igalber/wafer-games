@@ -1,4 +1,4 @@
-import { LASER, RICOCHET } from './balance';
+import { LASER, NIGHT, RICOCHET } from './balance';
 import { ICONS } from './icons';
 
 /** What the achievements ask for. The texts below use the same numbers. */
@@ -16,6 +16,9 @@ export const AT = {
   yieldTosses: 5,
   edgeMetres: 1.5,
   legacyWave: 5,
+  /** Seconds of a Night Shift. */
+  night: 300,
+  longNight: 600,
   metres: 35,
   injured: 3,
   /** Seconds. */
@@ -54,10 +57,13 @@ export const BADGES = [
   { id: 'sil3', group: 'Zombie attack: progress', title: 'Safety Integrity Level 3', how: 'Own the light curtain, the protective bar and the safety mat', icon: 'M12 2l8 3v6c0 5-3.5 9-8 11c-4.5-2-8-6-8-11V5zM8.5 12l2.5 2.5 4.5-5' },
   { id: 'ram', group: 'Zombie attack: progress', title: 'High-Bandwidth Memory', how: 'Earn 1 TB of RAM in total', icon: ICONS.yield },
   { id: 'bonks', group: 'Zombie attack: progress', title: 'High-Volume Manufacturing', how: `Bonk ${AT.bonks} zombies in total`, icon: 'M3 21V10l6 4v-4l6 4V4h5v17z' },
+  { id: 'owner', group: 'Zombie attack: progress', title: 'Transfer of Ownership', how: `Beat the Tool Owner in wave ${NIGHT.opens}. It opens the Night Shift`, icon: 'M9 12a5 5 0 1 0 0-.01M14 12h8M19 12v4M22 12v3' },
   { id: 'manager', group: 'Zombie attack: progress', title: 'Management Excursion', how: 'Beat the Shift Manager in wave 20', icon: 'M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V13M14 7.5V13' },
   { id: 'auditor', group: 'Zombie attack: progress', title: 'Audit Finding: Closed', how: 'Beat The Auditor in wave 40', icon: 'M6 4h12v17H6zM9 2h6v4H9zM9 13l2.5 2.5L16 10.5' },
   { id: 'early', group: 'Zombie attack: progress', title: 'Early Adopter', how: 'Owned 30% of the upgrades of the first release', icon: EARLY, past: true },
   { id: 'cog', group: 'Zombie attack: progress', title: 'Cog of the Month Award', how: 'Owned 80% of the upgrades of the first release', icon: COG, past: true },
+  { id: 'overtime', group: 'Zombie attack: progress', title: 'Overtime Approved', how: `Hold out for ${AT.night / 60} minutes in the Night Shift`, icon: `${circle(9)}M12 6v6l4 3` },
+  { id: 'graveyard', group: 'Zombie attack: progress', title: 'Graveyard Shift', how: `Hold out for ${AT.longNight / 60} minutes in the Night Shift`, icon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500z' },
   { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
 
   { id: 'headshot', group: 'Zombie attack: skill', title: 'Decapsulation', how: 'Drop a zombie with a headshot: a long, fast swipe', icon: 'M4 13h16v6H4zM5 9.5L19 4M8 19v3M12 19v3M16 19v3M10 16h4' },
@@ -90,10 +96,12 @@ export const BADGES = [
   { id: 'negative-yield', group: 'Hidden', title: 'Negative Yield', how: 'Finish an Olympics lot below 0 m', icon: `${circle(9)}M8 12h8` },
   { id: 'no-repro', group: 'Hidden', title: 'Could Not Reproduce', how: `Miss ${AT.misses} throws in a row in Practice`, icon: `${circle(9)}M6 6l12 12` },
   { id: 'wont-fix', group: 'Hidden', title: "Known Issue, Won't Fix", how: `Leave an error message open for ${AT.ignored / 60} minutes`, icon: 'M4 5h16v14H4zM4 9h16M9 12l6 5M15 12l-6 5' },
+  { id: 'jit', group: 'Hidden', title: 'Just-in-Time Delivery', how: 'Drop an overhead carrier on a zombie', icon: 'M2 3h20M9 3v3M15 3v3M6 10h12v9H6zM9 10V7h6v3M6 13h12M3 22h18' },
+  { id: 'oht', group: 'Hidden', title: 'Overhead Costs', how: 'Drop an overhead carrier on a colleague', icon: 'M2 3h20M7 3v2M17 3v2M6 5h12v7H6zM12 14v3M10 15.5l2 2 2-2M4 21h16M4 21a2 2 0 0 1 4 0' },
 ] as const satisfies readonly Badge[];
 export type BadgeId = (typeof BADGES)[number]['id'];
 
 /** The hidden ones of Zombie attack. */
-const HIDDEN_ZOMBIES = ['scrapped', 'queue-time', 'fly'];
+const HIDDEN_ZOMBIES = ['scrapped', 'queue-time', 'fly', 'jit'];
 /** Those of Zombie attack, which the fresh start took back. The two for the players of the first release stay. */
 export const TAKEN_BACK: readonly string[] = BADGES.filter((b) => (b.group.startsWith('Zombie attack') && !('past' in b)) || HIDDEN_ZOMBIES.includes(b.id)).map((b) => b.id);

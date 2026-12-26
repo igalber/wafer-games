@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, RAID, raidPlan, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
+  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, NIGHT, nightBoss, nightPlan, RAID, raidPlan, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, waveRam, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 import { BADGES } from '../../src/badges';
@@ -82,6 +82,38 @@ test.describe('upgrade web', () => {
   });
 });
 
+test.describe('night', () => {
+  test('gets harder without end, and brings more RAM the longer it goes on', () => {
+    let last = nightPlan(0);
+    for (let surge = 2; surge <= 90; surge++) {
+      const plan = nightPlan((surge - 1) * NIGHT.turn);
+      expect(plan.surge).toBe(surge);
+      expect(plan.interval).toBeLessThan(last.interval);
+      expect(plan.speed).toBeGreaterThan(last.speed);
+      expect(plan.ram).toBeGreaterThan(last.ram);
+      expect(plan.level).toBeGreaterThanOrEqual(last.level);
+      last = plan;
+    }
+    // Restarting is not the way to earn: ten nights of a minute bring about half of one of ten minutes.
+    const ram = (seconds: number) => Array.from({ length: seconds }, (_, t) => nightPlan(t).ram).reduce((a, b) => a + b, 0);
+    expect(ram(60) * 10).toBeLessThan(ram(600) / 1.9);
+  });
+  test('each surge ends in a lull, in which fewer come', () => {
+    for (const surge of [0, 5, 12]) {
+      const at = surge * NIGHT.turn, end = at + NIGHT.turn - NIGHT.lull;
+      expect([nightPlan(at).lull, nightPlan(end - 1).lull, nightPlan(end).lull, nightPlan(at + NIGHT.turn - 1).lull]).toEqual([false, false, true, true]);
+      expect(nightPlan(end).interval).toBeGreaterThan(nightPlan(end - 1).interval * 2);
+    }
+  });
+  test('the bosses come by rank, each at the start of a lull', () => {
+    expect([0, 1, 2, 3].map(nightBoss)).toEqual([10, 20, 25, 30]);
+    for (let n = 0; n < 20; n++) {
+      expect(isBossWave(nightBoss(n))).toBe(true);
+      expect(nightPlan(NIGHT.boss.first + n * NIGHT.boss.every).lull).toBe(true);
+    }
+  });
+});
+
 test.describe('waves', () => {
   test('get harder', () => {
     let last = wavePlan(1);
@@ -146,17 +178,17 @@ test.describe('waves', () => {
 
   test('saboteurs come from wave 15 on, a few per wave, and only for those who own the ionizer', () => {
     for (let n = 1; n <= 100; n++) {
-      const raiders = raidPlan(n, true);
-      expect(raidPlan(n, false), `wave ${n} without the ionizer`).toEqual([]);
+      const { count } = wavePlan(n), raiders = raidPlan(n, count, true);
+      expect(raidPlan(n, count, false), `wave ${n} without the ionizer`).toEqual([]);
       if (n < 15) expect(raiders, `wave ${n}`).toEqual([]);
       else {
         expect(raiders.length, `wave ${n}`).toBeGreaterThanOrEqual(2);
         expect(raiders.length, `wave ${n}`).toBeLessThanOrEqual(4);
         expect(new Set(raiders).size).toBe(raiders.length);
-        for (const i of raiders) expect(i).toBeLessThan(wavePlan(n).count); // Each takes the place of another.
+        for (const i of raiders) expect(i).toBeLessThan(count); // Each takes the place of another.
       }
     }
-    expect(raidPlan(45, true).length).toBeGreaterThan(raidPlan(15, true).length);
+    expect(raidPlan(45, 40, true).length).toBeGreaterThan(raidPlan(15, 40, true).length);
     expect(RAID.time).toBeGreaterThanOrEqual(5); // Time to load and toss a wafer.
   });
 

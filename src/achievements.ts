@@ -1,30 +1,36 @@
 import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
-import { gb, nodes, progress } from './progress';
-import { $, readNumber } from './stage';
+import { gb, nodes, type Others, progress, share } from './progress';
+import { $ } from './dom';
+import { keep, look, readNumber, SAVED } from './storage';
 
 export { AT };
 
 /* Which achievements have been earned, the toast for a new one, and the list of them all. */
 
-const KEY = 'wafer-games.achievements-2';
+const KEY = SAVED.achievements.name;
 const done = new Set<BadgeId>();
 /** Zombies bonked in all runs, since there have been achievements. */
 let bonks = 0;
+/** All fields as they were read, and the ids among them that this version does not know. A later one may have saved them in another tab, so they stay. */
+let rest: Record<string, any> = {}, unknown: string[] = [];
 
-function load() {
-  let saved: { done?: unknown; bonks?: unknown } = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
-  if (Array.isArray(saved.done)) for (const { id } of BADGES) if (saved.done.includes(id)) done.add(id);
-  if (typeof saved.bonks === 'number' && saved.bonks > 0) bonks = Math.floor(saved.bonks);
-}
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ done: [...done], bonks })); } catch { /* storage may be blocked */ }
-}
+/** Another tab may have saved more, so this comes before each use and each change. */
+const load = () => look(KEY, (saved) => {
+  const ids: unknown[] = Array.isArray(saved.done) ? saved.done : [];
+  rest = saved;
+  unknown = ids.filter((id): id is string => typeof id === 'string' && !BADGES.some((b) => b.id === id));
+  done.clear();
+  for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
+  bonks = typeof saved.bonks === 'number' && saved.bonks > 0 ? Math.floor(saved.bonks) : 0;
+});
+const save = () => keep(KEY, { ...rest, done: [...unknown, ...done], bonks });
 
 /** Does nothing if it has been earned before, or while cheating. A quiet one gets no toast. */
 export function award(id: BadgeId, quiet = false) {
-  if (done.has(id) || progress.cheating) return;
+  if (progress.cheating) return;
+  load();
+  if (done.has(id)) return;
   done.add(id);
   save();
   if (quiet) return;
@@ -33,13 +39,17 @@ export function award(id: BadgeId, quiet = false) {
 }
 export function countBonk() {
   if (progress.cheating) return;
+  load();
   bonks++;
   save();
   award('first');
   if (bonks >= AT.bonks) award('bonks');
 }
 /** Takes over what was reached on all devices together. */
-export function adoptAchievements(ids: string[], bonked: number) {
+export function adoptAchievements(ids: string[], bonked: number, others?: Others) {
+  load();
+  unknown = [];
+  rest = { ...rest, others };
   done.clear();
   for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
   bonks = bonked;
@@ -48,9 +58,9 @@ export function adoptAchievements(ids: string[], bonked: number) {
 }
 /** For those that follow from the saved RAM and upgrades. */
 export function checkProgress(quiet = false) {
-  if (progress.level('arm')) award('dual-arm', quiet);
-  if (progress.level('curtain') && progress.level('bar') && progress.level('mat')) award('sil3', quiet);
-  if (progress.count === nodes.length) award('full-tree', quiet);
+  if (progress.has('arm')) award('dual-arm', quiet);
+  if (progress.has('curtain') && progress.has('bar') && progress.has('mat')) award('sil3', quiet);
+  if (progress.bought.length === nodes.length) award('full-tree', quiet);
   if (progress.lifetime >= AT.ram) award('ram', quiet);
 }
 
@@ -111,11 +121,17 @@ function item(b: (typeof BADGES)[number]) {
 }
 const listed = () => BADGES.filter((b) => !('past' in b) || done.has(b.id));
 export const achievements = {
-  get earned() { return [...done]; },
-  get bonks() { return bonks; },
+  get earned() { load(); return [...done]; },
+  get bonks() { load(); return bonks; },
+  /** How many of them this device has bonked itself; see `share`. */
+  share(device: string, others: number) { load(); return share(bonks, rest.others, device, others); },
   /** Shows on the menu how many have been earned. */
-  count() { $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${listed().length}`; },
+  count() {
+    load();
+    $('badge-count').textContent = progress.cheating ? 'locked' : `${done.size} of ${listed().length}`;
+  },
   open() {
+    load();
     $('badges-locked').hidden = !progress.cheating;
     $('badge-list').replaceChildren(...[...new Set(BADGES.map((b) => b.group))].flatMap((group) => {
       const list = element('ul');
@@ -133,6 +149,6 @@ dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes
 
 load();
 // What was achieved before there were achievements, as far as it was saved.
-if (readNumber('wafer-games.best-score-2') > 0) award('first', true);
-if (readNumber('wafer-games.best') > AT.metres) award('die-shot', true);
+if (readNumber(SAVED.score.name) > 0) award('first', true);
+if (readNumber(SAVED.metres.name) > AT.metres) award('die-shot', true);
 checkProgress(true);

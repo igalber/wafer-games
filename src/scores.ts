@@ -1,11 +1,14 @@
-import { element } from './achievements';
+import { achievements, award, element } from './achievements';
+import { NIGHT } from './balance';
 import { gb, progress } from './progress';
-import { type MarkRow, type RunRow, type Save, TOP } from './save';
-import { $, readNumber } from './stage';
+import { byNight, type MarkRow, type NightRow, type RunRow, type Save, TOP } from './save';
+import { $ } from './dom';
+import { keep, look, readNumber, SAVED } from './storage';
+import { clockText } from './world';
 
-/* What the player has reached: every finished run of Zombie attack, the best throws and the best streaks; and the dialog that lists them. */
+/* What the player has reached: every finished run of Zombie attack, the longest Night Shifts, the best throws and the best streaks; and the dialog that lists them. */
 
-const KEY = 'wafer-games.scores-2';
+const KEY = SAVED.scores.name, NIGHTS = SAVED.nights.name;
 
 /** at: when it was, in ms since 1970, and different for each; 0 for a best that was reached before there was a list. upgrades: how many nodes were unlocked. */
 export type Run = { at: number; score: number; wave: number; kills: number; ram: number; upgrades: number };
@@ -15,6 +18,8 @@ type Mark = { at: number; value: number };
 let runs: Run[] = [];
 let throws: Mark[] = [];
 let streaks: Mark[] = [];
+/** All fields as they were read. A later version may have saved more in another tab, and that stays. */
+let rest = {};
 
 const RUN = ['at', 'score', 'wave', 'kills', 'ram', 'upgrades'] as const, MARK = ['at', 'value'] as const;
 /** Those entries of a saved list that have all their numbers. */
@@ -22,30 +27,37 @@ const valid = <T>(list: unknown, fields: readonly (keyof T)[]) =>
   (Array.isArray(list) ? list : []).filter((e): e is T => !!e && fields.every((f) => Number.isFinite(e[f]) && e[f] >= 0));
 const top = (list: Mark[]) => list.sort((a, b) => b.value - a.value).slice(0, TOP);
 
-/** The best of each mode is saved apart from the lists, and may be from before them, or from a device with an older version. */
+/** The best of each mode is saved apart from the lists, and may be from before them, or from a device with an older version. So whoever sets a best must add it here first, or another tab may take it for such a one. */
 function addEarlier() {
   const missing = (key: string, listed: number[]) => (readNumber(key) > Math.max(0, ...listed) ? readNumber(key) : 0);
-  const score = missing('wafer-games.best-score-2', runs.map((r) => r.score));
+  const score = missing(SAVED.score.name, runs.map((r) => r.score));
   if (score) runs = [{ at: 0, score, wave: 0, kills: 0, ram: 0, upgrades: 0 }, ...runs.filter((r) => r.at)];
   const add = (key: string, list: Mark[]) => {
     const value = missing(key, list.map((m) => m.value));
     return value ? top([...list.filter((m) => m.at), { at: 0, value }]) : list;
   };
-  throws = add('wafer-games.best', throws);
-  streaks = add('wafer-games.best-streak', streaks);
+  throws = add(SAVED.metres.name, throws);
+  streaks = add(SAVED.streak.name, streaks);
 }
-function load() {
-  let saved: Record<string, unknown> = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* blocked or damaged storage: start afresh */ }
+/** Another tab may have added some, so this comes before each use and each change. */
+const load = () => look(KEY, (saved) => {
+  rest = saved;
   runs = valid<Run>(saved.runs, RUN);
   throws = top(valid<Mark>(saved.throws, MARK));
   streaks = top(valid<Mark>(saved.streaks, MARK));
   addEarlier();
-}
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ runs, throws, streaks })); } catch { /* storage may be blocked */ }
-}
+});
+/** The longest Night Shifts, the best first. */
+let nights: NightRow[] = [];
+let nightRest = {};
+const loadNights = () => look(NIGHTS, (saved) => {
+  nightRest = saved;
+  nights = (Array.isArray(saved.nights) ? saved.nights : []).filter((r): r is NightRow => Array.isArray(r) && r.length === 3 && r.every((n) => Number.isFinite(n) && n >= 0)).sort(byNight).slice(0, TOP);
+});
+const saveNights = () => keep(NIGHTS, { ...nightRest, nights });
+const save = () => keep(KEY, { ...rest, runs, throws, streaks });
 load();
+loadNights();
 
 let last = 0;
 /** The time, but never the same one twice. */
@@ -55,31 +67,48 @@ const now = () => (last = Math.max(Date.now(), last + 1));
 export const scores = {
   addRun(run: Omit<Run, 'at'>) {
     if (progress.cheating) return;
+    load();
     runs.push({ at: now(), ...run });
     save();
   },
+  addNight(seconds: number, kills: number) {
+    if (seconds <= 0 || progress.cheating) return;
+    loadNights();
+    nights = [...nights, [now(), seconds, kills] as NightRow].sort(byNight).slice(0, TOP);
+    saveNights();
+  },
+  /** Seconds of the longest one. */
+  get bestNight() { loadNights(); return nights[0]?.[1] ?? 0; },
   addThrow(metres: number) {
     if (metres <= 0 || progress.cheating) return;
+    load();
     throws = top([...throws, { at: now(), value: metres }]);
     save();
   },
   /** Saved while it grows, so that closing the page loses nothing: pass what the last call returned for the same streak. */
   keepStreak(value: number, streak: Mark | null) {
     if (progress.cheating) return null;
+    load();
     const mark = { at: streak?.at ?? now(), value };
     streaks = top([...streaks.filter((s) => s.at !== mark.at), mark]);
     save();
     return mark;
   },
   /** The last wave that any finished run got to. */
-  get deepest() { return Math.max(0, ...runs.map((r) => r.wave)); },
+  get deepest() { load(); return Math.max(0, ...runs.map((r) => r.wave)); },
   /** All of it for the sync, which picks what goes along. */
-  get rows(): Pick<Save, 'runs' | 'throws' | 'streaks'> {
+  get rows(): Pick<Save, 'runs' | 'throws' | 'streaks' | 'nights'> {
+    load();
+    loadNights();
     const marks = (list: Mark[]) => list.map((m): MarkRow => [m.at, m.value]);
-    return { runs: runs.map((r): RunRow => [r.at, r.score, r.wave, r.kills, r.ram, r.upgrades]), throws: marks(throws), streaks: marks(streaks) };
+    return { runs: runs.map((r): RunRow => [r.at, r.score, r.wave, r.kills, r.ram, r.upgrades]), throws: marks(throws), streaks: marks(streaks), nights };
   },
   /** Adds what other devices have; `afresh` when the player has started over on one of them. */
-  adopt(from: Pick<Save, 'runs' | 'throws' | 'streaks'>, afresh: boolean) {
+  adopt(from: Pick<Save, 'runs' | 'throws' | 'streaks' | 'nights'>, afresh: boolean) {
+    load();
+    loadNights();
+    nights = from.nights ?? [];
+    saveNights();
     // Those in the save win, as they are the better ones of two with the same time.
     const known = new Set(from.runs.map(([at]) => at));
     runs = [...(afresh ? [] : runs.filter((r) => !known.has(r.at))), ...from.runs.map(([at, score, wave, kills, ram, upgrades]) => ({ at, score, wave, kills, ram, upgrades }))].sort((a, b) => a.at - b.at);
@@ -88,8 +117,15 @@ export const scores = {
     streaks = marks(from.streaks);
     addEarlier();
     save();
+    openNight();
   },
 };
+
+/** Whoever has got past the first boss before there was an achievement for it, or on a device with a version that does not know it, gets it now. */
+const openNight = () => { if (scores.deepest > NIGHT.opens) award('owner', true); };
+openNight();
+/** Whether the Night Shift can be chosen. */
+export const nightOpen = () => progress.unlocked || achievements.earned.includes('owner');
 
 /* ---------- Dialog ---------- */
 
@@ -120,6 +156,7 @@ function drawBest() {
   const best = runs.filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP);
   $('scores-best').replaceChildren(
     ...section('Zombie attack', ['Score', 'Wave', 'Date'], best.map((r) => [String(r.score), r.wave ? String(r.wave) : '–', day(r.at)]), 'No finished run yet.'),
+    ...(nights.length || nightOpen() ? section('Night Shift', ['Time', 'Bonked', 'Date'], nights.map(([at, seconds, kills]) => [clockText(seconds), String(kills), day(at)]), 'No finished Night Shift yet.') : []),
     ...section('Olympics', ['Distance', 'Date'], throws.map((m) => [`${m.value.toFixed(1)} m`, day(m.at)]), 'No throw yet.'),
     ...section('Practice', ['Hits in a row', 'Date'], streaks.map((m) => [String(m.value), day(m.at)]), 'No streak yet.'),
   );
@@ -145,6 +182,8 @@ function show(tab: HTMLElement) {
 }
 for (const t of tabs) t.addEventListener('click', () => show(t));
 $('open-scores').addEventListener('click', () => {
+  load();
+  loadNights();
   drawBest();
   drawRuns();
   dialog.showModal();

@@ -1,6 +1,6 @@
 import { SILICON, SPECIAL_LOT } from './balance';
 import { progress } from './progress';
-import { $, markKey } from './stage';
+import { $, markKey } from './dom';
 import { blanketLot, dummyLot, mixedLot, plainLot, SPECIAL_KINDS, specialLot, type SpecialKind, type Wafer } from './wafer';
 
 /** What a FOUP brings. */

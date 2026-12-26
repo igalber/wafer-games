@@ -33,6 +33,20 @@ test('the menu shows the totals of all players, and adds what is played', async 
   expect(await counters(page)).toEqual(before);
 });
 
+test('for a player with the statistics off the counters add what is played until the page is closed', async ({ page }) => {
+  await atSite(page, { shattered: 100, bonked: 50 });
+  await page.addInitScript(() => { localStorage['wafer-games.no-stats'] = 'yes'; });
+  await open(page);
+  await expect(page.locator('#tally')).toBeVisible();
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await page.click('#pause');
+  expect(await counters(page)).toEqual(['108', '50']);
+  await page.reload();
+  await expect(page.locator('#tally')).toBeVisible();
+  expect(await counters(page)).toEqual(['100', '50']);
+});
+
 test('millions are shortened', async ({ page }) => {
   await atSite(page, { shattered: 12_345_678, bonked: 999_999 });
   await open(page);

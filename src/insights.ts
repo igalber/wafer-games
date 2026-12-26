@@ -7,8 +7,8 @@ export type Stats = Record<string, Row[]>;
 
 /** Fewer players or runs than this say nothing. */
 export const ENOUGH = 5;
-/** Anyone can send events, so a wave may be any number. */
-const LAST_WAVE = 200;
+/** Nobody gets this far. Anyone can send events, so a wave may be any number; the function takes none above this. */
+export const LAST_WAVE = 200;
 export const percent = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
 export interface Wave { wave: number; boss: boolean; ended: number; reached: number; /** Average length of the runs that ended there. */ seconds: number | null }
@@ -24,6 +24,19 @@ export function wavesOf(rows: Row[]): Wave[] {
   }
   return waves;
 }
+
+/** Visits are grouped by the seconds they took to load: each group begins at one of these and ends at the next, the last one at LONGEST.
+    What took longer is no loading time: the device slept, or the page was out of sight, which older versions of the game did not notice. */
+export const LOADS = [0, 1, 1.5, 2, 3, 4, 5, 7, 10, 15, 20, 30], LONGEST = 60;
+/** The seconds that a part of the visits, such as 0.5 for half, took at most: about, as only the groups are known. */
+export function loadOf(counts: number[], part: number) {
+  let left = counts.reduce((a, b) => a + b, 0) * part;
+  if (!left) return null;
+  const i = counts.findIndex((n) => (left -= n) <= 1e-9), from = LOADS[i];
+  return from + ((LOADS[i + 1] ?? LONGEST) - from) * (1 + left / counts[i]);
+}
+/** Visits in each group by kind of device, of one row of `loads` or of several together. */
+export const loadsOf = (rows: Row[], ...kinds: ('mouse' | 'touch')[]) => LOADS.map((_, i) => rows.reduce((sum, r) => sum + kinds.reduce((n, k) => n + Number(r[`${k}${i}`] ?? 0), 0), 0));
 
 const DAY = 86_400_000;
 /** Every day from the first one of the period, or of the statistics if they are younger, to today; the server leaves out those without players. */

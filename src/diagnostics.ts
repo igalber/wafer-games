@@ -1,7 +1,10 @@
 /* Play statistics for the owner, sent to functions/api/diagnostics.ts and shown by stats.html.
-   Anonymous: a random id per browser, and no text the player typed. Imported by boot.ts, so keep it free of imports. */
+   A random id per browser, which stays the same between visits, and no text the player typed. The player can turn them off in the options.
+   Imported by boot.ts, so keep it free of imports. Its names are those of the list in storage.ts, which a test compares. */
 
 const ID = 'wafer-games.player';
+/** There while the player has the statistics turned off. Only for this browser, as the id is too: from a synced device they could come on again unasked. */
+const OFF = 'wafer-games.no-stats';
 /** Set by stats.html: whoever can read the statistics is the owner, and does not count. */
 export const STATS_KEY = 'wafer-games.stats-key';
 
@@ -11,17 +14,45 @@ function read(key: string) {
 const site = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
 /** Whether this is the real site: development, tests and preview deployments do not count. */
 export const real = !!site && location.origin === new URL(site.content).origin;
-/** Respects Global Privacy Control. */
-const on = real && !(navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl && !read(STATS_KEY);
+/** Why this browser never sends any, whatever the player chooses; empty if the choice counts. */
+const barred = (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl ? 'your browser sends Global Privacy Control' : read(STATS_KEY) ? 'this browser has the key of the statistics' : '';
+/** Turned off, but that could not be saved. */
+let unsaved = false;
+/** Reads the choice each time, as it may have been made in another tab. */
+const chosen = () => !barred && !unsaved && !read(OFF);
+
+/** For the options. `why` is empty when there is nothing special to tell. */
+export const statsChoice = () => ({ on: chosen(), fixed: !!barred, why: barred ? `Off, because ${barred}.` : unsaved ? 'Off until this page is closed, because the browser saves nothing.' : '' });
+/** The id stays, so that what was sent before can still be erased. */
+export function chooseStats(on: boolean) {
+  dropTime();
+  unsaved = false;
+  try {
+    if (on) localStorage.removeItem(OFF);
+    else localStorage.setItem(OFF, 'yes');
+  } catch { unsaved = !on; }
+}
+addEventListener('storage', (e) => { if (e.key === OFF) dropTime(); });
 
 let player = '';
+/** Whether it has been saved. If there is none or another one then, all data was deleted in another tab. */
+let saved = false;
 /** Once the player has asked to erase everything, nothing more is sent from this page. */
 let stopped = false;
+const sending = () => real && !stopped && chosen();
+/** Returns whether something may be sent with it. */
 function identify() {
-  player ||= read(ID) ?? '';
-  if (player) return;
-  player = crypto.randomUUID();
-  try { localStorage.setItem(ID, player); } catch { /* storage may be blocked: a new player on every visit */ }
+  const id = read(ID);
+  if (saved && id !== player) stopped = true; // What was played on this page belongs to nobody any more.
+  else if (id) [player, saved] = [id, true];
+  else if (!player) {
+    player = crypto.randomUUID();
+    try {
+      localStorage.setItem(ID, player);
+      saved = true;
+    } catch { /* storage may be blocked: a new player on every visit */ }
+  }
+  return !stopped;
 }
 
 /** `release`: that of Zombie attack; see world.ts. */
@@ -30,11 +61,10 @@ let state: (() => State) | null = null;
 /** Tells how to find out what the player has reached. It goes with every event, so a lost one does no harm. */
 export function describe(how: () => State) { state = how; }
 
-type Name = 'visit' | 'play' | 'time' | 'run' | 'lot' | 'share' | 'error';
+type Name = 'visit' | 'play' | 'time' | 'run' | 'night' | 'lot' | 'share' | 'error';
 export type ModeName = 'defense' | 'olympics' | 'practice';
 export function track(name: Name, data: Record<string, string | number> = {}, mode?: ModeName) {
-  if (!on || stopped) return;
-  identify();
+  if (!sending() || !identify()) return;
   const body = JSON.stringify({ player, name, mode, data, touch: matchMedia('(pointer: coarse)').matches, state: state?.() });
   // keepalive: also gets through while the page is being closed. The game goes on whether it arrives or not.
   fetch('api/diagnostics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
@@ -42,7 +72,7 @@ export function track(name: Name, data: Record<string, string | number> = {}, mo
 
 /** Erases on the server what this browser has sent; returns whether that worked. */
 export async function eraseStats() {
-  const id = player || read(ID);
+  const id = read(ID) ?? player;
   if (!id) return true;
   stopped = true;
   try {
@@ -51,10 +81,10 @@ export async function eraseStats() {
   } catch { stopped = false; }
   return stopped;
 }
-/** Everything that the game has saved in this browser, but the owner's key, without which the owner would count as a player. */
+/** Everything that the game has saved in this browser, but the owner's key, without which the owner would count as a player, and that the statistics are off. */
 export function forgetAll() {
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith('wafer-games.') && key !== STATS_KEY) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (key.startsWith('wafer-games.') && ![STATS_KEY, OFF].includes(key)) localStorage.removeItem(key);
   } catch { /* storage may be blocked: then nothing was saved */ }
 }
 
@@ -78,6 +108,10 @@ export function clock(gap: number) {
 export function reportTime(mode: ModeName) {
   if (seconds < 1) return;
   track('time', { seconds: Math.round(seconds), fps: Math.round(frames / seconds), ...counts }, mode);
+  dropTime();
+}
+/** Also when the statistics are turned off or on, so that nothing from before is sent later. */
+function dropTime() {
   seconds = frames = 0;
   counts = {};
 }
@@ -87,7 +121,7 @@ const seen = new Set<string>();
 /** Each one once, and only a few, because one in the render loop would come back 60 times a second. */
 export function trackError(e: unknown) {
   const message = String(e).slice(0, 200);
-  if (seen.has(message) || seen.size >= 5) return;
+  if (!sending() || seen.has(message) || seen.size >= 5) return;
   seen.add(message);
   track('error', { message, stack: (e instanceof Error && e.stack || '').slice(0, 300) });
 }

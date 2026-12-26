@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { NIGHT } from '../../src/balance';
 import { expect, open, test } from './game';
 
 /** Opens Zombie attack with these upgrades, paused, with helpers in `window.raid`: `wave` begins a wave and adds these zombies, `alone` lets time pass with nobody but the given ones, `badge` is what stands next to the progress. */
@@ -149,4 +150,62 @@ test('a new run and another mode find the ionizer whole again', async ({ page })
   expect(await broken()).toBe(true);
   await page.click('#play-practice');
   expect(await now()).toEqual(whole);
+});
+
+test('a carrier that falls on a saboteur at work bonks it, and the ionizer is safe', async ({ page }) => {
+  await raid(page);
+  const seen = await page.evaluate(async () => {
+    const { g, wave, alone, badge } = (window as any).raid;
+    g.startRun();
+    const [z] = wave(15, ['saboteur', 5, -42.1]);
+    await alone(3, z);
+    const during = { at: z.hammering, badge: badge() };
+    const car = g.oht.targets[0], { bonked } = g.state;
+    Object.assign(car, { x: z.position.x, z: z.position.z, speed: 0 });
+    g.oht.drop(car);
+    await alone(2, z);
+    const down = !g.zombies.walking.includes(z), counted = g.state.bonked - bonked;
+    await alone(5);
+    return { during, down, counted, broken: g.ionizer.broken, badge: badge() };
+  });
+  expect(seen).toEqual({ during: { at: true, badge: 'attacked' }, down: true, counted: 1, broken: false, badge: 'none' });
+});
+
+test('in the Night Shift saboteurs come with the surges, and a broken ionizer works again after the time of one', async ({ page }) => {
+  await raid(page);
+  const seen = await page.evaluate(async (turn) => {
+    const { g, pass, alone, badge } = (window as any).raid, { ionizer } = g;
+    /** The saboteurs of the surge that begins at this second. */
+    const surge = async (from: number) => {
+      g.startNight();
+      g.startWave();
+      g.lasted = from;
+      const seen = new Set<any>();
+      for (let t = 0; t < turn - 0.5; t += 0.1) {
+        await pass(0.1);
+        for (const z of [...g.zombies.walking]) {
+          if (z.kind === 'saboteur') seen.add(z);
+          g.weapons.hit(z, Infinity, 'killall');
+        }
+      }
+      return seen.size;
+    };
+    const came = [await surge(0), await surge(3 * turn), await surge(9 * turn)];
+    g.startNight();
+    g.startWave();
+    g.lasted = 3 * turn;
+    g.zombies.spawn(5, 'saboteur', g.eye.clone().set(0, 0, -42.1));
+    await alone(6.5, g.zombies.walking.at(-1));
+    const broken = { broken: ionizer.broken, badge: badge() };
+    await alone(turn - 3);
+    const later = ionizer.broken; // Also past the start of the next surge.
+    await alone(3);
+    return { came, broken, later, end: { broken: ionizer.broken, badge: badge(), phase: g.state.phase } };
+  }, NIGHT.turn);
+  expect(seen.came[0]).toBe(0);
+  expect(seen.came[1]).toBeGreaterThanOrEqual(1); // Their number varies, as the crowd comes at random.
+  expect(seen.came[1]).toBeLessThanOrEqual(2);
+  expect(seen.came[2]).toBeGreaterThanOrEqual(2);
+  expect(seen.came[2]).toBeLessThanOrEqual(4);
+  expect(seen).toMatchObject({ broken: { broken: true, badge: 'out' }, later: true, end: { broken: false, badge: 'none', phase: 'wave' } });
 });

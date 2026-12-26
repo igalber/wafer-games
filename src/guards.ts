@@ -19,12 +19,15 @@ function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mater
 class Guard {
   readonly root = new THREE.Group();
   armed = false;
+  /** Seconds until it is armed again by itself; 0 when it waits for the next wave. */
+  private wait = 0;
   /** pose: 1 is armed, 0 is spent. */
   constructor(readonly id: GuardId, private pose: (k: number) => void) {
     this.root.position.z = GUARDS[id].line;
   }
   set(owned: boolean) {
     this.root.visible = this.armed = owned;
+    this.wait = 0;
     this.pose(1);
   }
   arm() {
@@ -32,9 +35,14 @@ class Guard {
     this.armed = true;
     void tween(0.5, this.pose);
   }
-  spend() {
+  /** turn: seconds that it takes to be armed again, in a run without waves. */
+  spend(turn: number) {
     this.armed = false;
+    this.wait = turn;
     void tween(0.2, (k) => this.pose(1 - k));
+  }
+  update(dt: number) {
+    if (this.wait > 0 && (this.wait -= dt) <= 0) this.arm();
   }
 }
 
@@ -123,14 +131,20 @@ export class Guards {
   constructor(private strike: (z: Zombie, id: GuardId) => void) {
     this.root.add(...this.all.map((g) => g.root));
   }
-  reset(owned: (id: GuardId) => boolean) { for (const g of this.all) g.set(owned(g.id)); }
+  private turn = 0;
+  /** turn: as in `Guard`, or 0 with waves, where `arm` does it. */
+  reset(owned: (id: GuardId) => boolean, turn = 0) {
+    this.turn = turn;
+    for (const g of this.all) g.set(owned(g.id));
+  }
+  update(dt: number) { for (const g of this.all) g.update(dt); }
   arm() { for (const g of this.all) g.arm(); }
   /** Strikes the first zombie over each line that is still armed. */
   watch(zombies: Zombies) {
     for (const g of this.all) {
       const z = g.armed && zombies.walking.find((o) => o.position.z > g.root.position.z);
       if (!z) continue;
-      g.spend();
+      g.spend(this.turn);
       this.strike(z, g.id);
     }
   }
@@ -164,6 +178,9 @@ export class Ionizer {
   readonly root = new THREE.Group();
   /** Out of service. */
   broken = false;
+  /** As in `Guards`: seconds until it works again by itself, or 0 with waves, where `repair` does it. */
+  private turn = 0;
+  private wait = 0;
   /** How near the furthest saboteur is to breaking it, from 0 to 1; 0 when nobody is at it. */
   danger = 0;
   private ions: THREE.Points;
@@ -195,8 +212,9 @@ export class Ionizer {
     this.sparks = { points: dots(Array.from({ length: SPARKS * 3 }, () => -99), 0xffd36a, 0.5), v: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), next: 0 };
     this.sparks.points.frustumCulled = false; // They fly out of the bounds of the first frame.
   }
-  reset(owned: boolean) {
+  reset(owned: boolean, turn = 0) {
     this.root.visible = owned;
+    this.turn = turn;
     this.broken = false;
     this.danger = this.sag = this.jolt = 0;
     this.sparks.life.fill(0);
@@ -206,6 +224,7 @@ export class Ionizer {
   repair() { this.broken = false; }
   /** Slows whoever has passed, and lets the saboteurs do their work. */
   update(dt: number, zombies: Zombies) {
+    if (this.broken && this.turn && (this.wait -= dt) <= 0) this.repair();
     const works = this.root.visible && !this.broken;
     this.danger = 0;
     for (const z of zombies.walking) {
@@ -225,6 +244,7 @@ export class Ionizer {
     }
     if (this.danger >= 1) {
       this.broken = true;
+      this.wait = this.turn;
       this.danger = 0;
       for (const z of zombies.walking) z.raiding = false;
       for (let x = -8; x <= 8; x += 4) this.spark(x, 10);
