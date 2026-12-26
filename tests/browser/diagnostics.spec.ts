@@ -55,6 +55,17 @@ test('a visit, the mode, a finished run and the time played are reported', async
   await expect.poll(() => find('visit')?.player).toBe(player);
 });
 
+test('a page that was out of sight while it loaded reports the visit without a loading time', async ({ page }) => {
+  const sent = await listen(page);
+  await page.addInitScript(() => {
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    addEventListener('DOMContentLoaded', () => setTimeout(() => { hidden = false; document.dispatchEvent(new Event('visibilitychange')); }));
+  });
+  await open(page);
+  await expect.poll(() => sent.find((e) => e.name === 'visit')?.data).toEqual({});
+});
+
 test('a run with a cheat is not reported as one, and the upgrades stay the real ones', async ({ page }) => {
   const sent = await listen(page);
   await open(page, { ram: 0, owned: ['servo1'] });
@@ -363,9 +374,10 @@ test('the statistics page asks for the key and shows the numbers as text', async
     asked.push(`${new URL(route.request().url()).search} ${route.request().headers().authorization}`);
     return route.fulfill({ json: {
       ...(storage && { storage: [storage] }),
-      totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
+      totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, score: 5200, metres: 41.5, streak: 14 }],
       before: [{ began: Date.parse('2026-10-01'), now: Date.parse('2026-12-23T12:00Z'), players: 20, visits: 100, seconds: 34000, fresh: 0 }],
       days: [{ day: '2026-12-23', players: 25, fresh: 5, visits: 30, defense: 600, olympics: 0, practice: 60 }, { day: '2026-12-21', players: 15, fresh: 15, visits: 45, defense: 600, olympics: 60, practice: 0 }],
+      loads: [{ day: '2026-12-23', mouse1: 10, touch4: 8, touch9: 2 }, { day: '2026-12-21', touch3: 3 }],
       hours: [{ hour: 30, visits: 9 }], retention: [{ of1: 20, day1: 5, of2: 10, day2: 1, of3: 0, day3: 0 }],
       funnel: [{ visited: 40, played: 36, attacked: 35, runs1: 20, runs3: 10, runs10: 0 }],
       habits: [{ touch: 0, minutes: 5, fps: 55, players: 10 }, { touch: 1, minutes: 1, fps: 20, players: 30 }], throws: [{ metres: 20, lots: 4 }, { metres: 30, lots: 5 }],
@@ -395,6 +407,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
   await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
+  await expect(tile('Typical load')).toHaveText('2.5 s');
   const cells = (title: string) => page.locator('section', { has: page.getByRole('heading', { name: title }) }).locator('tr');
   await expect(page.locator('dl div', { hasText: /^Players/ })).toContainText('+100% on the period before');
   await expect(page.locator('section', { hasText: 'What stands out' }).locator('li').first()).toContainText('15 of 40 (38%) try Zombie attack but never finish a run');
@@ -410,6 +423,10 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('.tip')).toHaveText('Wave 4100%Ordinary wave40 of 40 runs');
   await expect(cells('where runs end')).toHaveText(['Wave 15 · 0.8 min', 'Wave 440 · 2.5 min']);
   await expect(cells('length of a run')).toHaveText(['Under 1 min7 · 10%', '2 min63 · 90%']);
+  await expect(cells('Typical and slow loads')).toHaveText(['All2.5 s · 4.0 s · 9% slow', 'Mouse1.3 s · 1.4 s · 0% slow', 'Touch3.4 s · 16.8 s · 15% slow']);
+  // The other day has too few visits.
+  await expect(cells('Loading time per day')).toHaveText(['2026-12-231.5 s · 4.0 s · 20']);
+  await expect(cells('How long loading takes').nth(4)).toHaveText('3–4 s0 mouse · 8 touch');
   await expect(cells('Time to progress')).toHaveText(['Wave 510.0 min · 9', '1 upgrade2.0 min · 20']);
   await expect(cells('who uses them').first()).toHaveText('Laser beam80% · 8 of 10');
   await expect(cells('how often').first()).toHaveText('Laser beam90× · 11.3 each');

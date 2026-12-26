@@ -23,7 +23,7 @@ const rounded = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entrie
 const inOrder = (rows: Rows) => rounded(rows).map((r) => JSON.stringify(r)).sort();
 const before = (since: number) => Object.fromEntries(Object.entries(QUERIES).map(([name, sql]) => [name, sqlite.prepare(sql.replaceAll(NOW, String(now))).all(since) as Rows]));
 /** Everything that is ordered by the old questions has to be in that order still, but for those that are equal in it. */
-const ORDERED: Record<string, string> = { days: 'day', hours: 'hour', modes: 'players', waves: 'wave', lengths: 'minutes', power: 'upgrades', after: 'wave', attempts: 'run', throws: 'metres', devices: 'touch', countries: 'players', shares: 'times', errors: 'last' };
+const ORDERED: Record<string, string> = { days: 'day', loads: 'day', hours: 'hour', modes: 'players', waves: 'wave', lengths: 'minutes', power: 'upgrades', after: 'wave', attempts: 'run', throws: 'metres', devices: 'touch', countries: 'players', shares: 'times', errors: 'last' };
 
 function compare(old: Record<string, Rows>, answer: Record<string, Rows>) {
   expect(Object.keys(answer)).toEqual(Object.keys(old));

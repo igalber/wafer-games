@@ -4,6 +4,7 @@
 
 import { BADGES, TAKEN_BACK } from '../src/badges';
 import { WEB, type WebNode } from '../src/balance';
+import { LOADS, LONGEST } from '../src/insights';
 import { RELEASE } from '../src/world';
 import { DAY, type Database, run } from './shared';
 
@@ -46,7 +47,8 @@ const TIME = "name = 'time'", FOUGHT = `${TIME} AND mode = 'defense' AND ${SINCE
 
 /** What a player did on a day. All of them are sums, so that they can be added up over the days, or over the players. */
 const DEEDS: Record<string, string> = {
-  visits: "SUM(name = 'visit')", load: `SUM(${amount('load')}) FILTER (WHERE name = 'visit')`, loads: `COUNT(${amount('load')}) FILTER (WHERE name = 'visit')`,
+  visits: "SUM(name = 'visit')",
+  ...Object.fromEntries(LOADS.map((from, i) => [`load${i}`, `SUM(name = 'visit' AND ${amount('load')} >= ${from} AND ${amount('load')} ${i + 1 < LOADS.length ? `< ${LOADS[i + 1]}` : `<= ${LONGEST}`})`])),
   plays: "SUM(name = 'play')", runs: "SUM(name = 'run')",
   times: `SUM(${TIME})`, seconds: `SUM(${amount('seconds')}) FILTER (WHERE ${TIME})`, frames: `SUM(${amount('fps')} * ${amount('seconds')}) FILTER (WHERE ${TIME})`,
   ...Object.fromEntries(MODES.flatMap((m) => [
@@ -57,14 +59,16 @@ const DEEDS: Record<string, string> = {
   ...Object.fromEntries([...WEAPONS, ...SPECIAL].map((w) => [w, `SUM(${amount(w)}) FILTER (WHERE ${FOUGHT})`])),
   ...Object.fromEntries(HOURS.map((h) => [`hour${h}`, `SUM(name = 'visit' AND at / 3600000 % 24 = ${h})`])),
 };
-const deeds = Object.keys(DEEDS), summed = (keys: string[]) => list(keys.map((k) => `SUM(${k}) AS ${k}`));
+/** The visits of a day by loading time, for each kind of device: `mouse0` is the first of LOADS. */
+const LOADED = ['mouse', 'touch'].flatMap((kind, touch) => LOADS.map((_, i) => ({ key: `${kind}${i}`, sum: `COALESCE(SUM(load${i}) FILTER (WHERE touch = ${touch}), 0)` })));
+const deeds = Object.keys(DEEDS), byDay = deeds.filter((k) => !/^load\d/.test(k)), summed = (keys: string[]) => list(keys.map((k) => `SUM(${k}) AS ${k}`));
 /** Grouped by the index of the events, so that nothing needs to be sorted. */
 const PEOPLE = `WITH deeds AS MATERIALIZED (
     SELECT player, at / ${DAY} AS day, MIN(at) AS began, SUM(at ${EARLIER}) AS before, SUM(name = 'visit' AND at ${EARLIER}) AS visits_before, SUM(${amount('seconds')}) FILTER (WHERE ${TIME} AND at ${EARLIER}) AS seconds_before,
       ${list(deeds.map((k) => `${DEEDS[k]} AS ${k}`))}
     FROM events WHERE ${KNOWN} GROUP BY player, at / ${DAY}
   ), days AS MATERIALIZED (
-    SELECT day, COUNT(*) AS players, COALESCE(SUM(first / ${DAY} = day), 0) AS fresh, ${summed(deeds)} FROM deeds LEFT JOIN players ON id = player WHERE day >= ${FIRST_DAY} GROUP BY day
+    SELECT day, COUNT(*) AS players, COALESCE(SUM(first / ${DAY} = day), 0) AS fresh, ${summed(byDay)}, ${list(LOADED.map(({ key, sum }) => `${sum} AS ${key}`))} FROM deeds LEFT JOIN players ON id = player WHERE day >= ${FIRST_DAY} GROUP BY day
   ), each AS MATERIALIZED (
     SELECT player, SUM(visits > 0) AS there, ${summed(['visits', 'plays', 'runs', 'times', 'seconds', 'frames', 'defense_plays', ...MODES.map((m) => `${m}_seen`), ...WEAPONS, ...SPECIAL])} FROM deeds WHERE day >= ${FIRST_DAY} GROUP BY player
   ), habits AS MATERIALIZED (
@@ -73,8 +77,9 @@ const PEOPLE = `WITH deeds AS MATERIALIZED (
     FROM (SELECT *, frames / seconds AS fps FROM each JOIN players ON id = player WHERE times > 0) GROUP BY 1, 2, 3
   ) SELECT
     ${rows({ day: `date(day * 86400, 'unixepoch')`, ...same('players', 'fresh', 'visits'), ...Object.fromEntries(MODES.map((m) => [m, `COALESCE(${m}, 0)`])) }, 'days')} AS days,
+    ${rows({ day: `date(day * 86400, 'unixepoch')`, ...same(...LOADED.map((l) => l.key)) }, `days WHERE ${LOADED.map((l) => l.key).join(' + ')} > 0`)} AS loads,
     ${rows(same('weekday', ...HOURS.map((h) => `hour${h}`)), `(SELECT (day + 4) % 7 AS weekday, ${summed(HOURS.map((h) => `hour${h}`))} FROM days GROUP BY 1)`)} AS hours,
-    ${one({ visits: 'COALESCE(SUM(visits), 0)', load: 'SUM(load) / SUM(loads)', ...Object.fromEntries(MODES.flatMap((m) => [[m, `COALESCE(SUM(${m}), 0)`], [`${m}_plays`, `SUM(${m}_plays)`]])) }, 'days')} AS sums,
+    ${one({ visits: 'COALESCE(SUM(visits), 0)', ...Object.fromEntries(MODES.flatMap((m) => [[m, `COALESCE(SUM(${m}), 0)`], [`${m}_plays`, `SUM(${m}_plays)`]])) }, 'days')} AS sums,
     ${one(Object.fromEntries(COUNTS.map((k) => [k, `SUM(all_${k})`])), 'days')} AS counts,
     ${one(Object.fromEntries(DUMMIES.map((k) => [k, `SUM(${k})`])), 'days')} AS practice,
     ${one(Object.fromEntries([...WEAPONS, ...SPECIAL].map((w) => [w, `SUM(${w})`])), 'days')} AS weapons,
@@ -146,9 +151,11 @@ export async function sumUp(db: Database, since: number, now: number) {
   return {
     read: answers.reduce((sum, a) => sum + (a.meta?.rows_read ?? 0), 0),
     stats: {
-      totals: [{ ...pick(totals, 'players', 'fresh'), returned: users.returned, visits: sums.visits, load: sums.load, ...pick(totals, 'score', 'metres', 'streak') }],
+      totals: [{ ...pick(totals, 'players', 'fresh'), returned: users.returned, visits: sums.visits, ...pick(totals, 'score', 'metres', 'streak') }],
       before: [{ began: p.before[0].began, now, ...pick(p.before[0], 'players', 'visits', 'seconds'), fresh: totals.fresh_before }],
       days: p.days.sort((a, b) => (a.day < b.day ? 1 : -1)),
+      // Visits by day, kind of device and loading time; those without a time that makes sense are left out.
+      loads: p.loads.sort((a, b) => (a.day < b.day ? 1 : -1)),
       // Hours of the week, from Sunday 0:00 in UTC.
       hours: p.hours.sort((a, b) => a.weekday - b.weekday).flatMap((d) => HOURS.map((h) => ({ hour: d.weekday * 24 + h, visits: d[`hour${h}`] }))).filter((h) => h.visits),
       // Of those who first came in the period, at least so many days ago: who has been there on that day or later.

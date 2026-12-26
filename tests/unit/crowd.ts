@@ -34,7 +34,7 @@ export function crowd(players: number, days: number, now: number, seed = 1) {
       events.push([at, id, name, mode, JSON.stringify({ ...fresh, ...data })]);
     };
     do {
-      send('visit', '', { load: upTo(80) / 10 }, 0);
+      send('visit', '', { load: i % 11 ? (upTo(80) / 10) * (i % 5 ? 1 : 9) : undefined }, 0);
       if (roll() < 0.05) send('error', pick(['', 'defense']), { message: `Error: ${pick(['no WebGL', 'lost "context"', `odd ${upTo(200)}`])}`, stack: 'at x\nat y' });
       for (let games = upTo(4); games > 0; games--) {
         const mode = pick(['defense', 'defense', 'defense', 'olympics', 'practice']);
