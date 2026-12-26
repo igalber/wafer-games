@@ -5,7 +5,7 @@ You are the Z-theta-T robot in an EFEM. Load a FOUP, open it, pick a patterned w
 - **Zombie attack:** zombies in bunny suits come in ever harder waves, and one reaching the robot ends the run. They differ by fab hazard (toxic, radiated, frozen, plasma, shocked), and every 10th wave is a boss fight, every 5th from wave 20 on. Every zombie and every wave
   earns RAM, which you spend before the next run on a permanent upgrade web that reveals itself as you unlock it: load ports, robot, special wafers, weapons and safety barriers.
   FOUPs of special wafers and supplies for the weapons are bought in advance in the storeroom, up to a quota. They are yours for good; each works once per run.
-  **Night Shift** is a second kind of run, open to whoever has beaten the boss of wave 10: one endless wave that only gets worse, with surges, short lulls and a boss every two minutes. What counts is the time survived. It has its own high scores and its own list on the World board.
+  **Night Shift** is a second kind of run, open to whoever has beaten the boss of wave 20: one endless wave that only gets worse, with surges, short lulls and a boss every two minutes. What counts is the time survived. It has its own high scores and its own list on the World board.
 - **Olympics:** your score is how far away the wafer shatters. Hit one of the people working in the fab and the throw scores nothing,
   the lot loses 20 m, and they stay hurt on the floor.
 - **Practice:** throw carbon fiber dummy wafers at drifting error messages. They speed up with every hit in a row. There is no way to lose.

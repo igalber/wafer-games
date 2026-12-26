@@ -95,7 +95,7 @@ export const BOSS_RAM = 60;
     What counts in waves elsewhere goes by `turn` here, the seconds from one surge to the next: weapons that reload by waves, and each safety device after it has struck. */
 export const NIGHT = {
   /** Can be chosen once the boss of this wave has been beaten. */
-  opens: BOSS_EVERY,
+  opens: 2 * BOSS_EVERY,
   turn: 40, lull: 10,
   /** The first boss, and seconds from one to the next: each comes with a lull. While one still stands the next one waits, and then for `rest` more. hp: their share of the health they have in the waves, as the crowd does not wait for them. */
   boss: { first: 110, every: 120, rest: 10, hp: 0.7 },

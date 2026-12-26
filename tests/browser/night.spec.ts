@@ -15,9 +15,9 @@ const night = (page: Page) => page.evaluate(() => {
   const { state, best } = (window as any).game;
   return { ...state, best, saved: localStorage['wafer-games.nights'] ?? null, runs: (window as any).game.scores.rows.runs.length, score2: localStorage['wafer-games.best-score-2'] ?? null };
 });
-/** Opens the upgrades of a player who has beaten the first boss, and starts a night. */
+/** Opens the upgrades of a player who has beaten the Shift Manager, and starts a night. */
 async function begin(page: Page, owned: string[] = ['servo1'], press = '#night-run') {
-  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); });
+  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['manager'], bonks: 0 }); });
   await open(page, { ram: 5, owned });
   await page.click('#play-defense');
   await page.click(press);
@@ -66,15 +66,15 @@ test('a night can be played from the start to the end and once more, and has rec
   expect(await night(page)).toMatchObject({ phase: 'ready', night: false, wave: 1 });
 });
 
-test('it opens with the first boss that is beaten, also one from before there were nights', async ({ page }) => {
+test('it opens with the Shift Manager beaten, also one from before there were nights', async ({ page }) => {
   await open(page, { ram: 5, owned: ['servo1'] });
   await page.click('#play-defense');
   await expect(page.locator('#run')).toBeVisible();
   await expect(page.locator('#night-run')).toBeHidden();
   await page.click('#run');
-  await page.evaluate(async () => {
+  await page.evaluate(async (wave) => {
     const g = (window as any).game;
-    g.wave = 10;
+    g.wave = wave;
     g.startWave();
     g.boss.hp = 1;
     for (let i = 0; g.boss && i < 9000; i++) {
@@ -84,18 +84,21 @@ test('it opens with the first boss that is beaten, also one from before there we
       for (let k = 0; k < 8; k++) await null;
     }
     g.openTree();
-  });
+  }, NIGHT.opens);
   await expect(page.locator('#night-run')).toBeVisible();
 
-  // Whoever has a run past wave 10 in the list has beaten that boss.
-  await page.evaluate(() => {
-    localStorage.removeItem('wafer-games.achievements-2');
-    localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at: 1, score: 1, wave: 11, kills: 1, ram: 1, upgrades: 1 }], throws: [], streaks: [] });
-  });
-  await page.reload();
-  await loaded(page);
-  await page.click('#play-defense');
-  await expect(page.locator('#night-run')).toBeVisible();
+  // Whoever has a run past wave 20 in the list has beaten that boss. Getting as far as it is not enough.
+  for (const [wave, open] of [[NIGHT.opens, false], [NIGHT.opens + 1, true]] as const) {
+    await page.evaluate((wave) => {
+      localStorage.removeItem('wafer-games.achievements-2');
+      localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at: 1, score: 1, wave, kills: 1, ram: 1, upgrades: 1 }], throws: [], streaks: [] });
+    }, wave);
+    await page.reload();
+    await loaded(page);
+    await page.click('#play-defense');
+    await expect(page.locator('#run')).toBeVisible();
+    await expect(page.locator('#night-run')).toBeVisible({ visible: open });
+  }
 });
 
 test('the crowd comes in surges with lulls, bosses come by the clock, and it only gets harder', async ({ page }) => {
@@ -251,7 +254,7 @@ test.describe('on a phone', () => {
     test.describe(name, () => {
       test.use({ viewport, hasTouch: true });
       test('the buttons before a run do not cover each other, and a night starts with a tap', async ({ page }) => {
-        await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); });
+        await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['manager'], bonks: 0 }); });
         await open(page, { ram: 500, owned: ['port1', 'servo1', 'toss1', 'explosive1', 'laser1'] });
         await page.click('#play-defense');
         const boxes = [];

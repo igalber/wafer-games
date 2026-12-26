@@ -121,11 +121,11 @@ export const scores = {
   },
 };
 
-/** Whoever has got past the first boss before there was an achievement for it, or on a device with a version that does not know it, gets it now. */
-const openNight = () => { if (scores.deepest > NIGHT.opens) award('owner', true); };
+/** Whoever has got past the Shift Manager, also on a device that did not give the achievement for it, gets it now. */
+const openNight = () => { if (scores.deepest > NIGHT.opens) award('manager', true); };
 openNight();
 /** Whether the Night Shift can be chosen. */
-export const nightOpen = () => progress.unlocked || achievements.earned.includes('owner');
+export const nightOpen = () => progress.unlocked || achievements.earned.includes('manager');
 
 /* ---------- Dialog ---------- */
 

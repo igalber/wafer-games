@@ -426,7 +426,6 @@ function praise(z: Zombie, cause: Cause, big: boolean) {
   if (big) {
     const { name } = bossPlan(bossWave);
     if (!night) {
-      if (bossWave === NIGHT.opens) award('owner');
       if (name === 'Shift Manager') award('manager');
       if (name === 'The Auditor') award('auditor');
     }

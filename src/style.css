@@ -379,11 +379,13 @@ button { color: inherit; font: inherit; cursor: pointer; }
 
 #go { display: flex; gap: 10px; }
 #go button { flex: 1; margin: 0; min-width: 0; }
-/* Three of them on a phone: the way in gets a line of its own. */
-@media (max-width: 480px) { #go:has(#night-run:not([hidden])) { flex-wrap: wrap; & #run { flex-basis: 100%; } } }
-/* The way in: a door with hazard stripes. */
-#run { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
-#run span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); }
+/* With two ways in, the storeroom gives them room; on a phone it gets a line of its own, and they share the next. */
+#go:has(#night-run:not([hidden])) #open-stock { flex: 0.6; }
+@media (max-width: 480px) { #go:has(#night-run:not([hidden])) { flex-wrap: wrap; & #open-stock { flex-basis: 100%; min-height: 44px; } } }
+/* The ways in: doors with hazard stripes, red for the waves and blue for the night. */
+:is(#run, #night-run) { padding: 7px; background: repeating-linear-gradient(-45deg, var(--yellow) 0 14px, var(--ink) 14px 28px); }
+:is(#run, #night-run) span { display: grid; place-items: center; min-height: 42px; border: 3px solid var(--ink); border-radius: 4px; background: var(--red); line-height: 1; }
+#night-run span { background: #2568ba; }
 
 /* ---------- The storeroom, and the news of the fresh start ---------- */
 
@@ -462,7 +464,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   #tally svg { width: 46px; height: 46px; margin-top: -4px; }
   #tally span { font-size: 13px; letter-spacing: 0.02em; }
   .corner { padding: 0 10px; }
-  #run { font-size: 24px; }
+  :is(#run, #night-run) { font-size: 24px; }
   #stock-list svg { display: none; }
   #stock-list li b { font-size: 21px; letter-spacing: 0; }
   #hud-olympics .stats { gap: 10px; }
@@ -477,6 +479,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 }
 @media (max-width: 380px) {
   .pair .secondary { font-size: 17px; }
+  #go:has(#night-run:not([hidden])) .primary { padding: 5px; font-size: 19px; letter-spacing: 0; }
   #join-saves { font-size: 15px; }
   #tally div { column-gap: 3px; padding-right: 6px; }
   #tally span { font-size: 12px; letter-spacing: 0; }
@@ -561,7 +564,7 @@ b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
   #offer { flex-direction: column; align-items: stretch; }
   #go { grid-row: 2; flex-direction: column; }
   #go button { flex: none; }
-  #go:has(#night-run:not([hidden])) { flex-flow: row wrap; & .secondary { flex: 1; padding-inline: 4px; font-size: 18px; } & #run { flex-basis: 100%; } }
+  #go:has(#night-run:not([hidden])) { flex-flow: row wrap; & #open-stock { flex-basis: 100%; min-height: 44px; } & .primary { flex: 1; padding: 3px; font-size: 18px; letter-spacing: 0; } }
   #buy { width: 100%; }
 }
 /* The chosen cameras show more of the corridor at the top: the numbers get smaller, and the FOUP buttons go down the left edge. */

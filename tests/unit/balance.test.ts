@@ -161,7 +161,7 @@ test.describe('waves', () => {
   test('bosses come by rank, and start over after the last', () => {
     expect([10, 20, 25, 30, 35, 40, 45].map((n) => bossPlan(n).name)).toEqual([...BOSSES, BOSSES[0]]);
     // The achievements name the wave of these two.
-    expect(BADGES.find((b) => b.id === 'manager')!.how).toBe(`Beat the ${bossPlan(20).name} in wave 20`);
+    expect(BADGES.find((b) => b.id === 'manager')!.how).toBe(`Beat the ${bossPlan(20).name} in wave 20. It opens the Night Shift`);
     expect(BADGES.find((b) => b.id === 'auditor')!.how).toBe(`Beat ${bossPlan(40).name} in wave 40`);
   });
 
