@@ -30,6 +30,12 @@ import { clockText } from './world';
 import { makeTosses, REACH, reachOf } from './toss';
 import { makeTrigger, WEAPONS } from './trigger';
 import { type Cause, type Zombie, Zombies } from './zombies';
+import type { BadgeId } from './badges';
+
+/** The hidden line of each kind of zombie, earned by bonking one. */
+const KIND_BADGE: Record<Exclude<ZombieKind, 'boss'>, BadgeId> = {
+  walker: 'kind-walker', toxic: 'kind-toxic', radiated: 'kind-radiated', frozen: 'kind-frozen', plasma: 'kind-plasma', shocked: 'kind-shocked',
+};
 
 const ui = {
   wave: $('wave'), score: $('score'), ram: $('ram'), best: $('best'), ...shared,
@@ -434,6 +440,9 @@ function hit(z: Zombie, damage: number, cause: Cause, dir?: THREE.Vector2) {
     explode(effects, z.position.clone().setY(4), 12);
     banner(`${ui.bossName.textContent} down`);
   }
+  // The last zombie of the queue, with a crowd still in front of it.
+  if (!big && zombies.walking.length - 1 >= AT.backlog && zombies.walking.every((o) => o === z || o.distance <= z.distance)) award('backlog');
+  if (z.kind !== 'boss') award(KIND_BADGE[z.kind]);
   const points = Math.round(reward(z.distance) * factor * (head ? HEADSHOT : 1));
   zombies.drop(z, dir ?? new THREE.Vector2(z.position.x, z.position.z), cause);
   kills++;

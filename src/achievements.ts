@@ -106,7 +106,7 @@ const counters: Partial<Record<BadgeId, () => { now: number; goal: number; text:
   'full-tree': () => ({ now: progress.count, goal: nodes.length, text: `${progress.count} of ${nodes.length}` }),
 };
 function item(b: (typeof BADGES)[number]) {
-  const got = done.has(b.id), secret = b.group === 'Hidden' && !got;
+  const got = done.has(b.id), secret = (b.group === 'Hidden' || ('secret' in b && b.secret === true)) && !got;
   const li = element('li', '', got ? 'done' : ''), text = element('div');
   li.dataset.id = b.id;
   text.style.flex = '1';
