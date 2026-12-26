@@ -171,9 +171,13 @@ function patternedMaterial(map: THREE.Texture) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGT; varying vec3 vGB; varying vec3 vGP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vGT = normalize(mat3(modelMatrix) * vec3(1., 0., 0.));
-        vGB = normalize(mat3(modelMatrix) * vec3(0., 0., 1.));
-        vGP = (modelMatrix * vec4(position, 1.)).xyz;`);
+        mat4 at = modelMatrix;
+        #ifdef USE_INSTANCING
+          at = at * instanceMatrix; // Those that spill out of a wreck.
+        #endif
+        vGT = normalize(mat3(at) * vec3(1., 0., 0.));
+        vGB = normalize(mat3(at) * vec3(0., 0., 1.));
+        vGP = (at * vec4(position, 1.)).xyz;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vGT; varying vec3 vGB; varying vec3 vGP;

@@ -7,9 +7,9 @@ const earned = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getI
 /** What there is of the crossing, on its rail and off it. */
 const crossing = (page: Page, mode: 'game' | 'olympics') => page.evaluate((mode) => {
   const c = (window as any)[mode].crossing;
-  return { on: c.on as boolean, car: !!c.car, falling: c.falling.length as number, bits: c.bits.length as number };
+  return { on: c.on as boolean, car: !!c.car, falling: c.falling.length as number, pieces: c.pieces as number };
 }, mode);
-const NOTHING = { on: false, car: false, falling: 0, bits: 0 };
+const NOTHING = { on: false, car: false, falling: 0, pieces: 0 };
 
 /** Opens a mode and pauses it, so that time passes only when a test says so. */
 async function begin(page: Page, mode: 'defense' | 'olympics') {
@@ -103,7 +103,7 @@ test('a swipe that ends on the carrier knocks it down, and it bonks everyone bel
   expect(await earned(page)).not.toContain('oht-worker');
   // The wreck is cleared away.
   await pass(page, 'game', 2.4);
-  expect(await crossing(page, 'game')).toMatchObject({ falling: 0, bits: 0 });
+  expect(await crossing(page, 'game')).toMatchObject({ falling: 0, pieces: 0 });
 });
 
 test('a boss only loses some health, and a drop on nobody earns nothing', async ({ page }) => {

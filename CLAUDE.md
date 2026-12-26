@@ -104,7 +104,7 @@ It must work with both touch and mouse.
 - `src/fab.ts`: the corridor that is played in, zones and which tools stand in each, distance marks
 - `src/tools.ts`: the nine kinds of tools (`MODELS`), toon-shaded and ink-outlined like the zombies; `Tools` draws those of all corridors, instanced, detailed near the camera and coarse beyond
 - `src/bays.ts`: `Bays`, the tool corridors to the left and right: scenery only, instanced; the outer ones are plain blocks; shown in every mode and updated by `main.ts`
-- `src/oht.ts`: overhead carriers, instanced (`Fleet`): `Traffic` along the corridor, `Crossing` the one that crosses it, with its fall and its wreck; what a landing does is in `crushed` (`defense.ts`) and `landed` (`olympics.ts`)
+- `src/oht.ts`: overhead carriers, instanced (`Fleet`): `Traffic` along the corridor, `Crossing` the one that crosses it, with its fall; `src/wreck.ts`: what it breaks into; what a landing does is in `crushed` (`defense.ts`) and `landed` (`olympics.ts`)
 - `src/share.ts`: share buttons in the menu, and the `#share` dialog that Zombie attack and Olympics open with `shareResult`; they share the `og:url` address
 - `src/card.ts`: the square picture of a result: the live scene from a second camera with a wafer in front, then the score and address drawn over it
 - `src/report.ts`: the Open TFS dialog (bug reports and ideas); `functions/api/report.ts`: the Cloudflare Pages function that opens a GitHub issue from it

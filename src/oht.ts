@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clear, D, farInk, FOUP_COLORS, foupDoor, foupFrame, foupWalls, gripper, H, HANG_Y, makeRail, RAIL_Y, vehicle, W } from './foup';
 import { HALF_WIDTH } from './fab';
 import { camera } from './stage';
-import { BLACK, DARK, Kit, LIGHT, toon, YELLOW } from './toon';
+import { BLACK, Kit, toon } from './toon';
+import { Wreck } from './wreck';
 
 const PER_LANE = 9;
 /** Vehicles farther from the camera than this are drawn coarse; the outline has faded out by then (see `farInk`). */
@@ -132,11 +133,9 @@ const ROOM = 2.8;
 const EDGE = HALF_WIDTH + 4;
 /** How far around the place where a carrier lands everyone is hit. */
 export const CRUSH_R = 3.2;
-const FALL = 26, LIE = 1.7, SHRINK = 0.35;
-const BITS = 26;
+const FALL = 26, LIE = 1.9, SHRINK = 0.35;
 
 type Falling = Car & { yaw: number; height: number; drop: number; drift: number; tilt: number; landed: number };
-type Bit = { p: THREE.Vector3; v: THREE.Vector3; size: number; spin: number; life: number; color: THREE.Color };
 
 /** A rail from side to side, on which one carrier at a time crosses. A wafer makes it fall; when it lands, the mode is told. */
 export class Crossing {
@@ -144,10 +143,9 @@ export class Crossing {
   /** The one on the rail. */
   car: (Car & { speed: number; moving: boolean }) | null = null;
   private falling: Falling[] = [];
-  private bits: Bit[] = [];
+  private wreck = new Wreck();
   private fleet = new Fleet(4);
   private rail = new THREE.Group();
-  private shards = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.7), new THREE.MeshToonMaterial(), BITS * 2);
   private next = 0;
   private sent = 0;
 
@@ -157,9 +155,7 @@ export class Crossing {
     rail.rotation.y = Math.PI / 2;
     rail.position.set(0, RAIL_Y, z);
     this.rail.add(rail);
-    this.shards.frustumCulled = false;
-    this.shards.setColorAt(0, new THREE.Color());
-    this.root.add(this.rail, this.fleet.root, this.shards);
+    this.root.add(this.rail, this.fleet.root, this.wreck.root);
     this.reset(false);
   }
   /** Whether it is in use. */
@@ -169,10 +165,13 @@ export class Crossing {
     this.rail.visible = on;
     this.car = null;
     this.falling = [];
-    this.bits = [];
+    this.wreck.clear();
     this.next = 1.5;
     this.draw();
   }
+
+  /** How many pieces of wrecks are still around. */
+  get pieces() { return this.wreck.count; }
 
   /** Where the carrier will be in so many seconds, at the height of its middle. */
   ahead(seconds: number, to: THREE.Vector3) {
@@ -206,23 +205,18 @@ export class Crossing {
       f.drop += FALL * dt;
       f.height -= f.drop * dt;
       f.x = THREE.MathUtils.clamp(f.x + f.drift * dt, -HALF_WIDTH + 1, HALF_WIDTH - 1);
-      f.tilt += dt * 0.35;
+      f.tilt += dt * 0.9;
       if (f.height > -bottomOf(f)) continue;
       f.height = -bottomOf(f);
       f.landed = dt || 0.001;
-      this.crash(f);
+      // The FOUP bursts, and the vehicle is left to lie there.
+      this.wreck.smash(f.x, f.z, f.color);
+      f.loaded = false;
+      f.height = -bottomOf(f);
       this.landed(new THREE.Vector3(f.x, 0, f.z));
     }
     this.falling = this.falling.filter((f) => f.landed < LIE + SHRINK);
-    for (const b of this.bits) {
-      b.life -= dt;
-      if (b.p.y > 0.08) {
-        b.v.y -= FALL * dt;
-        b.p.addScaledVector(b.v, dt);
-        b.spin += dt * 9;
-      } else b.p.y = 0.07;
-    }
-    this.bits = this.bits.filter((b) => b.life > 0);
+    this.wreck.update(dt);
     this.draw();
   }
   private run(dt: number, hold: boolean) {
@@ -244,36 +238,17 @@ export class Crossing {
     this.car = null;
     this.next = this.pause();
   }
-  /** Splinters of the FOUP and the vehicle, and a few wafers' worth of colour. */
-  private crash({ x, z, color }: Falling) {
-    const colors = [color, new THREE.Color(YELLOW), new THREE.Color(LIGHT), new THREE.Color(0xb9a7e8), new THREE.Color(DARK)];
-    for (let i = 0; i < BITS; i++) {
-      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 8;
-      this.bits.push({
-        p: new THREE.Vector3(x + Math.cos(a) * 0.9, 0.3 + Math.random(), z + Math.sin(a) * 0.9), v: new THREE.Vector3(Math.cos(a) * s, 4 + Math.random() * 8, Math.sin(a) * s),
-        size: 0.14 + Math.random() * 0.3, spin: a, life: 1.4 + Math.random() * 0.8, color: colors[i % colors.length],
-      });
-    }
-    this.bits.splice(0, Math.max(0, this.bits.length - BITS * 2));
-  }
-
   private draw() {
     const at = new THREE.Matrix4(), turn = new THREE.Quaternion(), angles = new THREE.Euler(), size = new THREE.Vector3(), place = new THREE.Vector3();
     const all: (Car & Partial<Falling>)[] = this.car ? [this.car, ...this.falling] : this.falling;
     this.fleet.draw(all, ({ x, z, loaded, yaw = Math.PI / 2, height = 0, tilt = 0, landed = 0 }, m) => {
       const low = bottomOf({ loaded });
-      // Squashed flat by the impact, it springs back halfway; in the end it shrinks away.
-      const flat = landed ? 0.72 - 0.4 * Math.exp(-7 * landed) * Math.cos(landed * 16) : 1;
-      const gone = Math.max(0.001, 1 - Math.max(0, landed - LIE) / SHRINK), wide = (1 + (1 - flat) * 0.45) * gone;
-      turn.setFromEuler(angles.set(0, yaw, tilt, 'YXZ'));
-      m.compose(place.set(x, low + height, z), turn, size.set(wide, flat * gone, wide)).multiply(at.makeTranslation(0, -low, 0));
+      // The vehicle bounces, tips over onto its side and in the end shrinks away.
+      const hop = landed ? Math.abs(Math.sin(landed * 11)) * 1.3 * Math.exp(-5 * landed) : 0;
+      const lean = landed ? tilt + (1.25 - tilt) * (1 - Math.exp(-9 * landed)) : tilt;
+      const gone = Math.max(0.001, 1 - Math.max(0, landed - LIE) / SHRINK);
+      turn.setFromEuler(angles.set(0, yaw, lean, 'YXZ'));
+      m.compose(place.set(x, low + height + hop + (landed ? 0.5 * Math.sin(Math.min(lean, 1.25)) : 0), z), turn, size.setScalar(gone)).multiply(at.makeTranslation(0, -low, 0));
     });
-    this.bits.forEach((b, i) => {
-      turn.setFromEuler(angles.set(b.spin, b.spin * 0.7, 0));
-      this.shards.setMatrixAt(i, at.compose(b.p, turn, size.setScalar(b.size * Math.min(1, b.life * 3))));
-      this.shards.setColorAt(i, b.color);
-    });
-    this.shards.count = this.bits.length;
-    this.shards.instanceMatrix.needsUpdate = this.shards.instanceColor!.needsUpdate = true;
   }
 }

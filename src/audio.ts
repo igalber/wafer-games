@@ -99,6 +99,8 @@ export const sfx = {
   crash: () => {
     tone('sine', 105, 30, 0.5, 1.1);
     noise(420, 0.5, 1.8);
+    // Wafers ringing as they spill.
+    [0.08, 0.14, 0.23, 0.3, 0.41, 0.47, 0.6].forEach((t, i) => tone('sine', 3100 + (i % 3) * 650, 2600, 0.07, 0.08, t));
     [0.04, 0.12, 0.19, 0.31].forEach((t, i) => tone('square', 900 - i * 130, 260, 0.09, 0.1, t));
     [0.5, 0.64, 0.76, 0.86, 0.94, 1].forEach((t, i) => tone('triangle', 1250, 1100, 0.05, 0.16 - i * 0.02, t));
   },

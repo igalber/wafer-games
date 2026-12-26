@@ -417,7 +417,7 @@ function guard(z: Zombie, id: GuardId) {
 /** An overhead carrier has come down, on everyone who was there. */
 function crushed(at: THREE.Vector3) {
   sfx.crash();
-  shake = 0.6;
+  shake = 0.9;
   if (phase === 'over') return;
   for (const z of zombies.walking.filter((o) => o.exposed)) {
     const dir = new THREE.Vector2(z.position.x - at.x, z.position.z - at.z);

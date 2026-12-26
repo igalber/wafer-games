@@ -232,7 +232,7 @@ function unhook() {
 /** A carrier has come down, on anyone who was there. */
 function landed(at: THREE.Vector3) {
   sfx.crash();
-  shake = 0.6;
+  shake = 0.9;
   if (!pending) return;
   const { wafer, what } = pending, victims = crew!.crush(at, CRUSH_R);
   pending = null;
