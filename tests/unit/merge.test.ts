@@ -47,7 +47,7 @@ function played(d: Dice, devices = d.one([1, 3, 10, 30, 50])): Save {
     nights: d.next() < 0.5 ? d.some(d.list(14, night), much) : [],
     settings: Object.fromEntries(d.some([
       ['volume', [d.upTo(100) / 100, at()]], ['hideTips', [d.one([true, false]), at()]], ['camera', [d.one(['auto', 'overview']), at()]], ['name', [d.one(NAMES), at()]],
-      ['country', [d.one(['', 'IL']), at()]], ['board', [d.one(['', 'x'.repeat(22)]), at()]], ['freshTold', [d.one([true, false]), at()]], ['nightTold', [d.one([true, false]), at()]],
+      ['country', [d.one(['', 'IL']), at()]], ['board', [d.one(['', 'x'.repeat(22)]), at()]], ['freshTold', [d.one([true, false]), at()]],
     ], much)),
   });
 }
@@ -261,7 +261,7 @@ const everything = (devices: number, runs = 60) => ({
   era: 1000, since: 1000, devices: Object.fromEntries(Array.from({ length: devices }, (_, i) => [device(i + 100), [123_456, 123_456] satisfies Share])), owned: OWNED, done: DONE,
   stock: Object.fromEntries(STOCK_IDS.map((id) => [id, 29])), score: 1_234_567, metres: 88.12345678901234, streak: 1234,
   runs: Array.from({ length: runs }, (_, i) => [T + i * 86_400_123, 1_234_567 - i, 100, 12_345, 123_456, 40]), throws: Array.from({ length: 10 }, (_, i) => [T + i, 88.12345678901234 - i]), streaks: Array.from({ length: 10 }, (_, i) => [T + i, 1234 - i]),
-  settings: { volume: [0.55, T], hideTips: [false, T], camera: ['overview', T], name: ['W'.repeat(16), T], country: ['IL', T], board: ['x'.repeat(22), T], freshTold: [false, T], nightTold: [false, T] },
+  settings: { volume: [0.55, T], hideTips: [false, T], camera: ['overview', T], name: ['W'.repeat(16), T], country: ['IL', T], board: ['x'.repeat(22), T], freshTold: [false, T] },
 });
 
 test('devices become level when there are more of them than all runs have room for, whatever each has itself', () => {
@@ -340,7 +340,7 @@ test('a device that has added nothing takes no room, and loses nothing however l
 
 test('what can also get shorter never takes more than what is kept free for it, whatever is set', () => {
   const longest: Record<string, string | number | boolean> = {
-    volume: 0.30000000000000004, hideTips: false, camera: [...CAMERAS].sort((a, b) => b.length - a.length)[0], name: 'W'.repeat(NAME_LENGTH), country: 'IL', board: 'k'.repeat(22), freshTold: false, nightTold: false,
+    volume: 0.30000000000000004, hideTips: false, camera: [...CAMERAS].sort((a, b) => b.length - a.length)[0], name: 'W'.repeat(NAME_LENGTH), country: 'IL', board: 'k'.repeat(22), freshTold: false,
   };
   // A new setting counts with the longest text that a save takes, until it is listed above.
   const settings = Object.fromEntries(Object.keys(settingsNow()).map((key) => [key, [longest[key] ?? 'W'.repeat(64), T] as [string | number | boolean, number]]));

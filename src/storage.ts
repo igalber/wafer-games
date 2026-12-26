@@ -23,6 +23,8 @@ export const SAVED = {
   scores: { name: 'wafer-games.scores-2', reset: true, erase: true, sync: ['runs', 'throws', 'streaks'] },
   /** The ten longest Night Shifts. An item of its own, as a version that does not know it, open in another tab, would drop it from the one before. */
   nights: { name: 'wafer-games.nights', reset: true, erase: true, sync: ['nights'] },
+  /** There once this device has told the player that the Night Shift is open. Not synced, as a save has no room for more: each device says it once. */
+  nightTold: { name: 'wafer-games.night-told', reset: true, erase: true, sync: [] },
   /** The cheats that are on; not there without any. */
   cheat: { name: 'wafer-games.cheat', reset: true, erase: true, sync: [] },
   /** The progress from before a sync link took over; see sync.ts. */

@@ -16,8 +16,7 @@ import { gb, progress } from './progress';
 import { nightOpen, scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
-import { readNumber, SAVED, saveNumber } from './storage';
-import { change, refreshSettings, settings } from './settings';
+import { read, readNumber, SAVED, saveNumber, write } from './storage';
 import { shareResult } from './share';
 import { Splats } from './splat';
 import { Strollers } from './stroll';
@@ -216,13 +215,15 @@ function openTree() {
 }
 /** Says once that the Night Shift is open, at the first visit to the upgrades since. */
 function tellNight() {
-  refreshSettings();
-  if (nightOpen() && !progress.cheating && !settings.nightTold && !nightNews.open) nightNews.showModal();
+  // The upgrades are also opened behind the menu, which covers them at once: the player is not there then.
+  queueMicrotask(() => {
+    if ($('menu').hidden && phase === 'tree' && nightOpen() && !progress.cheating && !read(SAVED.nightTold.name) && !nightNews.open) nightNews.showModal();
+  });
 }
 const nightNews = $('night-news') as HTMLDialogElement;
 $('night-news-close').addEventListener('click', () => nightNews.close());
 nightNews.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes it, and must not open the menu too.
-nightNews.addEventListener('close', () => change('nightTold', true));
+nightNews.addEventListener('close', () => write(SAVED.nightTold.name, '1'));
 function startRun(nightly = false) {
   reset(nightly);
   phase = 'ready';

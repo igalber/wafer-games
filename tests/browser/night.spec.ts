@@ -17,7 +17,7 @@ const night = (page: Page) => page.evaluate(() => {
 });
 /** Opens the upgrades of a player who has beaten the first boss and has heard of the nights, and starts a night. */
 async function begin(page: Page, owned: string[] = ['servo1'], press = '#night-run') {
-  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); localStorage['wafer-games.options'] ??= JSON.stringify({ nightTold: true }); });
+  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); localStorage['wafer-games.night-told'] ??= '1'; });
   await open(page, { ram: 5, owned });
   await page.click('#play-defense');
   await page.click(press);
@@ -71,6 +71,7 @@ test('it opens with the first boss that is beaten, also one from before there we
   await page.click('#play-defense');
   await expect(page.locator('#run')).toBeVisible();
   await expect(page.locator('#night-run')).toBeHidden();
+  await expect(page.locator('#night-news')).toBeHidden();
   await page.click('#run');
   await page.evaluate(async () => {
     const g = (window as any).game;
@@ -99,11 +100,12 @@ test('it opens with the first boss that is beaten, also one from before there we
   // Whoever has a run past wave 10 in the list has beaten that boss.
   await page.evaluate(() => {
     localStorage.removeItem('wafer-games.achievements-2');
-    localStorage.removeItem('wafer-games.options');
+    localStorage.removeItem('wafer-games.night-told');
     localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at: 1, score: 1, wave: 11, kills: 1, ram: 1, upgrades: 1 }], throws: [], streaks: [] });
   });
   await page.reload();
   await loaded(page);
+  await expect(page.locator('#night-news')).toBeHidden(); // Not over the menu.
   await page.click('#play-defense');
   await expect(page.locator('#night-run')).toBeVisible();
   // Also news to whoever beat that boss before there were nights.
@@ -239,7 +241,7 @@ test('its result goes to a list of its own on the World board', async ({ page })
     const answer = await (post ? onRequestPost : onRequestGet)({ env: { DB: db.DB, TICKET_KEY: KEY }, request: new Request(`${SITE}/api/board${search}`, { method: route.request().method(), headers: { Origin: SITE }, body: post ? route.request().postData()! : undefined }) });
     await route.fulfill({ status: answer.status, body: await answer.text() });
   });
-  await page.addInitScript((key) => { localStorage['wafer-games.options'] ??= JSON.stringify({ name: 'Dana', board: key, nightTold: true, times: { name: 5, board: 5 } }); }, key);
+  await page.addInitScript((key) => { localStorage['wafer-games.options'] ??= JSON.stringify({ name: 'Dana', board: key, times: { name: 5, board: 5 } }); }, key);
   await begin(page);
   await play(page, 'game', '#over', 900);
   await expect(page.locator('#over')).toBeVisible();
@@ -263,7 +265,7 @@ test.describe('on a phone', () => {
     test.describe(name, () => {
       test.use({ viewport, hasTouch: true });
       test('the buttons before a run do not cover each other, and a night starts with a tap', async ({ page }) => {
-        await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); localStorage['wafer-games.options'] ??= JSON.stringify({ nightTold: true }); });
+        await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= JSON.stringify({ done: ['owner'], bonks: 0 }); localStorage['wafer-games.night-told'] ??= '1'; });
         await open(page, { ram: 500, owned: ['port1', 'servo1', 'toss1', 'explosive1', 'laser1'] });
         await page.click('#play-defense');
         const boxes = [];
