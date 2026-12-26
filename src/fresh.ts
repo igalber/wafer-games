@@ -1,4 +1,5 @@
 import { BADGES } from './badges';
+import { dismissible } from './dismiss';
 import { clean, FIRST_UPGRADES, FRESH_ERA, honours, keepDone } from './save';
 import { change, settings } from './settings';
 import { SAVED } from './storage';
@@ -71,6 +72,7 @@ export function tellFresh(told: () => void) {
     note.className = 'toast';
     note.innerHTML = '<div><span>New release</span><b>Zombie attack is updated</b><p>New upgrades, a storeroom, and a fresh start for everyone.</p></div>';
     note.addEventListener('animationend', () => note.remove());
+    dismissible(note, () => note.remove());
     document.getElementById('toasts')!.append(note);
     return seen();
   }

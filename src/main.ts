@@ -134,6 +134,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => { if (e.isPrimary && !paused()) mode.move(e); });
 canvas.addEventListener('pointerup', (e) => { if (e.isPrimary && !paused()) mode.up(e); });
 canvas.addEventListener('pointercancel', () => mode.cancel());
+// The tip takes taps and swipes for itself (`dismiss.ts`), but the mouse passing over it still points at what is behind.
+shared.hint.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons && !paused()) mode.move(e); });
 // Escape pauses, and goes on. The others are up to the mode; those of the browser, such as Ctrl+R, stay its own.
 addEventListener('keydown', (e) => {
   if (e.repeat) return;

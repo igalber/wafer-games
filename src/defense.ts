@@ -7,6 +7,7 @@ import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardI
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
+import { tell } from './dismiss';
 import { UNITS_PER_M } from './fab';
 import { bendOf } from './flight';
 import { Guards, Ionizer, type IonizerNews } from './guards';
@@ -644,8 +645,7 @@ function update(dt: number) {
   drawHud();
 }
 function drawHud() {
-  const hint = hintText();
-  if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
+  tell(hintText(), cell.hovered?.label);
   ui.swipe.hidden = !(wave === 1 && !night && phase === 'wave' && !kills && cell.ready && !swipe);
   const now = night && phase === 'wave' ? nightPlan(lasted) : null;
   ui.bonks.hidden = !(now || horde) || phase === 'over';

@@ -1,5 +1,6 @@
 import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
+import { dismissible } from './dismiss';
 import { gb, nodes, type Others, progress, share } from './progress';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
@@ -86,11 +87,14 @@ function toast() {
   const box = element('div', '', 'toast done'), text = element('div');
   text.append(element('span', 'Achievement unlocked'), element('b', title), element('p', how));
   box.append(disc(icon), text);
-  box.addEventListener('animationend', () => {
+  const next = () => {
+    if (!box.isConnected) return; // Closed by the player in the moment it ran out.
     box.remove();
     waiting.shift();
     if (waiting.length) toast();
-  });
+  };
+  box.addEventListener('animationend', next);
+  dismissible(box, next);
   $('toasts').append(box);
   sfx.award();
 }

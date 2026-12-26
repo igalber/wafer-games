@@ -21,7 +21,7 @@ export default defineConfig<{ graphics: boolean }>({
     { name: 'unit', testDir: 'tests/unit' },
     { name: 'card', testMatch: 'card.setup.ts' },
     { ...browser, name: 'desktop', testIgnore: 'built.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
-    { ...browser, name: 'phone', testMatch: 'input.spec.ts', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    { ...browser, name: 'phone', testMatch: /(input|dismiss)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
     { ...browser, name: 'built', testMatch: 'built.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: BUILT } },
   ],
   // Always new servers: one that is there already may serve the files of another worktree. `tests/run.ts` keeps two runs apart.
