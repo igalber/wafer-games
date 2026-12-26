@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { Vector3 } from 'three';
-import { MASK, TOSS_BOOST } from '../../src/balance';
+import { MASK, OHT, TOSS_BOOST } from '../../src/balance';
 import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, launch, LOFTED, stepFlight, veer } from '../../src/flight';
 import { HOME_Z } from '../../src/robot';
 
@@ -95,4 +95,40 @@ test('a bounce off the floor stays below the heads, and flies on', () => {
     expect(peak, `boost ${boost}`).toBeLessThan(4.95);
     expect(-p.z).toBeGreaterThan(20);
   }
+});
+
+test.describe('the carriers that cross the corridor', () => {
+  /** From under the FOUP to the rail. */
+  const LOW = 5.1, HIGH = 8.2;
+  /** Height of a straight throw when it has come this far down the corridor. */
+  const heightAt = (distance: number, power: number, loft: number, pitch: typeof FLAT, boost: number) => {
+    const p = new Vector3(0, pitch === FLAT ? HOME_Z : 2.6, -4), v = new Vector3();
+    launch(v, power, loft, 0, pitch, boost);
+    while (p.y > 0 && -p.z < distance) stepFlight(p, v, DT);
+    return p.y;
+  };
+
+  test('in Olympics a strong swipe reaches them, and a weak one passes below', () => {
+    for (const boost of [TOSS_BOOST[0], TOSS_BOOST.at(-1)!]) {
+      const reached = [0.5, 0.7, 0.85, 1].filter((power) => [0.5, 0.7, 0.85].some((loft) => {
+        const y = heightAt(72.5, power, loft, LOFTED, boost);
+        return y > LOW && y < HIGH;
+      }));
+      expect(reached.length, `boost ${boost}`).toBeGreaterThan(1);
+      expect(heightAt(72.5, 0.3, 0.3, LOFTED, boost)).toBeLessThan(LOW);
+    }
+  });
+
+  test('in Zombie attack no throw hits one by accident, but one that is aimed at it gets there', () => {
+    for (const boost of TOSS_BOOST) for (const loft of [0, 0.5, 1]) expect(heightAt(-OHT.line, 1, loft, FLAT, boost)).toBeLessThan(LOW);
+    for (const speed of [40, 80, 120]) for (const x of [-8, 0, 8]) {
+      const p = new Vector3(0, HOME_Z, -4), v = new Vector3(), to = new Vector3(x, 6.5, OHT.line);
+      aimAt(v, p, to, speed, to.y);
+      while (p.z > OHT.line + 0.5) {
+        aimAt(v, p, to, Math.hypot(v.x, v.z), to.y);
+        stepFlight(p, v, DT);
+      }
+      expect(p.distanceTo(to), `speed ${speed}`).toBeLessThan(1);
+    }
+  });
 });

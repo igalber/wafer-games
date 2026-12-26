@@ -262,9 +262,18 @@ export class Crew {
     if (p.y > HEIGHT) return null;
     const i = this.working.findIndex(({ root }) => Math.hypot(root.position.x - p.x, root.position.z - p.z) < HIT_R);
     if (i < 0) return null;
-    const [person] = this.working.splice(i, 1);
+    return this.injure(this.working[i], new THREE.Vector2(v.x, v.z));
+  }
+  /** Knocks down everyone this near to where something fell, and returns where they stood. */
+  crush(at: THREE.Vector3, radius: number) {
+    return this.working.filter(({ root }) => Math.hypot(root.position.x - at.x, root.position.z - at.z) < radius)
+      .map((p) => this.injure(p, new THREE.Vector2(p.root.position.x - at.x, p.root.position.z - at.z)));
+  }
+  /** dir: the way they are pushed. */
+  private injure(person: Person, dir: THREE.Vector2) {
+    this.working.splice(this.working.indexOf(person), 1);
     const at = person.root.position.clone();
-    person.knockDown(new THREE.Vector2(v.x, v.z).normalize());
+    person.knockDown(dir.normalize());
     this.bodies.push(person);
     if (this.bodies.length > MAX_BODIES) this.bodies.shift();
     this.injured++;

@@ -10,7 +10,7 @@ import { count, track } from './diagnostics';
 import { CEILING, HALF_WIDTH, makeBestMarker, UNITS_PER_M } from './fab';
 import { launch, LOFTED, stepFlight } from './flight';
 import { showLot } from './lots';
-import { Traffic } from './oht';
+import { Crossing, CRUSH_R, Traffic } from './oht';
 import { progress } from './progress';
 import { scores } from './scores';
 import { $, aimSun, camera, canvas, isPortrait, type Mode, powerOf, readNumber, readSwipe, type Sample, sampleOf, saveNumber, setMood, shared, TAP_PX } from './stage';
@@ -28,7 +28,9 @@ const ui = {
 const root = new THREE.Group();
 const marker = makeBestMarker();
 const traffic = new Traffic(4.35, -7.2);
-root.add(marker, traffic.root);
+/** Over the second pair of people, where a strong throw is high enough to reach a carrier. */
+const crossing = new Crossing(-72.5, 4.5, [3, 6], traffic, landed);
+root.add(marker, traffic.root, crossing.root);
 let crew: Crew | null = null;
 /** Height of a throw. */
 const THROW_Z = 2.6;
@@ -47,6 +49,8 @@ let flying: Wafer | null = null;
 const LOT = 8;
 let left = LOT;
 let slowmo = 0;
+/** What the wafer did to a carrier that is still falling; the throw counts once it has landed. */
+let pending: { wafer: Wafer; what: string } | null = null;
 let total = 0;
 let lotBest = 0;
 let lotInjured = 0;
@@ -54,7 +58,8 @@ let lotInjured = 0;
 let lotRecord = false;
 /** Metres taken off the lot total for hitting someone; the throw itself scores nothing. */
 const INJURY_PENALTY = 20;
-const velocity = new THREE.Vector3();
+let shake = 0;
+const velocity = new THREE.Vector3(), jolt = new THREE.Vector3();
 let debris: Debris[] = [];
 const BEST_KEY = 'wafer-games.best';
 let best = readNumber(BEST_KEY);
@@ -118,7 +123,8 @@ function clear() {
   flying?.removeFromParent();
   for (const d of debris) d.dispose();
   debris = [];
-  crew = flying = swipe = null;
+  crew = flying = swipe = pending = null;
+  crossing.reset(false);
   cell.clear();
   state = 'busy';
   note = '';
@@ -134,6 +140,7 @@ function start() {
   cell.reset();
   resize(isPortrait()); // For the ports bought since.
   crew = new Crew();
+  crossing.reset(true);
   root.add(crew.root);
   best = readNumber(BEST_KEY);
   view('load');
@@ -200,12 +207,11 @@ function thrown(wafer: Wafer, v: THREE.Vector3) {
   ui.distance.hidden = false;
   state = 'flying';
 }
-/** victim is where the person hit by the wafer stood, if anyone was. */
-async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3) {
+/** The wafer breaks where it is. */
+function shatter(normal: THREE.Vector3) {
   const wafer = flying!;
   flying = null;
   state = 'landed';
-  const d = Math.max(0, -wafer.position.z / UNITS_PER_M);
   const pile = new Debris(wafer, velocity, normal, 60);
   wafer.removeFromParent();
   root.add(pile.group);
@@ -213,10 +219,36 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
   if (debris.length > 3) debris.shift()!.dispose();
   sfx.shatter();
   slowmo = 0.7;
-  total += victim ? -INJURY_PENALTY : d;
+  return wafer;
+}
+/** The wafer has hit a carrier, which falls. */
+function unhook() {
+  sfx.unhook();
+  pending = { wafer: shatter(new THREE.Vector3(0, -1, 0)), what: 'Knocked down a carrier' };
+  slowmo = 0; // Or the people below would have more time than the carrier takes.
+  wantPos.set(pending.wafer.position.x * 0.6, 4.6, pending.wafer.position.z + 13);
+  wantLook.set(pending.wafer.position.x, 2.8, pending.wafer.position.z);
+}
+/** A carrier has come down, on anyone who was there. */
+function landed(at: THREE.Vector3) {
+  sfx.crash();
+  shake = 0.6;
+  if (!pending) return;
+  const { wafer, what } = pending, victims = crew!.crush(at, CRUSH_R);
+  pending = null;
+  if (victims.length) award('oht-worker');
+  slowmo = 0.7;
+  void settle(wafer, victims.length ? `Your carrier hurt ${victims.length > 1 ? `${victims.length} people` : 'someone'}. This throw does not count` : what, victims, at);
+}
+const smash = (normal: THREE.Vector3, what: string, victim?: THREE.Vector3) => settle(shatter(normal), what, victim ? [victim] : []);
+/** Counts the throw. victims is where the people hurt by it stood, wreck where a carrier lies. */
+async function settle(wafer: Wafer, what: string, victims: THREE.Vector3[], wreck?: THREE.Vector3) {
+  const [victim] = victims;
+  const d = Math.max(0, -wafer.position.z / UNITS_PER_M), penalty = -INJURY_PENALTY * victims.length;
+  total += victim ? penalty : d;
   if (victim) {
-    lotInjured++;
-    count('injured');
+    lotInjured += victims.length;
+    for (const _ of victims) count('injured');
     sfx.injury();
     document.body.classList.add('grief');
     if (lotInjured >= AT.injured) award('ehs');
@@ -232,11 +264,16 @@ async function smash(normal: THREE.Vector3, what: string, victim?: THREE.Vector3
     lotRecord = true;
     saveNumber(BEST_KEY, d);
   }
-  ui.distance.textContent = metres(victim ? -INJURY_PENALTY : d);
+  ui.distance.textContent = metres(victim ? penalty : d);
   ui.result.hidden = false;
   ui.result.textContent = record ? `New best. ${what}` : what;
   refresh();
-  if (victim) {
+  if (victim && wreck) {
+    // With the victim before the wreck, not behind it.
+    const x = THREE.MathUtils.clamp(victim.x + (victim.x < wreck.x ? -4.8 : 4.8), -8.6, 8.6);
+    wantPos.set(x, 4.2, victim.z + 7 - Math.abs(x - victim.x));
+    wantLook.set((victim.x + wreck.x) / 2, 1.5, victim.z - 1.5);
+  } else if (victim) {
     // From the middle of the corridor, so that the whole body is in view.
     wantPos.set(victim.x + (victim.x > 0 ? -4.8 : 4.8), 4.2, victim.z + 2.2);
     wantLook.set(victim.x, 1.5, victim.z - 3);
@@ -310,11 +347,14 @@ function fly(dt: number) {
   ui.distance.textContent = metres(Math.max(0, -p.z / UNITS_PER_M));
   wantPos.set(p.x * 0.7, Math.min(p.y + 2.5, CEILING - 0.6), p.z + 5.2);
   wantLook.set(p.x, p.y - 0.4, p.z - 5);
-  const victim = crew!.hit(p, velocity);
+  const victim = crew!.hit(p, velocity), over = traffic.hit(p);
   if (victim) {
     void smash(new THREE.Vector3(-velocity.x, 0, -velocity.z).normalize(), 'You hurt someone. This throw does not count', victim);
-  } else if (traffic.hit(p)) {
-    void smash(new THREE.Vector3(0, -1, 0), 'Hit an overhead carrier');
+  } else if (crossing.hit(p)) unhook();
+  else if (over) {
+    crossing.fall(over);
+    traffic.remove(over);
+    unhook();
   } else if (p.y <= 0.03) {
     p.y = 0.03;
     void smash(new THREE.Vector3(0, 1, 0), 'Shattered on the floor');
@@ -333,12 +373,15 @@ function update(dt: number) {
   for (const d of debris) d.update(slow);
   crew?.update(slow, camera.position);
   traffic.update(dt);
+  crossing.update(dt);
   cell.update(dt);
   if (state === 'port') viewPorts();
   const follow = 1 - Math.exp(-(state === 'flying' ? 14 : 4) * dt);
   camPos.lerp(wantPos, follow);
   camLook.lerp(wantLook, follow);
   camera.position.copy(camPos);
+  shake = Math.max(0, shake - dt);
+  if (shake) camera.position.add(jolt.randomDirection().multiplyScalar(shake * 0.5));
   camera.lookAt(camLook);
   aimSun(camLook.x, camLook.z);
   const hint = hintText();
@@ -351,6 +394,6 @@ export const olympics: Mode = {
 };
 if (import.meta.env.DEV) {
   Object.assign(window, {
-    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
+    olympics: { update, autoStep, toss, camera, get stations() { return cell.stations; }, crossing, traffic, get crew() { return crew; }, robot, get state() { return { state, ports: cell.stations.map((s) => s.state), loaded: robot.loaded, busy: cell.busy, total, best, injured: crew?.injured, left }; } },
   });
 }

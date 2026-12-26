@@ -250,7 +250,9 @@ export const GUARDS: Record<GuardId, { line: number }> = { curtain: { line: -12 
 /** pace: what is left of the speed of those who have passed the line. Adds to the chill. */
 export const IONIZER = { line: -40, pace: 0.65, bossPace: 0.85 };
 /** Weapons and guards drop any zombie at once, but only take this much health from a boss. A guard also throws it back. */
-export const BOSS_HIT = { laser: 9, litho: 12, guard: 5 };
+export const BOSS_HIT = { laser: 9, litho: 12, guard: 5, oht: 9 };
+/** Overhead carriers cross the corridor from this wave on, on a rail this far down it, at this pace; gap: seconds from one to the next. */
+export const OHT = { wave: 5, line: -27.5, pace: 4.5, gap: [4, 8] as [number, number] };
 export const BOSS_THROW = 14;
 /** Wafers in a special FOUP. */
 export const SPECIAL_LOT: Record<SpecialKind, number[]> = { explosive: [0, 6, 8, 10], ricochet: [0, 8, 12], sic: [0, 6, 10], taiko: [0, 12, 18] };

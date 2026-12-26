@@ -90,10 +90,12 @@ export const BADGES = [
   { id: 'negative-yield', group: 'Hidden', title: 'Negative Yield', how: 'Finish an Olympics lot below 0 m', icon: `${circle(9)}M8 12h8` },
   { id: 'no-repro', group: 'Hidden', title: 'Could Not Reproduce', how: `Miss ${AT.misses} throws in a row in Practice`, icon: `${circle(9)}M6 6l12 12` },
   { id: 'wont-fix', group: 'Hidden', title: "Known Issue, Won't Fix", how: `Leave an error message open for ${AT.ignored / 60} minutes`, icon: 'M4 5h16v14H4zM4 9h16M9 12l6 5M15 12l-6 5' },
+  { id: 'oht-zombie', group: 'Hidden', title: 'Just-in-Time Delivery', how: 'Drop an overhead carrier on a zombie', icon: 'M2 3h20M9 3v3M15 3v3M6 10h12v9H6zM9 10V7h6v3M6 13h12M3 22h18' },
+  { id: 'oht-worker', group: 'Hidden', title: 'Overhead Costs', how: 'Drop an overhead carrier on a colleague', icon: 'M2 3h20M7 3v2M17 3v2M6 5h12v7H6zM12 14v3M10 15.5l2 2 2-2M4 21h16M4 21a2 2 0 0 1 4 0' },
 ] as const satisfies readonly Badge[];
 export type BadgeId = (typeof BADGES)[number]['id'];
 
 /** The hidden ones of Zombie attack. */
-const HIDDEN_ZOMBIES = ['scrapped', 'queue-time', 'fly'];
+const HIDDEN_ZOMBIES = ['scrapped', 'queue-time', 'fly', 'oht-zombie'];
 /** Those of Zombie attack, which the fresh start took back. The two for the players of the first release stay. */
 export const TAKEN_BACK: readonly string[] = BADGES.filter((b) => (b.group.startsWith('Zombie attack') && !('past' in b)) || HIDDEN_ZOMBIES.includes(b.id)).map((b) => b.id);

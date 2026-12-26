@@ -93,6 +93,15 @@ export const sfx = {
     noise(320, 1.3, 1);
   },
   boom: () => { tone('sine', 120, 26, 0.9, 1.1); noise(240, 1, 2.2); noise(1500, 0.35, 0.8); },
+  /** An overhead carrier is knocked off its rail: a clang, and a whistle on the way down. */
+  unhook: () => { noise(2300, 0.12, 1); tone('square', 420, 180, 0.12, 0.2); tone('sine', 1500, 420, 0.55, 0.14, 0.06); },
+  /** It lands: a slam, crumpling metal, and one wheel that rolls away. */
+  crash: () => {
+    tone('sine', 105, 30, 0.5, 1.1);
+    noise(420, 0.5, 1.8);
+    [0.04, 0.12, 0.19, 0.31].forEach((t, i) => tone('square', 900 - i * 130, 260, 0.09, 0.1, t));
+    [0.5, 0.64, 0.76, 0.86, 0.94, 1].forEach((t, i) => tone('triangle', 1250, 1100, 0.05, 0.16 - i * 0.02, t));
+  },
   laser: (dur: number) => { tone('sawtooth', 920, 640, dur, 0.09); tone('square', 1840, 1300, dur, 0.04); noise(3000, dur, 0.3); },
   xray: () => { tone('sine', 60, 2400, 0.3, 0.25); tone('square', 2400, 90, 0.6, 0.1, 0.25); noise(6000, 0.5, 0.5); },
   litho: (dur: number) => { tone('square', 70, 70, dur, 0.06); tone('sine', 2100, 2600, dur, 0.05); },

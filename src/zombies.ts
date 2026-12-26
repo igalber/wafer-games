@@ -255,7 +255,7 @@ function haloTexture() {
 }
 
 /** What dropped a zombie: decides how the body flies and looks. */
-export type Cause = 'wafer' | 'headshot' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall';
+export type Cause = 'wafer' | 'headshot' | 'blast' | 'laser' | 'xray' | 'litho' | 'guard' | 'killall' | 'oht';
 
 export class Zombie {
   private root = new THREE.Object3D();
