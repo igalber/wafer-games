@@ -7,6 +7,7 @@ import { ASSIST, BLAST_R, BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GE
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
+import { tell } from './dismiss';
 import { HALF_WIDTH, UNITS_PER_M } from './fab';
 import { aimAt, ARC_ROOM, bendOf, curveTo, fitBend, FLAT, stepFlight, veer } from './flight';
 import { Guards, Ionizer } from './guards';
@@ -803,8 +804,7 @@ function update(dt: number) {
   drawHud();
 }
 function drawHud() {
-  const hint = hintText();
-  if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
+  tell(hintText(), cell.hovered?.label);
   ui.swipe.hidden = !(wave === 1 && phase === 'wave' && !kills && cell.ready && !swipe);
   ui.bonks.hidden = !horde || phase === 'over';
   if (!ui.bonks.hidden) {

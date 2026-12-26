@@ -5,6 +5,7 @@ import { sfx } from './audio';
 import { ASSIST } from './balance';
 import { Cell } from './cell';
 import { count } from './diagnostics';
+import { tell } from './dismiss';
 import { type Dialog, Dialogs, MESSAGES } from './dialogs';
 import { HALF_WIDTH } from './fab';
 import { FLAT, stepFlight } from './flight';
@@ -211,8 +212,7 @@ function update(dt: number) {
   camera.position.copy(rig.eye);
   camera.lookAt(rig.look);
   aimSun(0, -16);
-  const hint = hintText();
-  if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
+  tell(hintText(), cell.hovered?.label);
   ui.swipe.hidden = !!closed || !cell.ready || !!swipe;
 }
 

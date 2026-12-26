@@ -87,7 +87,9 @@ button { color: inherit; font: inherit; cursor: pointer; }
   &::before { content: ''; position: absolute; left: 50%; top: -19px; width: 26px; height: 20px; background: var(--ink); clip-path: polygon(0 100%, 78% 0, 100% 100%); }
   &::after { content: ''; position: absolute; left: calc(50% + 6px); top: -8px; width: 15px; height: 13px; background: #fff; clip-path: polygon(0 100%, 78% 0, 100% 100%); }
 }
-#hint:empty, .no-tips :is(#hint, #swipe) { display: none; }
+/* The tip and the toasts can be closed with a tap or a swipe. The moving dot belongs to the tip. */
+#hint, .toast { pointer-events: auto; touch-action: none; cursor: pointer; }
+#hint:is(:empty, .dismissed), .no-tips :is(#hint, #swipe), #hud:has(#hint.dismissed) #swipe { display: none; }
 #swipe { position: absolute; left: 50%; bottom: 190px; width: 4px; height: 24vh; margin-left: -2px; border-radius: 2px; background: #ffffff2e; }
 #swipe i { position: absolute; left: -11px; bottom: 0; width: 26px; height: 26px; border-radius: 50%; background: #ffc247; animation: swipe 1.5s ease-in infinite; }
 

@@ -6,6 +6,7 @@ import { SWERVE } from './balance';
 import { begin, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { Crew } from './crew';
+import { tell } from './dismiss';
 import { count, track } from './diagnostics';
 import { CEILING, HALF_WIDTH, makeBestMarker, UNITS_PER_M } from './fab';
 import { launch, LOFTED, stepFlight } from './flight';
@@ -341,8 +342,7 @@ function update(dt: number) {
   camera.position.copy(camPos);
   camera.lookAt(camLook);
   aimSun(camLook.x, camLook.z);
-  const hint = hintText();
-  if (ui.hint.textContent !== hint) ui.hint.textContent = hint;
+  tell(hintText(), cell.hovered?.label);
   ui.swipe.hidden = state !== 'held';
 }
 
