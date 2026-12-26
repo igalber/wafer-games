@@ -62,7 +62,7 @@ test('they come from wave 5 on, one after another, and never in Practice', async
   expect(await crossing(page, 'game')).toEqual(NOTHING);
 });
 
-test('a swipe that ends on the carrier knocks it down, and it bonks everyone below', async ({ page }) => {
+for (const [how, past] of [['ends on', 0], ['flicks on through', 1]] as const) test(`a swipe that ${how} the carrier knocks it down, and it bonks everyone below`, async ({ page }) => {
   await open(page);
   await page.click('#play-defense');
   // Stops the clock of the page, but not the input, which a pause would.
@@ -89,7 +89,8 @@ test('a swipe that ends on the carrier knocks it down, and it bonks everyone bel
   const before = await state(page);
   await page.mouse.move(640, 560);
   await page.mouse.down();
-  await page.mouse.move(at.x, at.y, { steps: 4 });
+  // Up to it, or as much again beyond, as a thumb does.
+  await page.mouse.move(at.x + (at.x - 640) * past * 0.6, at.y + (at.y - 560) * past * 0.6, { steps: 4 });
   await page.mouse.up();
   await pass(page, 'game', 0.75);
   expect(await crossing(page, 'game')).toMatchObject({ car: false, falling: 1 });

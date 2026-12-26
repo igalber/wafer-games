@@ -151,7 +151,7 @@ function hintText() {
   if (cell.ready) {
     const held = robot.arms[robot.loaded].wafer!;
     if (held.kind) return held.label;
-    if (wave === OHT.wave && crossing.car && !unhooked) return 'Swipe up to the overhead carrier to drop it';
+    if (wave === OHT.wave && crossing.car && !unhooked) return 'Swipe through the overhead carrier to drop it';
     return wave === 1 ? 'Swipe toward a zombie: faster flies farther' : '';
   }
   if (cell.busy) return '';
@@ -584,12 +584,24 @@ function endOf(yaw: number, reach: number) {
     .filter((z) => z.exposed && gap(z) < CURVE.catch && Math.abs(turn(yaw, Math.atan2(z.position.x, -z.position.z))) < off)
     .sort((a, b) => gap(a) - gap(b))[0];
 }
-/** The carrier that crosses, if this point on the screen is on it, and a wafer will not meet it over the tools at the sides. */
-function carrierAt(x: number, y: number) {
+/**
+ * The carrier that crosses, if a swipe along these points on the screen ends on it or passes through it, as a flick
+ * of a thumb does, and a wafer will not meet it over the tools at the sides.
+ */
+function carrierAt(path: Sample[]) {
   if (!crossing.car || Math.abs(crossing.ahead(0.8, v3).x) > HALF_WIDTH - 1.5) return null;
   crossing.ahead(0, v3).project(camera);
   const px = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.position.distanceTo(crossing.ahead(0, carrierPos));
-  return Math.abs((v3.x + 1) * 0.5 * innerWidth - x) < 1.3 * px + 16 && Math.abs((1 - v3.y) * 0.5 * innerHeight - y) < 1.7 * px + 12 ? crossing.car : null;
+  const x = (v3.x + 1) * 0.5 * innerWidth, y = (1 - v3.y) * 0.5 * innerHeight, wide = 1.5 * px + 28, high = 1.8 * px + 24;
+  const through = path.some((to, i) => {
+    const from = path[Math.max(0, i - 1)], steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      if (Math.abs(from.x + (to.x - from.x) * t - x) < wide && Math.abs(from.y + (to.y - from.y) * t - y) < high) return true;
+    }
+    return false;
+  });
+  return through ? crossing.car : null;
 }
 const carrierPos = new THREE.Vector3();
 /** Where to throw from p at this speed to meet the carrier. */
@@ -748,7 +760,7 @@ function move(e: PointerEvent) {
     const bend = curving() ? fitBend(bendOf(swipe), pointAt(yaw, reach), CURVE.room) : 0;
     const line = bend ? curve.line : aimLine;
     if (bend) curve.set(bend, reach);
-    aimLine.material.color.set(carrierAt(e.clientX, e.clientY) ? 0x5dff9b : 0xffc247);
+    aimLine.material.color.set(carrierAt(swipe) ? 0x5dff9b : 0xffc247);
     line.visible = true;
     line.rotation.y = -yaw;
     return;
@@ -784,7 +796,7 @@ function up(e: PointerEvent) {
     return;
   }
   if (dy > -TAP_PX) return;
-  void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY), carrierAt(e.clientX, e.clientY));
+  void toss(powerOf(speed), THREE.MathUtils.clamp(Math.hypot(dx, dy) / innerHeight / 0.7, 0, 1), headingOf(dx, dy), bendOf([...path, sampleOf(e)]), reachOf(e.clientX, e.clientY), carrierAt([...path, sampleOf(e)]));
 }
 /** The number on each weapon. */
 const counts = {} as Record<(typeof WEAPONS)[number], HTMLElement>;
