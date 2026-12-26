@@ -102,8 +102,8 @@ for (const [how, past] of [['ends on', 0], ['flicks on through', 1]] as const) t
   expect(after.bonked).toBe(before.bonked + 2); // Not the one at the side.
   expect(after.score).toBeGreaterThan(before.score);
   expect(after.earned).toBeGreaterThan(before.earned);
-  expect(await earned(page)).toContain('oht-zombie');
-  expect(await earned(page)).not.toContain('oht-worker');
+  expect(await earned(page)).toContain('jit');
+  expect(await earned(page)).not.toContain('oht');
   // The wreck is cleared away.
   await pass(page, 'game', 2.4);
   expect(await crossing(page, 'game')).toMatchObject({ falling: 0, pieces: 0 });
@@ -116,7 +116,7 @@ test('a boss only loses some health, and a drop on nobody earns nothing', async 
   expect(await knock(page, 'game', 0)).toBe(true);
   await pass(page, 'game', 1);
   expect((await state(page)).bonked).toBe(0);
-  expect(await earned(page)).not.toContain('oht-zombie');
+  expect(await earned(page)).not.toContain('jit');
 
   await wave(page, 10);
   await pass(page, 'game', 3);
@@ -183,8 +183,8 @@ test('in Olympics it hurts the people below, each for the usual penalty', async 
   expect(hit).toMatchObject({ falling: 1, total: 0, injured: 0 });
   expect(after).toMatchObject({ total: -40, injured: 2, best: 0 });
   await expect(page.locator('#result')).toContainText('Your carrier hurt 2 people');
-  expect(await earned(page)).toContain('oht-worker');
-  expect(await earned(page)).not.toContain('oht-zombie');
+  expect(await earned(page)).toContain('oht');
+  expect(await earned(page)).not.toContain('jit');
 });
 
 test('in Olympics, with nobody below, the throw counts up to the carrier', async ({ page }) => {
@@ -194,7 +194,7 @@ test('in Olympics, with nobody below, the throw counts up to the carrier', async
   expect(after.total).toBeGreaterThan(13);
   expect(after.total).toBeLessThan(15);
   expect(after.best).toBe(after.total);
-  expect(await earned(page)).not.toContain('oht-worker');
+  expect(await earned(page)).not.toContain('oht');
 });
 
 test('in Olympics the carriers along the corridor fall too', async ({ page }) => {

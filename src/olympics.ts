@@ -248,7 +248,7 @@ function landed(at: THREE.Vector3) {
   if (!pending) return;
   const { wafer, what } = pending, victims = crew!.crush(at, CRUSH_R);
   pending = null;
-  if (victims.length) award('oht-worker');
+  if (victims.length) award('oht');
   slowmo = 0.7;
   void settle(wafer, victims.length ? `Your carrier hurt ${victims.length > 1 ? `${victims.length} people` : 'someone'}. This throw does not count` : what, victims, at);
 }

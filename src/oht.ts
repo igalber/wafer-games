@@ -123,6 +123,8 @@ export class Carriers {
   private crossings = new THREE.Group();
   private next: number[] = [];
   private sent = 0;
+  /** For each crossing rail, which way the next one to come in from the side runs. */
+  private from: number[] = [];
 
   /**
    * away, back: x of the lane running away from the player and of the one coming back; both must keep off the hoist
@@ -165,6 +167,7 @@ export class Carriers {
     this.falling = [];
     this.wreck.clear();
     this.next = this.lines.map((_, i) => 1.5 + i * 2);
+    this.from = this.lines.map((_, i) => (i % 2 ? -1 : 1));
     this.draw();
   }
 
@@ -253,7 +256,8 @@ export class Carriers {
     if (!this.on) return;
     this.lines.forEach((z, line) => {
       if (this.cars.some((c) => c.line === line) || hold(z) || (this.next[line] -= dt) > 0) return;
-      const way = this.sent % 2 ? -1 : 1; // From either side in turn.
+      const way = this.from[line];
+      this.from[line] = -way; // From either side in turn.
       this.cars.push({ x: -way * EDGE, z, hx: way, hz: 0, speed: this.pace, line, moving: true, waited: 0, bend: null, loaded: true, color: this.colour() });
       this.next[line] = this.gap[0] + Math.random() * (this.gap[1] - this.gap[0]);
     });

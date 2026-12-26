@@ -118,6 +118,8 @@ test('it opens with the first boss that is beaten, also one from before there we
   await expect(page.locator('#night-news')).toBeVisible();
   await page.click('#night-news-close');
   await expect(page.locator('#night-news')).toBeHidden();
+  // The dialog is gone a moment before it is saved that it was read.
+  await expect.poll(() => page.evaluate(() => localStorage['wafer-games.night-told'])).toBe('1');
   await page.reload();
   await loaded(page);
   await page.click('#play-defense');

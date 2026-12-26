@@ -493,7 +493,7 @@ function crushed(at: THREE.Vector3) {
   for (const z of zombies.walking.filter((o) => o.exposed)) {
     const dir = new THREE.Vector2(z.position.x - at.x, z.position.z - at.z);
     if (dir.length() > CRUSH_R + z.girth - 1) continue;
-    if (hit(z, z === boss ? BOSS_HIT.oht : Infinity, 'oht', dir)) award('oht-zombie');
+    if (hit(z, z === boss ? BOSS_HIT.oht : Infinity, 'oht', dir)) award('jit');
   }
 }
 /** The boss changes hazard and calls in some of the same kind. */
