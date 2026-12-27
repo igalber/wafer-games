@@ -2,8 +2,9 @@ import { BADGES } from './badges';
 import { TRACKS } from './balance';
 import { type Series, drawChart, drawGrid, forget } from './charts';
 import { STATS_KEY } from './diagnostics';
-import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
+import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, loadOf, LOADS, loadsOf, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
 import { nodes } from './progress';
+import { clockText } from './world';
 
 /* The owner's page with the play statistics, at /stats. The numbers come from functions/api/diagnostics.ts, which asks for the key.
    Texts from there may have been sent by anyone, so they only ever go into textContent. */
@@ -13,6 +14,7 @@ const login = $('login'), key = $('key') as HTMLInputElement, days = $('days') a
 
 const whole = (n: number | null) => Math.round(n ?? 0).toLocaleString('en');
 const span = (s: number | null) => (!s ? '0 min' : s < 5400 ? `${(s / 60).toFixed(1)} min` : `${(s / 3600).toFixed(1)} h`);
+const secs = (s: number | null) => (s === null ? '–' : `${s.toFixed(1)} s`);
 const share = (n: number, of: number) => `${percent(n, of)}%`;
 const MODES: Record<string, string> = { defense: 'Zombie attack', olympics: 'Olympics', practice: 'Practice' };
 /** The key of each type of wafer in the counts, and its name in the game. */
@@ -56,16 +58,18 @@ const LENGTHS = [0, 1, 2, 3, 5, 10, 15, 20, 30], MINUTES = [0, 1, 5, 15, 30, 60,
 const date = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function draw(s: Stats, period: number) {
-  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], practice = s.practice[0], counts = s.counts[0], progress = s.progress[0], before = s.before[0], funnel = s.funnel[0], retention = s.retention[0];
+  const total = s.totals[0], runs = s.runs[0], lots = s.lots[0], nights = s.nights?.[0], practice = s.practice[0], counts = s.counts[0], progress = s.progress[0], before = s.before[0], funnel = s.funnel[0], retention = s.retention[0];
   const wafers = Object.entries(WAFERS).map(([key, name]) => ({ name, n: Number({ ...counts, ...practice }[key] ?? 0) }));
   const tossed = wafers.reduce((sum, w) => sum + w.n, 0), seconds = s.modes.reduce((sum, m) => sum + m.seconds, 0);
+  // An answer that the server kept from before an update has no loads.
+  const loads = s.loads ?? [], loaded = loadsOf(loads, 'mouse', 'touch');
   const shift = -new Date().getTimezoneOffset() / 60;
   const tiles = element('dl');
   const than = (now: number, key: string) => change(now, before[key], before, period);
   for (const [name, text, by = ''] of [
     ['Players', whole(total.players), than(total.players, 'players')], ['New players', whole(total.fresh), than(total.fresh, 'fresh')], ['Came back another day', whole(total.returned)],
     ['Visits', whole(total.visits), than(total.visits, 'visits')], ['Time played', span(seconds), than(seconds, 'seconds')], ['Time per player', span(total.players ? seconds / total.players : 0)],
-    ['Average load', `${(total.load ?? 0).toFixed(1)} s`], ['Best score since the fresh start', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
+    ['Typical load', secs(loadOf(loaded, 0.5))], ['Best score since the fresh start', whole(total.score)], ['Best throw', `${(total.metres ?? 0).toFixed(1)} m`], ['Best streak', whole(total.streak)],
     ['Wafers tossed', whole(tossed)], ['Zombies bonked', whole(counts.bonked)], ['Workers hit', whole(counts.injured)],
   ]) {
     const div = element('div');
@@ -97,6 +101,10 @@ function draw(s: Stats, period: number) {
   const steps: [string, number][] = [['Opened the game', funnel.visited], ['Started a mode', funnel.played], ['Tried the zombies', funnel.attacked], ['Finished a run', funnel.runs1], ['Finished 3 runs', funnel.runs3], ['Finished 10 runs', funnel.runs10]];
   const lengths = groups(LENGTHS, ' min'), minutes = groups(MINUTES, ' min'), played = grouped('minutes', MINUTES);
   const mouse = grouped('fps', FPS, 0), touch = grouped('fps', FPS, 1), rates = groups(FPS);
+  const kinds: [string, number[]][] = [['All', loaded], ['Mouse', loadsOf(loads, 'mouse')], ['Touch', loadsOf(loads, 'touch')]], [, [, byMouse], [, byTouch]] = kinds;
+  const waits = LOADS.map((from, i) => (i === 0 ? `Under ${LOADS[1]}` : i === LOADS.length - 1 ? `${from}+` : `${from}–${LOADS[i + 1]}`)), SLOW = LOADS.indexOf(10);
+  /** A day with only a few visits says nothing about the loading time. */
+  const loadDays = daily.map((d) => loadsOf(loads.filter((l) => l.day === d.day), 'mouse', 'touch')).map((counts) => ({ n: sum(counts), half: sum(counts) < ENOUGH ? null : loadOf(counts, 0.5), most: sum(counts) < ENOUGH ? null : loadOf(counts, 0.9) }));
   const power = UPGRADES.map((from) => s.power.find((p) => p.upgrades === from)), owned = ['No', ...groups(UPGRADES).slice(1)];
   const week = weekOf(s.hours, shift);
   const throws = s.throws.length ? Array.from({ length: s.throws[s.throws.length - 1].metres / 5 + 1 }, (_, i) => Number(s.throws.find((t) => t.metres === i * 5)?.lots ?? 0)) : [];
@@ -136,6 +144,10 @@ function draw(s: Stats, period: number) {
       () => drawChart({ kind: 'stacked', about: 'Average wave reached by number of upgrades', labels: owned, names: owned.map((o) => `${o} upgrades`), series: [{ name: 'average wave', color: BLUE, values: power.map((p) => p?.wave ?? null) }], text: (n) => String(Math.round(n * 10) / 10), more: (i) => `${whole(power[i]?.runs ?? 0)} runs` })),
     section('Time to progress', 'Average time in finished runs until each was reached, and players who did', [...milestones('wave', (n) => `Wave ${n}`), ...milestones('upgrades', (n) => `${n} ${n === '1' ? 'upgrade' : 'upgrades'}`)]),
 
+    // Missing in an answer that was kept from before there were nights.
+    ...(nights?.nights ? [element('h3', 'Night Shift'),
+      section('Length of a night', `${whole(nights.nights)} finished by ${whole(nights.players)} players, on average ${span(nights.seconds)} and ${whole(nights.kills)} zombies. The longest took ${span(nights.longest)}. They are not in the numbers above`, s.dawns.map((l) => [lengths[LENGTHS.indexOf(l.minutes)], l.runs, `${whole(l.runs)} · ${share(l.runs, nights.nights)}`]),
+        bars('Finished nights by their length in minutes', groups(LENGTHS), LENGTHS.map((m) => Number(s.dawns.find((l) => l.minutes === m)?.runs ?? 0)), 'nights'))] : []),
     element('h3', 'Abilities and upgrades'),
     section('Abilities: who uses them', 'Of the players who own a weapon or special wafer, how many have used it', abilities.map((a) => [a.name, a.owners ? a.users / a.owners : 0, a.owners ? `${share(a.users, a.owners)} · ${whole(a.users)} of ${whole(a.owners)}` : 'nobody owns it'])),
     section('Abilities: how often', 'Times used, in unfinished runs too, and per player who used it', [...abilities].sort((a, b) => b.uses - a.uses).map((a) => [a.name, a.uses, `${whole(a.uses)}× · ${(a.users ? a.uses / a.users : 0).toFixed(1)} each`])),
@@ -171,6 +183,12 @@ function draw(s: Stats, period: number) {
     section('Frames per second', 'Share of the players with each kind of device', sum([...mouse, ...touch]) ? rates.map((name, i) => [`${name} fps`, mouse[i] + touch[i], `${whole(mouse[i])} mouse · ${whole(touch[i])} touch`]) : [],
       () => drawChart({ kind: 'grouped', about: 'Players by frames per second, mouse and touch', labels: rates, names: rates.map((r) => `${r} fps`), series: [{ name: 'Mouse', color: BLUE, values: mouse.map((n) => percent(n, sum(mouse))) }, { name: 'Touch', color: ORANGE, values: touch.map((n) => percent(n, sum(touch))) }], text: (n) => `${n}%`, more: (i) => `${whole(mouse[i])} and ${whole(touch[i])} players` })),
     section('Devices', 'Players, frames per second, players below 30', s.devices.map((d) => [d.touch ? 'Touch' : 'Mouse', d.players, `${whole(d.players)} · ${d.fps === null ? '–' : whole(d.fps)} fps · ${whole(d.slow)} slow`])),
+    element('h3', 'Loading time'),
+    section('How long loading takes', `Share of the visits with each kind of device, by seconds until the game could be played. Measured in ${whole(sum(loaded))} of ${whole(total.visits)} visits; the others were out of sight meanwhile, or took over a minute`, sum(loaded) ? waits.map((name, i) => [`${name} s`, loaded[i], `${whole(byMouse[i])} mouse · ${whole(byTouch[i])} touch`]) : [],
+      () => drawChart({ kind: 'grouped', about: 'Visits by loading time, mouse and touch', labels: waits, names: waits.map((w) => `${w} s`), series: [{ name: 'Mouse', color: BLUE, values: byMouse.map((n) => percent(n, sum(byMouse))) }, { name: 'Touch', color: ORANGE, values: byTouch.map((n) => percent(n, sum(byTouch))) }], text: (n) => `${n}%`, more: (i) => `${whole(byMouse[i])} and ${whole(byTouch[i])} visits` }), true),
+    section('Typical and slow loads', 'About how long half of the visits took at most, and nine in ten; and how many took 10 s or longer', kinds.filter(([, counts]) => sum(counts)).map(([name, counts]) => [name, loadOf(counts, 0.5)!, `${secs(loadOf(counts, 0.5))} · ${secs(loadOf(counts, 0.9))} · ${share(sum(counts.slice(SLOW)), sum(counts))} slow`])),
+    section('Loading time per day', `Days in UTC with at least ${ENOUGH} measured visits`, daily.map((d, i): Line => [d.day, loadDays[i].half ?? 0, `${secs(loadDays[i].half)} · ${secs(loadDays[i].most)} · ${whole(loadDays[i].n)}`]).filter((_, i) => loadDays[i].half !== null).reverse(),
+      () => drawChart({ kind: 'line', about: 'Loading time per day, of half and of nine in ten visits', labels: dates, names: daily.map((d) => d.day), series: [{ name: 'Half take at most', color: BLUE, values: loadDays.map((l) => l.half) }, { name: 'Nine in ten take at most', color: ORANGE, values: loadDays.map((l) => l.most) }], text: (n) => `${Math.round(n * 10) / 10} s`, more: (i) => `${whole(loadDays[i].n)} visits` }), true),
     section('Errors', 'Players affected, times, last seen', s.errors.map((e) => [String(e.message), e.players, `${whole(e.players)} · ${whole(e.times)}× · ${new Date(e.last).toISOString().slice(0, 10)}`])),
   );
 }
@@ -199,9 +217,17 @@ async function loadWorld(saved: string) {
       }
     });
     cell.append(button);
-    tr.append(element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`), element('td', p.score === null ? '–' : whole(p.score)), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
+    const who = element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`);
+    who.append(...(p.doubts ?? []).map((why: string) => element('small', why)));
+    tr.append(who, element('td', p.score === null ? '–' : whole(p.score)), element('td', typeof p.nights === 'number' ? clockText(p.nights) : '–'), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
     return tr;
   }));
+}
+/** How much of the room for events is taken, and whether these are the numbers of an earlier look; see upkeep.ts and diagnostics.ts in functions/. */
+function storageOf({ storage, before }: Stats) {
+  if (!storage) return '';
+  const [{ stored, most, kept }] = storage, full = Math.floor((stored / most) * 100);
+  return ` ${kept ? `The page has been opened often today, so these are the numbers of ${new Date(before[0].now).toLocaleString('en')}. ` : ''}${full >= 100 ? 'The statistics are full: new events are refused until older ones are deleted.' : `The statistics are ${full}% full.${full >= 80 ? ' Once they are full, new events are refused.' : ''}`}`;
 }
 /** Counts the requests, so that a slow answer does not replace a newer one. */
 let asked = 0;
@@ -226,13 +252,14 @@ async function load() {
       return;
     }
     if (answer.status === 503) throw new Error('The database or the key is not set up in Cloudflare Pages; see README.md.');
+    if (answer.status === 429) throw new Error('The page has been opened too often today. Another period may still work.');
     if (!answer.ok) throw new Error(`The server answered ${answer.status}.`);
     const result = await answer.json();
     if (mine !== asked) return;
     draw(result, period);
     stats.classList.remove('old');
     void loadWorld(saved).catch((e) => { $('world').hidden = false; $('world-message').textContent = String(e.message); });
-    message.textContent = 'Games played in this browser are not counted while the key is saved in it.';
+    message.textContent = `Games played in this browser are not counted while the key is saved in it.${storageOf(result)}`;
   } catch (e) {
     if (mine === asked) message.textContent = `The statistics could not be loaded. ${e instanceof Error ? e.message : ''}`;
   }

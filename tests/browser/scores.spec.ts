@@ -54,6 +54,31 @@ test('finished runs are all kept and listed newest first, and left ones are not'
   await expect(page.locator('#scores-best')).toBeVisible();
 });
 
+test('the tabs stay where they are, however long the list is', async ({ page }) => {
+  await page.route('**/api/board*', (route) => route.fulfill({ json: { defense: [], olympics: [] } }));
+  await page.addInitScript(() => {
+    const runs = Array.from({ length: 40 }, (_, i) => ({ at: i + 1, score: 0, wave: 1, kills: 0, ram: 0, upgrades: 0 }));
+    localStorage['wafer-games.scores-2'] = JSON.stringify({ runs, throws: [], streaks: [] });
+  });
+  await open(page);
+  for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.click('#open-scores');
+    const tops = [], heights = [];
+    for (const tab of ['#tab-best', '#tab-runs', '#tab-world']) {
+      await page.click(tab);
+      tops.push((await page.locator(tab).boundingBox())!.y);
+      const { y, height: h } = (await page.locator('#scores').boundingBox())!;
+      heights.push(h);
+      expect(y).toBeGreaterThanOrEqual(12);
+      expect(y + h).toBeLessThanOrEqual(height - 11);
+    }
+    expect(new Set(tops.map(Math.round)).size, `${width}x${height}: ${tops}`).toBe(1);
+    if (height > 400) expect(new Set(heights).size).toBeGreaterThan(1); // Otherwise this shows nothing.
+    await page.click('#scores-close');
+  }
+});
+
 test('throws and streaks enter the high scores, best first', async ({ page }) => {
   await open(page);
   await page.click('#play-olympics');

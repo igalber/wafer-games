@@ -1,18 +1,19 @@
-import { achievements, element } from './achievements';
+import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
 import { newKey } from './save';
 import { progress } from './progress';
-import { boardChosen, change, settings } from './settings';
-import { $ } from './stage';
-import { aliasOf, boardId, BOARDS, type BoardMode, type Entry, type Row, RELEASE, weekOf } from './world';
+import { boardChosen, change, refreshSettings, settings } from './settings';
+import { $ } from './dom';
+import { follow, keep, look, SAVED } from './storage';
+import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Entry, type Row, RELEASE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
    Leaving, in the options or here, erases the player's lines there; so does starting over. When the sync brings the lines of another device, those of this one are added to them.
    The game never waits for this: what could not be sent now goes the next time. */
 
-const KEY = 'wafer-games.board-2';
+const KEY = SAVED.board.name;
 /** A result with the ticket of the run or lot that it is from. */
 type Played = { ticket: string; entry: Entry };
 type Told = {
@@ -20,27 +21,33 @@ type Told = {
   key: string;
   /** Name, flag and month, as last sent. */
   profile: string;
-  /** The week and the value of the last result of each mode that got through. */
-  sent: Partial<Record<BoardMode, [number, number]>>;
+  /** The week of the last result of each mode that got through, and that result. */
+  sent: Partial<Record<BoardMode, [week: number, ...Entry]>>;
   /** Results that did not get through yet. */
   waiting: Partial<Record<BoardMode, Played>>;
   /** The key that is to get the results of `key`, if any; see `carryOver`. */
   into: string;
 };
 const nothing = (key = ''): Told => ({ key, profile: '', sent: {}, waiting: {}, into: '' });
-let told = nothing();
-try {
-  const { key, profile, sent, waiting, into } = JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {};
-  if (typeof key === 'string') told = { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting), into: typeof into === 'string' ? into : '' };
-} catch { /* blocked or damaged storage: the name is sent once more */ }
+let last = nothing();
+/** Read again each time, as another tab may have told the board something, or left it a result to send. */
+function told() {
+  look(KEY, ({ key, profile, sent, waiting, into }) => {
+    last = typeof key === 'string' ? { key, profile: String(profile), sent: Object(sent), waiting: Object(waiting), into: typeof into === 'string' ? into : '' } : nothing();
+  });
+  return last;
+}
 function remember(next: Partial<Told>) {
-  told = { ...told, ...next };
-  try { localStorage.setItem(KEY, JSON.stringify(told)); } catch { /* storage may be blocked */ }
+  last = { ...told(), ...next };
+  keep(KEY, last);
 }
 
-const send = (method: 'POST' | 'DELETE', body: object, to = 'board') =>
+async function send(method: 'POST' | 'DELETE', body: object, to = 'board') {
+  // This page would still know the old key, and nobody could erase what is sent with it now.
+  if (!follow()) throw new Error('board: all was deleted in another tab');
   // keepalive: also gets through while the page is being closed.
-  fetch(`api/${to}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+  return fetch(`api/${to}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(20_000) });
+}
 
 /* ---------- Tickets ---------- */
 
@@ -51,13 +58,14 @@ const JOINED_LATER = 'You joined the World board after this began, so it does no
 const REFUSED = 'The World board did not accept this result.';
 const LATER = 'Not on the World board yet. The game will try again.';
 /** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, and why a result is lost for the board. */
-const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
+const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, night: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
 /** To be called when a run or lot begins, with `fresh`; and in between, to try again if there is no ticket yet. */
 export function begin(mode: BoardMode, fresh: boolean) {
   if (fresh) {
     delete tickets[mode];
     now[mode] = { without: '', lost: '' };
   }
+  refreshSettings();
   const key = settings.board;
   if (!key || progress.cheating || tickets[mode]?.key === key) return;
   const mine = tickets[mode] = { key, ticket: send('POST', { key, mode }, 'ticket').then(async (answer) => {
@@ -74,10 +82,11 @@ let storing = Promise.resolve();
 /** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has. */
 export function record(mode: BoardMode, entry: Entry) {
   const mine = tickets[mode], state = now[mode];
-  if (!settings.board || progress.cheating || entry[0] <= 0) return;
+  refreshSettings();
+  if (!settings.board || progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
   const better = (at: number) => {
-    const [week, value] = told.sent[mode] ?? [0, 0];
-    return !(week === weekOf(at) && entry[0] <= value || entry[0] <= (told.waiting[mode]?.entry[0] ?? 0));
+    const { sent, waiting } = told(), [week, ...before] = sent[mode] ?? [0, 0];
+    return (week !== weekOf(at) || beats(mode, entry, before)) && beats(mode, entry, waiting[mode]?.entry ?? [0]);
   };
   storing = storing.then(async () => {
     const ticket = await mine?.ticket, key = settings.board;
@@ -86,8 +95,8 @@ export function record(mode: BoardMode, entry: Entry) {
       if (better(Date.now())) state.lost = !ticket && (mine?.key ?? state.without) === key ? UNREACHED : JOINED_LATER;
       return;
     }
-    if (told.key !== key) await forget();
-    if (better(parseInt(ticket))) remember({ key, waiting: { ...told.waiting, [mode]: { ticket, entry } } });
+    if (told().key !== key) await forget();
+    if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry } } });
   }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
 }
 /** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there. */
@@ -96,7 +105,7 @@ export async function reportResult(mode: BoardMode, place: HTMLElement) {
   place.textContent = '';
   await updateBoard();
   if (state !== now[mode] || !settings.board || progress.cheating) return;
-  place.textContent = state.lost || (told.waiting[mode] ? LATER : '');
+  place.textContent = state.lost || (told().waiting[mode] ? LATER : '');
 }
 
 const earlyAs = () => (achievements.earned.includes('cog') ? 2 : achievements.earned.includes('early') ? 1 : 0);
@@ -109,45 +118,49 @@ async function post(key: string, result: { mode: BoardMode } & Played | null) {
 }
 /** To be called when the sync has brought another key than `was`: the results of this device are the same player's, so they go to the new lines. In every other case a key that is no longer used takes its results with it. */
 export function carryOver(was: string) {
-  const { board } = settings;
-  if (was && board && was !== board && was === (told.into || told.key)) remember({ into: board });
+  const { board } = settings, { into, key } = told();
+  if (was && board && was !== board && was === (into || key)) remember({ into: board });
 }
 /** Erases the lines of a key that is no longer used, or moves them to the one that has taken its place. */
 async function forget() {
-  const { key } = told, moving = () => !!told.into && told.into === settings.board;
+  const { key } = told(), moving = () => !!told().into && told().into === settings.board;
   if (!key) return;
   // Their tickets are for the old key.
   if (moving()) for (const mode of BOARDS) {
-    const played = told.waiting[mode];
+    const played = told().waiting[mode];
     if (played) await post(key, { mode, ...played });
   }
-  const into = moving() ? told.into : '';
+  const into = moving() ? told().into : '';
   const answer = await send('DELETE', into ? { key, into } : { key });
   if (!answer.ok) throw new Error(`board ${answer.status}`);
   // Knows the new key at once, so that its lines are erased if the player has left meanwhile.
-  if (told.key === key) remember(nothing(into));
+  if (told().key === key) remember(nothing(into));
 }
 async function level() {
   await storing;
+  refreshSettings(); // Whoever has left in another tab is not put back.
   const { board: key, name, country } = settings;
-  if (told.key !== key) await forget();
+  if (told().key !== key) await forget();
   if (!key) return;
   // The month, so that the server hears once a month from those who still play, and keeps them.
   const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7), earlyAs()]);
-  if (told.key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
+  if (told().key !== key) remember(nothing(key)); // Before anything is sent, so that it can be erased even if the answer gets lost.
   for (const mode of BOARDS) {
-    const played = told.waiting[mode];
+    const played = told().waiting[mode];
     if (!played) continue;
     const state = now[mode], taken = await post(key, { mode, ...played });
+    refreshSettings();
     if (settings.board !== key) return;
-    if (taken) remember({ profile });
-    else state.lost = REFUSED;
+    if (taken) {
+      remember({ profile });
+      award('er');
+    } else state.lost = REFUSED;
     // A better one may have come in meanwhile.
-    const waiting = { ...told.waiting };
-    if (waiting[mode] === played) delete waiting[mode];
-    remember({ waiting, ...(taken && { sent: { ...told.sent, [mode]: [weekOf(parseInt(played.ticket)), played.entry[0]] } }) });
+    const { sent, waiting: { ...waiting } } = told();
+    if (waiting[mode]?.ticket === played.ticket && waiting[mode].entry[0] === played.entry[0]) delete waiting[mode];
+    remember({ waiting, ...(taken && { sent: { ...sent, [mode]: [weekOf(parseInt(played.ticket)), ...played.entry] } }) });
   }
-  if (told.profile === profile) return;
+  if (told().profile === profile) return;
   await post(key, null);
   if (settings.board === key) remember({ profile });
 }
@@ -155,6 +168,15 @@ async function level() {
 export function setBoard(on: boolean) {
   if (on !== !!settings.board || !boardChosen()) change('board', on ? newKey() : '');
   return updateBoard();
+}
+let onChoice = () => {};
+/** For the sync, which cannot be imported here: called when the player has joined or left. */
+export const whenChosen = (then: () => void) => { onChoice = then; };
+/** To be called when the player has chosen it. The synced devices hear of it at once. */
+export function chooseBoard(on: boolean) {
+  const told = setBoard(on);
+  onChoice();
+  return told;
 }
 /** A name that was entered puts the player on the board, but not one who has left it. */
 export function joinByName() {
@@ -248,9 +270,10 @@ async function load() {
     const answer = await fetch(`api/board?span=${span}`, { signal: AbortSignal.timeout(20_000) });
     if (!answer.ok) throw new Error(`board ${answer.status}`);
     const all = await answer.json() as Record<BoardMode, unknown>, me = await shownName();
-    const rows = (mode: BoardMode) => (all[mode] as unknown[]).filter(isRow);
+    const rows = (mode: BoardMode) => (Array.isArray(all[mode]) ? all[mode] : []).filter(isRow);
     const lists = [
       ...list('Zombie attack', ['Wave', 'Score'], rows('defense'), me, (r) => [String(r.wave), r.value.toLocaleString('en')]),
+      ...list('Night Shift', ['Time', 'Bonked'], rows('night'), me, (r) => [clockText(r.value), String(r.wave)]),
       ...list('Olympics', ['Distance'], rows('olympics'), me, (r) => [`${r.value.toFixed(1)} m`]),
     ];
     if (mine === asked) $('world-lists').replaceChildren(...lists);
@@ -271,7 +294,7 @@ for (const s of spans) s.addEventListener('change', () => void load());
 
 async function press(button: HTMLButtonElement, on: boolean, done: string, failed: string) {
   button.disabled = true;
-  const told = setBoard(on);
+  const told = chooseBoard(on);
   await drawMe();
   status.textContent = await told ? done : failed;
   button.disabled = false;

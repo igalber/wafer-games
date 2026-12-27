@@ -105,6 +105,8 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await expect.poll(players).toEqual([{ name: 'Dana', country: '' }]);
   const lot = sent.length; // Once for the whole lot.
   expect(lot).toBe(2);
+  // Exactly what was thrown: rounded twice, the board could show 35.1 m for a throw that the game calls 35.2 m.
+  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.scores-2']).throws.map((t: any) => t.value))).toContain(sent[1].body.result.entry[0]);
   await page.click('#pause');
   await page.click('#open-options');
   await page.selectOption('#country', { label: 'Israel' });
@@ -201,6 +203,7 @@ test('a run is sent when it ends, and takes longer than the server asks for', as
   await expect.poll(() => sent.at(-1)!.body.result?.entry).toEqual([score, wave, kills]);
   await expect.poll(() => db.sqlite.prepare("SELECT value FROM board WHERE mode = 'defense-2' AND week = 0").get()!.value).toBe(score);
   await expect(page.locator('#over-board')).toBeEmpty();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2'] ?? '{}').done)).toContain('er');
 });
 
 test('a result that does not get on the board says why', async ({ page }) => {
@@ -340,7 +343,7 @@ test('names of strangers are only text, and a broken answer does no harm', async
 });
 
 test('the owner hides a player on the statistics page', async ({ page }) => {
-  const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null };
+  const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null, doubts: ['Zombie attack: unusually <i>fast</i>'] };
   await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: {
     totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
     before: [{ began: null, now: Date.now() }], funnel: [{}], retention: [{}], spread: [{}], hours: [], habits: [], power: [], after: [], attempts: [], throws: [],
@@ -356,7 +359,8 @@ test('the owner hides a player on the statistics page', async ({ page }) => {
   await expect(page.locator('#world')).toBeHidden();
   await page.fill('#key', 'secret');
   await page.click('#login button');
-  await expect(page.locator('#world th')).toHaveText('<b>Dana</b> (IL)');
+  await expect(page.locator('#world th')).toHaveText('<b>Dana</b> (IL)Zombie attack: unusually <i>fast</i>');
+  await expect(page.locator('#world th small')).toBeVisible();
   await page.locator('#world button').click();
   await expect(page.locator('#world button')).toHaveText('Show');
   await expect(page.locator('#world-message')).toContainText('is hidden');
@@ -377,6 +381,7 @@ test('two synced devices share their lines on the board', async ({ page, other }
   const link = await page.evaluate(() => (window as any).copied as string);
   await other.goto(`/${new URL(link).hash}`);
   await loaded(other);
+  await expect(other.locator('#join-text')).toContainText('The link is on the World board, so this device joins it. You can leave in the options.');
   await other.click('#join-yes');
   await openWorld(other);
   await expect(other.locator('#world-in')).toBeVisible();
@@ -384,6 +389,37 @@ test('two synced devices share their lines on the board', async ({ page, other }
   expect(players()).toHaveLength(1);
   expect(new Set(sent.map((s) => s.body.key)).size).toBe(1);
   expect(sent.some((s) => s.method === 'DELETE')).toBe(false);
+});
+
+for (const [where, leave] of [
+  ['in the options', async (p: Page) => { await p.click('#open-options'); await p.uncheck('#on-world'); }],
+  ['on the board', async (p: Page) => { await openWorld(p); await p.click('#world-leave'); }],
+] as const) test(`who leaves the board ${where} has left it on the other devices too, even if this one stops syncing right after`, async ({ page, other }) => {
+  for (const p of [page, other]) await connect(p);
+  await joined(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
+  await open(page);
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
+  await other.goto(`/${new URL(await page.evaluate(() => (window as any).copied as string)).hash}`);
+  await loaded(other);
+  await other.click('#join-yes');
+  const board = (p: Page) => p.evaluate(() => JSON.parse(localStorage['wafer-games.options']).board as string);
+  const version = () => db.sqlite.prepare('SELECT version FROM saves').get()!.version as number;
+  expect(await board(other)).toBe('k'.repeat(22));
+  await expect.poll(players).toHaveLength(1);
+
+  const before = version();
+  await leave(other);
+  await expect.poll(version).toBeGreaterThan(before); // At once, not with the next sync in a minute.
+  await other.evaluate(() => document.getElementById('sync-leave')!.click());
+  await expect(other.locator('#sync-status')).toHaveText('This device no longer syncs. The link still works on the others.');
+  await page.reload();
+  await loaded(page);
+  await expect.poll(() => board(page)).toBe('');
+  expect(players()).toEqual([]);
 });
 
 test('two devices that were both on the board keep the best of both when they are linked', async ({ page, other }) => {
@@ -409,6 +445,8 @@ test('two devices that were both on the board keep the best of both when they ar
   });
   await other.goto(`/${new URL(link).hash}`);
   await loaded(other);
+  await expect(other.locator('#join-text')).toContainText('The best of both is kept');
+  await expect(other.locator('#join-text')).not.toContainText('World board'); // It is on the board already.
   await other.click('#join-yes');
   await expect.poll(() => other.evaluate(() => JSON.parse(localStorage['wafer-games.board-2']).into)).toBe(KEY);
   expect(lines()).toEqual([31.25]);
@@ -422,4 +460,37 @@ test('two devices that were both on the board keep the best of both when they ar
   await other.click('#world-leave');
   await expect.poll(players).toEqual([]);
   expect(lines()).toEqual([]);
+});
+
+test('whoever has left the board is told before a sync link brings them back, and can say no', async ({ page, other }) => {
+  for (const p of [page, other]) await connect(p);
+  await joined(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
+  await open(page);
+  await expect.poll(players).toHaveLength(1);
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
+  const link = await page.evaluate(() => (window as any).copied as string);
+
+  await joined(other, 'q'.repeat(22), 60.5);
+  await open(other);
+  await expect.poll(players).toHaveLength(2);
+  await openWorld(other);
+  await other.click('#world-leave');
+  await expect.poll(players).toHaveLength(1);
+  const board = () => other.evaluate(() => JSON.parse(localStorage['wafer-games.options']).board as string);
+  const follow = async () => {
+    await other.goto('/privacy.html'); // Otherwise only the part after # changes, and the page is not loaded again.
+    await other.goto(`/${new URL(link).hash}`);
+    await loaded(other);
+    await expect(other.locator('#join-text')).toContainText('so this device joins it again. You can leave in the options.');
+  };
+  await follow();
+  await other.click('#join-no');
+  expect(await board()).toBe('');
+  await follow();
+  await other.click('#join-yes');
+  expect(await board()).toBe('k'.repeat(22));
 });

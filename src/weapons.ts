@@ -25,25 +25,28 @@ class Weapon {
   /** Seconds that the last burst was to take. */
   span = 1;
   private waves = 0;
+  /** Seconds that stand in for a wave where there are none, or 0. */
+  private turn = 0;
   constructor(private reloads: number[] = []) { this.root.visible = false; }
-  get reload() { return this.reloads[this.level] ?? 0; }
+  get reload() { return this.reloads[this.level] ?? this.waves * this.turn; }
   get ready() { return this.level > 0 && this.cool <= 0 && this.rest <= 0 && this.shots > 0; }
   /** How far it has reloaded, from 0 to 1. */
   get charge() {
     if (this.shots <= 0) return 0;
-    return this.waves ? 1 - this.rest / this.waves : this.reload ? 1 - this.cool / this.reload : 1;
+    return this.waves && !this.turn ? 1 - this.rest / this.waves : this.reload ? 1 - this.cool / this.reload : 1;
   }
   fire(burst: number) {
     this.burst = this.span = burst;
     this.cool = this.reload;
-    this.rest = this.waves;
+    this.rest = this.turn ? 0 : this.waves;
     this.shots--;
   }
-  /** shots: how often it can be used in a run. waves: how many it then takes to be ready again. */
-  reset(level: number, shots = Infinity, waves = 0) {
+  /** shots: how often it can be used in a run. waves: how many it then takes to be ready again. turn: seconds for each of them in a run without waves. */
+  reset(level: number, shots = Infinity, waves = 0, turn = 0) {
     this.level = level;
     this.shots = shots;
     this.waves = waves;
+    this.turn = turn;
     this.root.visible = level > 0;
     this.cool = this.burst = this.rest = 0;
   }
@@ -186,8 +189,8 @@ class Scanner extends Weapon {
     this.root.add(this.light);
     this.reset(0);
   }
-  override reset(level: number, shots?: number, waves?: number) {
-    super.reset(level, shots, waves);
+  override reset(level: number, shots?: number, waves?: number, turn?: number) {
+    super.reset(level, shots, waves, turn);
     this.root.position.set(0, HEAD_Y, -16);
     this.light.visible = false;
     this.stop();
@@ -311,15 +314,15 @@ export class Weapons {
     this.root.add(this.laser.root, this.xray.root, this.litho.root, this.cryo.root, ...this.marks);
   }
 
-  /** level: of an upgrade, 0 without it. stock: how many of the supplies there are. */
-  reset(level: (track: TrackId) => number, stock: (id: StockId) => number) {
+  /** level: of an upgrade, 0 without it. stock: how many of the supplies there are. turn: as in `Weapon`. */
+  reset(level: (track: TrackId) => number, stock: (id: StockId) => number, turn = 0) {
     const shots = (id: SupplyId) => stock(id) * SHOTS[id];
     this.laser.reset(level('laser'), shots('laser'));
     this.xray.reset(level('xray'), shots('xray'));
     this.cryo.reset(level('cryo'), shots('cryo'));
-    this.litho.reset(level('litho'), Infinity, LITHO.waves[level('stage')]);
-    this.emo.reset(level('emo'), Infinity, EMO.waves[level('standby')]);
-    this.lock.reset(level('lock'), Infinity, LOCK.waves[level('relock')]);
+    this.litho.reset(level('litho'), Infinity, LITHO.waves[level('stage')], turn);
+    this.emo.reset(level('emo'), Infinity, EMO.waves[level('standby')], turn);
+    this.lock.reset(level('lock'), Infinity, LOCK.waves[level('relock')], turn);
     this.killall.reset(level('killall'), 1);
     this.spot = XRAY.boss[level('spot')];
     const half = XRAY.half[this.xray.level];

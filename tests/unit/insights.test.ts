@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abilitiesOf, change, daysOf, wavesOf, weekOf } from '../../src/insights';
+import { abilitiesOf, change, daysOf, loadOf, LOADS, loadsOf, wavesOf, weekOf } from '../../src/insights';
 
 /* What the statistics page works out by itself. */
 
@@ -12,6 +12,18 @@ test('waves without an end are filled in, and forged ones are left out', () => {
   ]);
   expect(wavesOf([])).toEqual([]);
   expect(wavesOf([{ wave: 10, runs: 1 }])[9].boss).toBe(true);
+});
+
+test('the typical loading time is found within its group', () => {
+  const counts = (some: Record<number, number>) => LOADS.map((from) => some[from] ?? 0);
+  expect(loadOf(counts({}), 0.5)).toBeNull();
+  expect(loadOf(counts({ 1: 10 }), 0.5)).toBeCloseTo(1.25);
+  expect(loadOf(counts({ 0: 5, 2: 5 }), 0.5)).toBeCloseTo(1);
+  expect(loadOf(counts({ 0: 8, 30: 2 }), 0.9)).toBeCloseTo(45);
+  expect(loadOf(counts({ 30: 3 }), 1)).toBeCloseTo(60);
+  for (let n = 1; n < 40; n++) expect(loadOf(counts({ 0: n, 3: n * 2, 7: 1 }), 0.9)).toBeGreaterThan(3);
+  expect(loadsOf([{ mouse0: 1, touch0: 2 }, { mouse0: 4, touch11: 1 }], 'mouse', 'touch')).toEqual(counts({ 0: 7, 30: 1 }));
+  expect(loadsOf([{ mouse0: 1, touch0: 2 }], 'touch')[0]).toBe(2);
 });
 
 test('every day of the period is there, but none from before the statistics', () => {

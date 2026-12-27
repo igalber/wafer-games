@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { atSite, expect, open, pass, play, test } from './game';
+import { type Page, test as plain } from '@playwright/test';
+import { atSite, expect, loaded, open, pass, play, test } from './game';
 
 type Event = { player: string; name: string; mode?: string; data: Record<string, any>; state: { badges: string[]; upgrades: string[]; score: number } };
 
@@ -53,6 +53,17 @@ test('a visit, the mode, a finished run and the time played are reported', async
   sent.length = 0;
   await page.reload();
   await expect.poll(() => find('visit')?.player).toBe(player);
+});
+
+test('a page that was out of sight while it loaded reports the visit without a loading time', async ({ page }) => {
+  const sent = await listen(page);
+  await page.addInitScript(() => {
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    addEventListener('DOMContentLoaded', () => setTimeout(() => { hidden = false; document.dispatchEvent(new Event('visibilitychange')); }));
+  });
+  await open(page);
+  await expect.poll(() => sent.find((e) => e.name === 'visit')?.data).toEqual({});
 });
 
 test('a run with a cheat is not reported as one, and the upgrades stay the real ones', async ({ page }) => {
@@ -202,15 +213,171 @@ test('nothing is sent from another address, or from the browser of the owner', a
   expect(await page.evaluate(() => localStorage['wafer-games.player'])).toBeUndefined();
 });
 
+const statsSwitch = (page: Page) => page.getByRole('switch', { name: 'Play statistics' });
+async function choose(page: Page, on: boolean) {
+  await page.click('#open-options');
+  await statsSwitch(page).setChecked(on);
+  await page.click('#options-close');
+}
+const playerOf = (page: Page) => page.evaluate(() => localStorage['wafer-games.player']);
+const breakDown = (page: Page, message: string) => page.evaluate((m) => { dispatchEvent(new ErrorEvent('error', { message: m })); }, message);
+
+test('with the statistics turned off nothing is sent, also after a reload, until they are turned on again', async ({ page }) => {
+  const sent = await listen(page), names = () => sent.map((e) => e.name);
+  await open(page);
+  await page.click('#play-practice');
+  await expect.poll(names).toEqual(['visit', 'play']);
+  const { player } = sent[0];
+  // What was played before is not sent later either.
+  await playForReal(page);
+  await page.click('#pause');
+  await choose(page, false);
+  await choose(page, true);
+  await page.click('#play-practice');
+  await expect.poll(names).toEqual(['visit', 'play', 'play']);
+
+  await page.click('#pause');
+  await choose(page, false);
+  sent.length = 0;
+  await page.click('#resume');
+  await playForReal(page);
+  await page.click('#pause');
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
+  await page.locator('#menu-share button').last().click();
+  await breakDown(page, 'Broken arm');
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await page.reload();
+  await loaded(page);
+  await breakDown(page, 'Broken blade');
+  await page.click('#play-defense');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  expect(await playerOf(page)).toBe(player); // So that what was sent before can still be erased.
+
+  await page.click('#pause');
+  await choose(page, true);
+  await breakDown(page, 'Broken blade');
+  await page.click('#play-practice');
+  await expect.poll(names).toEqual(['error', 'play']);
+  expect(sent[0].player).toBe(player);
+});
+
+test('the statistics stay off after a reset and after deleting all data, which still erases what was sent', async ({ page }) => {
+  const sent = await listen(page);
+  await open(page);
+  await expect.poll(() => sent.length).toBe(1);
+  const { player } = sent[0];
+  await choose(page, false);
+  sent.length = 0;
+  for (const button of ['#reset', '#erase']) {
+    await page.click('#open-options');
+    await page.click(button);
+    await Promise.all([page.waitForEvent('load'), page.click(`${button}-yes`)]);
+    await loaded(page);
+  }
+  await page.click('#open-options');
+  await expect(statsSwitch(page)).not.toBeChecked();
+  await page.click('#options-close');
+  await page.click('#play-practice');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([{ player }]); // The request to erase it.
+  expect(await playerOf(page)).toBeUndefined();
+});
+
+test('the choice counts at once in the other tabs of the browser', async ({ page, context }) => {
+  const sent = await listen(page), tab = await context.newPage(), other = await listen(tab), names = () => other.map((e) => e.name);
+  await open(page);
+  await expect.poll(() => sent.length).toBe(1);
+  await open(tab);
+  await tab.click('#play-practice');
+  await expect.poll(names).toEqual(['visit', 'play']);
+  await playForReal(tab);
+  await choose(page, false);
+  await tab.click('#pause');
+  await tab.click('#play-olympics');
+  await tab.waitForTimeout(500);
+  expect(names()).toEqual(['visit', 'play']);
+  await playForReal(tab);
+  await choose(page, true);
+  await tab.click('#pause');
+  await tab.click('#play-practice');
+  await expect.poll(names).toEqual(['visit', 'play', 'play']); // Not the time played while they were off.
+});
+
+test('with Global Privacy Control the switch is off and says why, and nothing is sent', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
+  const sent = await listen(page);
+  await open(page);
+  await page.click('#open-options');
+  await expect(statsSwitch(page)).not.toBeChecked();
+  await expect(statsSwitch(page)).toBeDisabled();
+  await expect(statsSwitch(page)).toHaveAccessibleDescription('Off, because your browser sends Global Privacy Control. Privacy');
+  await page.click('#options-close');
+  await page.click('#play-practice');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  expect(await playerOf(page)).toBeUndefined();
+});
+
+test('the switch says so when the browser cannot remember that it is off', async ({ page }) => {
+  const sent = await listen(page);
+  await open(page);
+  await expect.poll(() => sent.length).toBe(1);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+  await page.click('#open-options');
+  await statsSwitch(page).uncheck();
+  await expect(statsSwitch(page)).toHaveAccessibleDescription(/^Off until this page is closed/);
+  await page.click('#options-close');
+  await page.click('#play-practice');
+  await page.waitForTimeout(500);
+  expect(sent.length).toBe(1);
+});
+
+for (const [width, height] of [[390, 844], [320, 568]]) test(`the switch of the statistics fits a screen of ${width}x${height}, and works from the keyboard`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await open(page);
+  await page.click('#open-options');
+  await expect(statsSwitch(page)).toHaveAccessibleDescription('Sends how you play in this browser, to improve the game. Privacy');
+  await page.focus('#code');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+  await expect(statsSwitch(page)).toBeFocused();
+  await expect(statsSwitch(page)).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Space');
+  await expect(statsSwitch(page)).not.toBeChecked();
+  const inside = await page.evaluate(() => {
+    const dialog = document.getElementById('options')!, { left, right } = dialog.getBoundingClientRect();
+    return dialog.scrollWidth <= dialog.clientWidth && ['[for=send-stats]', '#send-stats', '#send-stats-about'].every((what) => {
+      const r = dialog.querySelector(what)!.getBoundingClientRect();
+      return r.width > 0 && r.left >= left && r.right <= right;
+    });
+  });
+  expect(inside).toBe(true);
+});
+
+// Without the watch for errors, as these are expected.
+for (const off of [false, true]) plain(`a game that cannot be loaded ${off ? 'sends nothing with the statistics turned off' : 'reports the error'}`, async ({ page }) => {
+  const sent = await listen(page);
+  if (off) await page.addInitScript(() => { localStorage['wafer-games.no-stats'] = 'yes'; });
+  await page.route('**/src/main.ts*', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#loading p')).toContainText('could not start');
+  await page.waitForTimeout(500);
+  expect(sent.map((e) => e.name).slice(0, 1)).toEqual(off ? [] : ['error']);
+});
+
 test('the statistics page asks for the key and shows the numbers as text', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00Z'));
   const asked: string[] = [];
+  let storage: Record<string, number> | undefined;
   await page.route('**/api/diagnostics?*', (route) => {
     asked.push(`${new URL(route.request().url()).search} ${route.request().headers().authorization}`);
     return route.fulfill({ json: {
-      totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, load: 3.2, score: 5200, metres: 41.5, streak: 14 }],
+      ...(storage && { storage: [storage] }),
+      totals: [{ players: 40, fresh: 30, returned: 12, visits: 75, score: 5200, metres: 41.5, streak: 14 }],
       before: [{ began: Date.parse('2026-10-01'), now: Date.parse('2026-12-23T12:00Z'), players: 20, visits: 100, seconds: 34000, fresh: 0 }],
       days: [{ day: '2026-12-23', players: 25, fresh: 5, visits: 30, defense: 600, olympics: 0, practice: 60 }, { day: '2026-12-21', players: 15, fresh: 15, visits: 45, defense: 600, olympics: 60, practice: 0 }],
+      loads: [{ day: '2026-12-23', mouse1: 10, touch4: 8, touch9: 2 }, { day: '2026-12-21', touch3: 3 }],
       hours: [{ hour: 30, visits: 9 }], retention: [{ of1: 20, day1: 5, of2: 10, day2: 1, of3: 0, day3: 0 }],
       funnel: [{ visited: 40, played: 36, attacked: 35, runs1: 20, runs3: 10, runs10: 0 }],
       habits: [{ touch: 0, minutes: 5, fps: 55, players: 10 }, { touch: 1, minutes: 1, fps: 20, players: 30 }], throws: [{ metres: 20, lots: 4 }, { metres: 30, lots: 5 }],
@@ -240,6 +407,7 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(tile('Zombies bonked')).toHaveText('1,540');
   await expect(tile('Workers hit')).toHaveText('4');
   await expect(page.locator('section', { hasText: 'By type' }).locator('td')).toHaveText(['1,400 · 93%', '30 · 2%', '20 · 1%', '0 · 0%', '6 · 0%', '50 · 3%']);
+  await expect(tile('Typical load')).toHaveText('2.5 s');
   const cells = (title: string) => page.locator('section', { has: page.getByRole('heading', { name: title }) }).locator('tr');
   await expect(page.locator('dl div', { hasText: /^Players/ })).toContainText('+100% on the period before');
   await expect(page.locator('section', { hasText: 'What stands out' }).locator('li').first()).toContainText('15 of 40 (38%) try Zombie attack but never finish a run');
@@ -255,6 +423,10 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('.tip')).toHaveText('Wave 4100%Ordinary wave40 of 40 runs');
   await expect(cells('where runs end')).toHaveText(['Wave 15 · 0.8 min', 'Wave 440 · 2.5 min']);
   await expect(cells('length of a run')).toHaveText(['Under 1 min7 · 10%', '2 min63 · 90%']);
+  await expect(cells('Typical and slow loads')).toHaveText(['All2.5 s · 4.0 s · 9% slow', 'Mouse1.3 s · 1.4 s · 0% slow', 'Touch3.4 s · 16.8 s · 15% slow']);
+  // The other day has too few visits.
+  await expect(cells('Loading time per day')).toHaveText(['2026-12-231.5 s · 4.0 s · 20']);
+  await expect(cells('How long loading takes').nth(4)).toHaveText('3–4 s0 mouse · 8 touch');
   await expect(cells('Time to progress')).toHaveText(['Wave 510.0 min · 9', '1 upgrade2.0 min · 20']);
   await expect(cells('who uses them').first()).toHaveText('Laser beam80% · 8 of 10');
   await expect(cells('how often').first()).toHaveText('Laser beam90× · 11.3 each');
@@ -262,4 +434,13 @@ test('the statistics page asks for the key and shows the numbers as text', async
   await expect(page.locator('main img')).toHaveCount(0);
   await page.selectOption('#days', '0');
   await expect.poll(() => asked).toEqual(['?days=30 Bearer secret', '?days=0 Bearer secret']);
+  const message = page.locator('#message');
+  await expect(message).toHaveText('Games played in this browser are not counted while the key is saved in it.');
+  storage = { stored: 162_500, most: 180_000, kept: 1 };
+  await page.selectOption('#days', '7');
+  await expect(message).toContainText('these are the numbers of 12/23/2026');
+  await expect(message).toContainText('The statistics are 90% full. Once they are full, new events are refused.');
+  storage = { stored: 180_000, most: 180_000 };
+  await page.selectOption('#days', '90');
+  await expect(message).toHaveText(/in it\. The statistics are full: new events are refused until older ones are deleted\.$/);
 });

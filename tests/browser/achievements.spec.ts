@@ -58,11 +58,11 @@ async function begin(page: Page, saved = everything) {
 
 test('a first bonk shows a toast, and is kept in the list', async ({ page }) => {
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('0 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('0 of 54');
   await page.click('#open-badges');
-  await expect(page.locator('#badge-list li')).toHaveCount(35);
+  await expect(page.locator('#badge-list li')).toHaveCount(54);
   await expect(page.locator('#badge-list li.done')).toHaveCount(0);
-  await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(7);
+  await expect(page.locator('#badge-list b', { hasText: '???' })).toHaveCount(18);
   await expect(page.locator('#badge-list')).not.toContainText('Using a Fab to Kill a Fly');
   await page.keyboard.press('Escape');
   await expect(page.locator('#badges')).toBeHidden();
@@ -88,14 +88,14 @@ test('what was reached before is granted without toasts', async ({ page }) => {
   });
   await open(page, everything);
   expect((await earned(page)).sort()).toEqual(['die-shot', 'dual-arm', 'first', 'full-tree', 'ram', 'sil3']);
-  await expect(page.locator('#badge-count')).toHaveText('6 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('6 of 54');
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 
 test('damaged storage starts afresh, and unknown ids are dropped', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wafer-games.achievements-2', '{"done":["sic","nonsense"],"bonks":"many"}'));
   await open(page);
-  await expect(page.locator('#badge-count')).toHaveText('1 of 35');
+  await expect(page.locator('#badge-count')).toHaveText('1 of 54');
 });
 
 test('buying the second arm earns its achievement', async ({ page }) => {
@@ -383,9 +383,9 @@ test('Practice: kinds of errors, retries and misses', async ({ page }) => {
   await practise(page, [4, 4, 4, 4, 4]);
   expect(await earned(page)).toEqual(['unknown']);
   await practise(page, [0, 1, 2, 3, 4]);
-  expect(await earned(page)).toEqual(['unknown', 'all-errors']);
+  expect(await earned(page)).toEqual(['unknown', 'all-errors', 'dd']);
   await practise(page, [null, null, null, 0]);
-  expect(await earned(page)).toEqual(['unknown', 'all-errors', 'retry']);
+  expect(await earned(page)).toEqual(['unknown', 'all-errors', 'dd', 'retry']);
   await practise(page, Array(9).fill(null));
   expect(await earned(page)).not.toContain('no-repro');
   await practise(page, Array(10).fill(null));
@@ -406,4 +406,64 @@ test('Practice: 100% accuracy, and an error that nobody closes', async ({ page }
   expect(await earned(page)).not.toContain('wont-fix');
   await pass(page, 'practice', 5);
   expect(await earned(page)).toContain('wont-fix');
+});
+
+test('each kind of zombie has a line of its own, hidden until one is bonked', async ({ page }) => {
+  await begin(page);
+  const kinds = [['walker', 'kw'], ['toxic', 'kt'], ['radiated', 'kr'], ['frozen', 'kf'], ['plasma', 'kp'], ['shocked', 'ks'], ['saboteur', 'kx']];
+  for (const [kind, id] of kinds) {
+    expect(await earned(page), id).not.toContain(id);
+    await face(page, 8, 1, { kind });
+    await fire(page, 'killall');
+    expect(await earned(page), kind).toContain(id);
+  }
+});
+
+test('ten bonks within a few seconds', async ({ page }) => {
+  await begin(page);
+  await face(page, 8, 9, { gap: 1 });
+  await fire(page, 'killall');
+  expect(await earned(page)).not.toContain('sv');
+  await face(page, 8, 1);
+  await fire(page, 'killall');
+  expect(await earned(page)).toContain('sv');
+});
+
+test('the last of a queue, with six in front of it', async ({ page }) => {
+  await begin(page, { ram: 0, owned: [] }); // No aim correction, which would steer the wafer into the queue.
+  for (const [ahead, got] of [[5, false], [6, true]] as const) {
+    await page.evaluate(() => delete (window as any).game.zombies.spawn); // The round before has stopped it.
+    await face(page, 3, ahead + 1, { first: 9, gap: 1 });
+    await page.evaluate(() => {
+      const all = (window as any).game.zombies.walking;
+      (window as any).game.zombies.spawn = () => null; // None of the wave's own behind the last one.
+      for (const z of all) z.position.x = 8; // Out of the way of the wafer.
+      all[all.length - 1].position.set(0, 0, -20);
+    });
+    await toss(page, null);
+    expect(await page.evaluate(() => (window as any).game.zombies.walking.length), 'the last one is down').toBe(ahead);
+    if (got) expect(await earned(page)).toContain('bl');
+    else expect(await earned(page)).not.toContain('bl');
+  }
+});
+
+test('wave 15 with nothing bought from the storeroom', async ({ page }) => {
+  await begin(page);
+  await face(page, 14, 0);
+  expect(await earned(page)).not.toContain('td');
+  await face(page, 15, 0);
+  expect(await earned(page)).toContain('td');
+});
+
+test('ten pauses in one run, and the privacy page', async ({ page }) => {
+  await begin(page);
+  await face(page, 1, 0);
+  for (let i = 0; i < 19; i++) await page.keyboard.press('Escape');
+  expect(await earned(page)).not.toContain('su');
+  await page.keyboard.press('Escape');
+  expect(await earned(page)).toContain('su');
+
+  const [tab] = await Promise.all([page.waitForEvent('popup'), page.click('#privacy a')]);
+  await tab.close();
+  expect(await earned(page)).toContain('rh');
 });

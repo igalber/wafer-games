@@ -1,19 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Bays, FAB_WIDTH } from './bays';
+import { $ } from './dom';
 import { makeFab } from './fab';
 import { Tools } from './tools';
 
 /** One of the games. Only one is active at a time; it owns everything under its root. */
-/** Writes on a button which key does the same; it shows on computers. */
-export function markKey(button: HTMLElement, key: string) {
-  const mark = document.createElement('kbd');
-  mark.textContent = key;
-  mark.ariaHidden = 'true';
-  button.append(mark);
-  button.setAttribute('aria-keyshortcuts', key);
-}
-
 export interface Mode {
   readonly root: THREE.Group;
   /** Element with the mode's own HUD. */
@@ -37,7 +29,6 @@ export interface Mode {
   renew?(): void;
 }
 
-export const $ = (id: string) => document.getElementById(id)!;
 /** HUD elements that the modes share. */
 export const shared = { hint: $('hint'), swipe: $('swipe') };
 
@@ -126,10 +117,3 @@ export function readSwipe(path: Sample[], end: Sample) {
 }
 export const powerOf = (speed: number) => THREE.MathUtils.clamp((speed - 0.3) / 3, 0, 1);
 export const TAP_PX = 14;
-
-export function readNumber(key: string) {
-  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
-}
-export function saveNumber(key: string, value: number) {
-  try { localStorage.setItem(key, String(value)); } catch { /* storage may be blocked */ }
-}
