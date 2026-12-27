@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/diagnostics';
 import { onRequestGet as readTotals } from '../../functions/api/totals';
 import { DAY, SITE } from '../../functions/shared';
-import { DAILY, FULL, KEPT, NEW } from '../../functions/upkeep';
+import { DAILY, FULL, KEPT, NEW, stored } from '../../functions/upkeep';
 import { BADGES } from '../../src/badges';
 import { WEB, type WebNode } from '../../src/balance';
 import { RELEASE } from '../../src/world';
@@ -69,6 +69,8 @@ test.describe('the database as it was before', () => {
     // The written rows of the index are taken from the places of the day.
     expect(one("SELECT n FROM limits WHERE name = 'events'")).toBeGreaterThanOrEqual(900 + made.events.length / 4);
     expect(s.storage[0].stored).toBeLessThan(FULL);
+    // Neither those places nor the 900 from earlier in the day are taken off what was found.
+    expect(one("SELECT n FROM limits WHERE name = 'stored'")).toBeGreaterThanOrEqual(made.events.length);
   });
 
   test('erases a player with the first request of all', async () => {
@@ -198,6 +200,114 @@ test('what is stored is measured by the number of events, of players, and by the
   expect(await measured(() => { add(BOB, 1000); sqlite.exec("UPDATE events SET name = 'run'"); })).toBe(2002);
   expect(await measured(() => { for (let i = 10; i < 109; i++) add(id(i), 1); })).toBe(1200);
   expect(await measured(() => { add(BOB, 1000); sqlite.exec(`UPDATE events SET data = '"${'—'.repeat(500)}"'`); })).toBeGreaterThan(4000);
+});
+
+/** What there really is, in units, worked out here and not by the database. */
+const truth = () => {
+  const events = sqlite.prepare('SELECT name, octet_length(data) AS size FROM events').all() as { name: string; size: number }[];
+  const players = sqlite.prepare('SELECT octet_length(badges) + octet_length(upgrades) AS size FROM players').all() as { size: number }[];
+  const units = events.reduce((n, e) => n + (['run', 'lot', 'share', 'error'].includes(e.name) ? 2 : 1), 0);
+  const bytes = events.reduce((n, e) => n + e.size + 190, 0) + players.reduce((n, p) => n + p.size + 200, 0);
+  return Math.max(units, players.length * 12, Math.floor(bytes / 400));
+};
+
+test('the count of what is stored is right on every day, and never below what there is', async () => {
+  const wrong: string[] = [], batch = DB.batch;
+  let measured = 0, checking = false;
+  const kept = () => one("SELECT n FROM limits WHERE name = 'stored' ORDER BY day DESC LIMIT 1") as number;
+  const check = async (when: string) => {
+    if (checking) return;
+    checking = true;
+    const real = truth(), rows = count('limits', "name = 'stored'"), total = Number((await stored(DB)).stored);
+    if (rows && kept() < 0) wrong.push(`${when}: ${kept()} is negative`);
+    if (rows && total < real) wrong.push(`${when}: ${total} for ${real}`);
+    if (rows > measured) {
+      measured = rows;
+      // Just found, by the first request of the day, which has not stored its own event yet.
+      if (kept() !== real || total !== real) wrong.push(`${when}: found ${kept()}, which counts as ${total}, for ${real}`);
+    }
+    checking = false;
+  };
+  let day = 0;
+  DB.batch = async (all: any[]) => {
+    const results = await batch(all);
+    await check(`day ${day}`);
+    return results;
+  };
+  /** Many events that were accepted today. */
+  const accept = (player: string, n: number, at?: number) => {
+    const fresh = 1 - count('players', `id = '${player}'`);
+    add(player, n, at);
+    for (const [name, places] of [['events', n], ['players', fresh]]) sqlite.exec(`INSERT INTO limits VALUES ('${name}', ${Math.floor(Date.now() / DAY)}, ${places}) ON CONFLICT DO UPDATE SET n = n + excluded.n`);
+  };
+  const midnight = () => {
+    day++;
+    nextDay();
+    sqlite.exec(`UPDATE events SET at = at - ${DAY}; UPDATE players SET first = first - ${DAY}, last = last - ${DAY}`);
+  };
+
+  await send(ANN);
+  accept(BOB, 5000);
+  await send(CAT, 'run', { wave: 3 });
+  midnight();
+  await send(ANN);
+  accept(CAT, 300);
+  await erase(BOB); // More than a day may delete at once: the next upkeep has the rest, and pays with places of its day.
+  expect(count('events', `player = '${BOB}'`)).toBeGreaterThan(1000);
+  midnight();
+  await send(ANN);
+  expect(count('events', `player = '${BOB}'`)).toBe(0);
+  for (let i = 10; i < 40; i++) await send(id(i), 'error', { message: '—'.repeat(200), stack: '—'.repeat(300) });
+  midnight();
+  await erase(id(10)); // The first request of a day may be one of these too.
+  await send(id(11), 'lot');
+  midnight();
+  midnight(); // A day without anyone.
+  await send(ANN);
+  sqlite.exec(`UPDATE events SET at = at - ${KEPT * DAY} WHERE rowid IN (SELECT rowid FROM events ORDER BY rowid LIMIT 200)`);
+  midnight();
+  const before = count('events');
+  await send(ANN);
+  expect(count('events')).toBeLessThan(before - 100);
+  midnight();
+  await send(ANN);
+  await check('the end');
+  expect(wrong).toEqual([]);
+  expect(measured).toBe(7);
+});
+
+test('an event that was accepted but is not stored yet is not forgotten by the upkeep', async () => {
+  await send(ANN);
+  nextDay();
+  sqlite.exec(`UPDATE events SET at = at - ${DAY}; UPDATE players SET first = first - ${DAY}, last = last - ${DAY}`);
+  const batch = DB.batch, holds: { sql: string; reached: () => void; go: Promise<void> }[] = [];
+  /** Stops whoever comes to this statement first, until it is let go. */
+  const hold = (sql: string) => {
+    let reached!: () => void, release!: () => void;
+    const there = new Promise<void>((done) => { reached = done; }), go = new Promise<void>((done) => { release = done; });
+    holds.push({ sql, reached, go });
+    return { there, release };
+  };
+  DB.batch = async (all: { sql: string }[]) => {
+    const at = holds.findIndex((h) => all.some((s) => s.sql.includes(h.sql)));
+    if (at >= 0) {
+      const [held] = holds.splice(at, 1);
+      held.reached();
+      await held.go;
+    }
+    return batch(all);
+  };
+  const upkeep = hold("SELECT 'stored'"), first = send(ANN);
+  await upkeep.there;
+  const storing = hold('INSERT INTO events'), other = send(BOB);
+  await storing.there; // Its places are taken.
+  upkeep.release();
+  expect(await first).toBe(204);
+  storing.release();
+  expect(await other).toBe(204);
+  expect(truth()).toBe(24);
+  // What was there, and 12 each for the event of the one, and the player and the event of the other.
+  expect((await stored(DB)).stored).toBe(12 + 3 * 12);
 });
 
 test('it cannot grow beyond its room within a day, or when the upkeep fails', async () => {

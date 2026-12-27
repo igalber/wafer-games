@@ -38,11 +38,14 @@ export const addUp = (db: Database, at: number) => db.prepare(`INSERT INTO total
 /** The number for a new event: above all that were ever counted, as SQLite alone would give those of the last events out again once they are deleted. */
 export const NEXT = '1 + MAX(COALESCE((SELECT MAX(rowid) FROM events), 0), COALESCE((SELECT upto FROM totals), 0))';
 
+/** Places taken on those days. */
+const places = (days: string) => `COALESCE((SELECT SUM(n) FROM limits WHERE name IN ('events', 'players') AND limits.day ${days}), 0)`;
 /** Units of what was accepted on those days, at most. */
-const accepted = (days: string) => `${NEWEST} * COALESCE((SELECT SUM(n) FROM limits WHERE name IN ('events', 'players') AND limits.day ${days}), 0)`;
-/** How much is stored, at most: what the last upkeep found, and all that was accepted since. */
+const accepted = (days: string) => `${NEWEST} * ${places(days)}`;
+/** How much is stored, at most: what the last upkeep found, and all that was accepted since. `limits` has what it found as `stored`, never below 0, and as `measured` how many places of that day are for what was already in it. */
 const STORED = `WITH last AS (SELECT day, n FROM limits WHERE name = 'stored' ORDER BY day DESC LIMIT 1), since AS (SELECT COALESCE((SELECT day FROM last), 0) AS day)
-  SELECT day, COALESCE((SELECT n FROM last), 0) + ${accepted('>= since.day')} AS stored FROM since`;
+  SELECT day, COALESCE((SELECT n FROM last), 0) + ${accepted('>= since.day')}
+    - ${NEWEST} * COALESCE((SELECT n FROM limits WHERE name = 'measured' AND limits.day = since.day), 0) AS stored FROM since`;
 export async function stored(db: Database) {
   const [{ results: [now] }] = await run(db, [db.prepare(STORED)]);
   return now as { day: number; stored: number };
@@ -62,11 +65,11 @@ const QUEUE = `SELECT id FROM players WHERE erased IS NOT NULL ORDER BY erased L
 /** Deletes what is due, as much as one day may, and measures what is left. */
 async function upkeep(db: Database, now: number) {
   const today = Math.floor(now / DAY), old = (today - KEPT) * DAY;
-  await addIndex(db);
+  const indexing = await addIndex(db);
   const oldest = `SELECT rowid FROM events ORDER BY rowid LIMIT ${OLD[0]}`;
   const [{ results: [due] }] = await run(db, [db.prepare(`SELECT (SELECT COUNT(*) FROM (${QUEUE})) + (SELECT COUNT(*) FROM (SELECT 1 FROM events WHERE player IN (${QUEUE}) LIMIT ${WAITING[0]}))
     + (SELECT COUNT(*) FROM events WHERE rowid IN (${oldest}) AND at < ?1) + (SELECT COUNT(*) FROM (SELECT 1 FROM players WHERE last < ?1 LIMIT ${OLD[1]})) AS n`).bind(old)]);
-  const may = !due.n || await takePlace(db, 'events', DAILY, Math.ceil(Number(due.n) / 2));
+  const deleting = Math.ceil(Number(due.n) / 2), may = !due.n || await takePlace(db, 'events', DAILY, deleting);
   await run(db, [
     addUp(db, 0),
     ...(due.n && may ? [
@@ -76,20 +79,29 @@ async function upkeep(db: Database, now: number) {
       // Only when their events are gone.
       db.prepare(`DELETE FROM players WHERE id IN (SELECT id FROM players WHERE last < ?1 LIMIT ${OLD[1]}) AND NOT EXISTS (SELECT 1 FROM (SELECT at FROM events ORDER BY rowid LIMIT 1) WHERE at < ?1)`).bind(old),
     ] : []),
-    // The bytes are those of the texts, and about what a row and its index need besides. What was accepted today is in it already, and `stored` adds it.
-    db.prepare(`INSERT INTO limits (name, day, n) SELECT 'stored', ?1, MAX(units, players * ${PLAYER}, (texts + 190 * events + lists + 200 * players) / ${BYTES}) - ${accepted('= ?1')} FROM
-      (SELECT COUNT(*) AS events, COALESCE(SUM(IIF(name IN ('run', 'lot', 'share', 'error'), 2, 1)), 0) AS units, COALESCE(SUM(octet_length(data)), 0) AS texts FROM events),
-      (SELECT COUNT(*) AS players, COALESCE(SUM(octet_length(badges) + octet_length(upgrades)), 0) AS lists FROM players) WHERE true ON CONFLICT DO NOTHING`).bind(today),
+    // The bytes are those of the texts, and about what a row and its index need besides.
+    // `measured` are the places of today that `stored` must not add again: those taken by this upkeep, and those of today's events and players that are there. A request that has its places but has not stored its event yet is not among them, so it still counts.
+    db.prepare(`WITH found AS MATERIALIZED (SELECT * FROM
+      (SELECT COUNT(*) AS events, COALESCE(SUM(IIF(name IN ('run', 'lot', 'share', 'error'), 2, 1)), 0) AS units, COALESCE(SUM(octet_length(data)), 0) AS texts, COALESCE(SUM(at >= ?2), 0) AS sent FROM events),
+      (SELECT COUNT(*) AS players, COALESCE(SUM(octet_length(badges) + octet_length(upgrades)), 0) AS lists, COALESCE(SUM(first >= ?2), 0) AS came FROM players))
+      INSERT INTO limits (name, day, n)
+      SELECT 'stored', ?1, MAX(units, players * ${PLAYER}, (texts + 190 * events + lists + 200 * players) / ${BYTES}) FROM found UNION ALL
+      SELECT 'measured', ?1, MIN(?3 + sent + came, ${places('= ?1')}) FROM found WHERE true ON CONFLICT DO NOTHING`).bind(today, today * DAY, indexing + (due.n && may ? deleting : 0)),
   ]);
 }
 
-/** The index of the events: by player, to erase one without reading all events, and then by day, for the statistics. For a table with events in it, it costs a written row each, so it takes their places. Until it is there, everything works without it. */
+/** The index of the events: by player, to erase one without reading all events, and then by day, for the statistics. For a table with events in it, it costs a written row each, so it takes their places, and returns how many. Until it is there, everything works without it. */
 async function addIndex(db: Database) {
   const [there] = await run(db, [db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'events_player'")]);
-  if (there.results.length) return;
+  if (there.results.length) return 0;
   const [{ results: [{ n }] }] = await run(db, [db.prepare('SELECT COUNT(*) AS n FROM events')]);
-  if (n && !await takePlace(db, 'events', DAILY, Math.ceil(Number(n) / 4))) console.error('upkeep: too many events for an index today', n);
-  else await run(db, [db.prepare(`CREATE INDEX IF NOT EXISTS events_player ON events (player, at / ${DAY})`)]);
+  const cost = Math.ceil(Number(n) / 4);
+  if (cost && !await takePlace(db, 'events', DAILY, cost)) {
+    console.error('upkeep: too many events for an index today', n);
+    return 0;
+  }
+  await run(db, [db.prepare(`CREATE INDEX IF NOT EXISTS events_player ON events (player, at / ${DAY})`)]);
+  return cost;
 }
 
 /** Erases a player: always gone from the statistics at once, and deleted at once too as long as the day has rows left for that. What remains is deleted by the next upkeeps, those who have waited longest first. An unknown player costs one read row. */
