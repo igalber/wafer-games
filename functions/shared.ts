@@ -1,5 +1,7 @@
 /* What the functions in api/ share. It handles no address itself, as it exports no onRequest. */
 
+import { type BoardMode, type Entry, possible, quickest, RELEASE } from '../src/world';
+
 /** The address of the game, as in `og:url`. Every deployment and preview stays online under an address of its own; those must not store or publish anything. */
 export const SITE = 'https://wafer-games.pages.dev';
 /** Keeps out other sites and other deployments, but not scripts, which can send any Origin. */
@@ -27,22 +29,64 @@ const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA
 /** Whether the request has the owner's key. Compares hashes, so that the time it takes tells nothing about the key. */
 export const isOwner = async (request: Request, key: string) => await hash(request.headers.get('Authorization') ?? '') === await hash(`Bearer ${key}`);
 
-/* ---------- Tickets ---------- */
+/* ---------- Tickets and receipts ---------- */
+
+const signingKey = (secret: string, use: 'sign' | 'verify') => crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
+/** A signature that only this server can make, as 64 hexadecimal digits. */
+async function sign(secret: string, text: string) {
+  const signature = await crypto.subtle.sign('HMAC', await signingKey(secret, 'sign'), new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function signed(secret: string, text: string, signature: string) {
+  const bytes = Uint8Array.from(signature.match(/../g)!, (h) => parseInt(h, 16));
+  return crypto.subtle.verify('HMAC', await signingKey(secret, 'verify'), bytes, new TextEncoder().encode(text));
+}
 
 /** What a ticket is good for: one mode, and one player of the World board. */
-const about = (mode: string, player: string, at: number) => new TextEncoder().encode(`${mode} ${player} ${at}`);
-const ticketKey = (secret: string, use: 'sign' | 'verify') => crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [use]);
+const about = (mode: string, player: string, at: number) => `${mode} ${player} ${at}`;
 /** `at`, and a signature that only this server can make. Nothing is stored. */
 export async function makeTicket(secret: string, mode: string, player: string, at: number) {
-  const signature = await crypto.subtle.sign('HMAC', await ticketKey(secret, 'sign'), about(mode, player, at));
-  return `${at}.${Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  return `${at}.${await sign(secret, about(mode, player, at))}`;
 }
 /** When the ticket was given out, or null if it was not, or for something else. */
 export async function readTicket(secret: string, mode: string, player: string, ticket: unknown) {
   const [, time, signature] = /^(\d{13})\.([0-9a-f]{64})$/.exec(typeof ticket === 'string' ? ticket : '') ?? [];
   if (!time) return null;
-  const bytes = Uint8Array.from(signature.match(/../g)!, (h) => parseInt(h, 16));
-  return await crypto.subtle.verify('HMAC', await ticketKey(secret, 'verify'), bytes, about(mode, player, Number(time))) ? Number(time) : null;
+  return await signed(secret, about(mode, player, Number(time)), signature) ? Number(time) : null;
+}
+
+/** A result that the server has accepted. began: when, in ms, or 0 if that is not known; seconds: how long after that it arrived, null without a ticket; unproven: from before there were tickets for everyone. */
+export interface Accepted { mode: BoardMode; entry: Entry; node: number; began: number; seconds: number | null; unproven: boolean }
+/** How long a ticket is good for, in ms: a long run with pauses, or a result that could not be sent at once. */
+const VALID = 2 * DAY;
+/** What a ticket may have been late, in ms, because of a slow connection. */
+const SLACK = 10_000;
+/** Checks a result that comes with a ticket; returns why it is refused, if it is. */
+export async function acceptResult(secret: string, player: string, { mode, entry, ticket }: { mode: BoardMode; entry: unknown; ticket: unknown }): Promise<Accepted | string> {
+  const now = Date.now();
+  if (!possible(mode, entry)) return 'not possible';
+  const began = await readTicket(secret, mode, player, ticket);
+  if (began === null || now - began > VALID) return 'ticket';
+  if (now - began + SLACK < quickest(mode, entry) * 1000) return 'too fast';
+  return { mode, entry, node: 0, began, seconds: Math.max(0, Math.round((now - began) / 1000)), unproven: false };
+}
+
+/** How long a receipt is good for, in ms. */
+const RECEIPT_VALID = 365 * DAY;
+/** Starts with a word that is no mode, so that no ticket can pass for a receipt. */
+const receiptOf = (player: string, payload: string) => `receipt ${player} ${payload}`;
+/** A signed text that says what a player has reached, for the day when the player joins the World board. Nothing is stored. */
+export async function makeReceipt(secret: string, player: string, { mode, entry, node, began, seconds, unproven }: Accepted) {
+  const payload = JSON.stringify([mode, entry, node, began, seconds, unproven, Date.now(), RELEASE]);
+  return `${payload}.${await sign(secret, receiptOf(player, payload))}`;
+}
+/** What the receipt says, or null if it was not given out by this server, or to someone else, or too long ago, or for the Zombie attack of another release. */
+export async function readReceipt(secret: string, player: string, receipt: unknown): Promise<Accepted | null> {
+  const [, payload, signature] = /^(\[.{1,200}\])\.([0-9a-f]{64})$/.exec(typeof receipt === 'string' ? receipt : '') ?? [];
+  if (!payload || !await signed(secret, receiptOf(player, payload), signature)) return null;
+  const [mode, entry, node, began, seconds, unproven, given, release] = JSON.parse(payload);
+  if (Date.now() - given > RECEIPT_VALID || (mode !== 'olympics' && release !== RELEASE)) return null;
+  return { mode, entry, node, began, seconds, unproven };
 }
 
 /* ---------- The D1 database ---------- */
@@ -70,13 +114,16 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, version INTEGER, day INTEGER, data TEXT) WITHOUT ROWID',
   // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner, early is 1 or 2 for those who had come far in the first release.
   'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER, early INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
-  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score, the seconds of a night, or the metres; wave the wave of a score, and the zombies bonked in a night. seconds is how long after its ticket it arrived, null for those from before that was kept.
-  'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, seconds INTEGER, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
+  // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score, the seconds of a night, or the metres; wave the wave of a score, and the zombies bonked in a night. seconds is how long after its ticket it arrived, null for those without one or from before that was kept.
+  // node is the technology node it was reached on, by its place in the list; so far there is only 0. unproven is 1 for a result from before there were tickets for everyone.
+  // invalid is a value that the owner has struck out, or 0: the row is not shown while it holds that value, and what has replaced it still remembers it, so that it cannot come back.
+  'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, seconds INTEGER, node INTEGER NOT NULL DEFAULT 0, unproven INTEGER NOT NULL DEFAULT 0, invalid REAL NOT NULL DEFAULT 0, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',
 ];
 
 /** Columns that a table got later than the first players. */
-const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN erased INTEGER', 'ALTER TABLE board ADD COLUMN seconds INTEGER'];
+const ADDED = ['ALTER TABLE board_players ADD COLUMN early INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN release INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE players ADD COLUMN erased INTEGER', 'ALTER TABLE board ADD COLUMN seconds INTEGER',
+  'ALTER TABLE board ADD COLUMN node INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE board ADD COLUMN unproven INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE board ADD COLUMN invalid REAL NOT NULL DEFAULT 0'];
 
 /** Runs the statements, and creates the tables first if they are not there yet, or adds the columns that are missing. */
 export async function run(db: Database, statements: Statement[]) {

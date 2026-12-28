@@ -41,6 +41,8 @@ export const SAVED = {
   freshStart: { name: 'wafer-games.fresh-start', reset: false, erase: true, sync: [] },
   /** What the World board has been told, and the results that wait for it. After a reset the lines there are erased with the key in it. */
   board: { name: 'wafer-games.board-2', reset: false, erase: true, sync: [] },
+  /** The key of this browser for the World board before the player has joined it, and the results that the server has signed for it; see board.ts. Reset progress erases them with the results. Not synced: a device that gets the key of another one moves its results there. */
+  boardOwn: { name: 'wafer-games.board-own', reset: true, erase: true, sync: [] },
   /** The random id for the statistics. */
   player: { name: 'wafer-games.player', reset: false, erase: true, sync: [] },
   /** There while the player has the statistics off, and that must outlast everything. */

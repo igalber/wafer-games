@@ -23,6 +23,19 @@ const DAY = 86_400_000;
 /** Weeks start on Monday, 0:00 UTC, for everyone. The number 0 stands for all time. */
 export const weekOf = (at: number) => Math.floor((Math.floor(at / DAY) + 3) / 7);
 
+/** The release from which on every run, night and lot has a ticket, whether the player is on the board or not. A few days late on purpose: each browser hands its old results in once, at its first start after the release, so that being late lets nothing new in, but being early would lose what was played in between.
+    Results from before it are taken without one, once for each browser and marked as `unproven`, but only until `OLD_UNTIL`. */
+export const TICKETS_SINCE = Date.parse('2027-01-02T00:00Z');
+export const OLD_UNTIL = TICKETS_SINCE + 30 * DAY;
+
+/** A result, and when it was begun. */
+export type Dated = { entry: Entry; at: number };
+/** Of these results the best of all time and the best of the week of `now`, which may be the same one. Of two that are as good, the first. */
+export function keepers<T extends Dated>(mode: BoardMode, all: T[], now: number): T[] {
+  const best = (list: T[]) => list.slice(1).reduce((a, b) => (beats(mode, b.entry, a.entry) ? b : a), list[0]);
+  return [...new Set([best(all), best(all.filter((r) => weekOf(r.at) === weekOf(now)))])].filter((r) => r !== undefined);
+}
+
 /** The farthest throw with every upgrade is 89 m. */
 const FARTHEST = 95;
 const LAST_WAVE = 100;

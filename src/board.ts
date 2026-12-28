@@ -3,13 +3,15 @@ import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
 import { newKey } from './save';
 import { progress } from './progress';
+import { scores } from './scores';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
 import { follow, keep, look, SAVED } from './storage';
-import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Entry, type Row, RELEASE, weekOf } from './world';
+import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated, type Entry, keepers, OLD_UNTIL, possible, type Row, RELEASE, TICKETS_SINCE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
-   A player joins it by entering a name, which the options say next to the name, or here. Nothing is sent before that.
+   A player joins it by entering a name, which the options say next to the name, or here. Nothing is on it before that, and nothing is stored on the server.
+   But every run, night and lot has a ticket, and the server signs a receipt for the best ones of whoever is not on the board. The browser keeps those (`Own`), and joining sends them.
    Leaving, in the options or here, erases the player's lines there; so does starting over. When the sync brings the lines of another device, those of this one are added to them.
    The game never waits for this: what could not be sent now goes the next time. */
 
@@ -42,6 +44,46 @@ function remember(next: Partial<Told>) {
   keep(KEY, last);
 }
 
+/** What the server has signed for a player who is not on the board, or not yet; see functions/api/receipt.ts. */
+type Receipt = Dated & { receipt: string; unproven: boolean };
+/** Of this browser alone. Another item than `Told`, as an old version in another tab would drop what it does not know. */
+type Own = {
+  /** Becomes `settings.board` when the player joins, so that the tickets and receipts made for it stay good. */
+  key: string;
+  /** Whether it has become that. After leaving, there is a new one. */
+  joined: boolean;
+  /** The best of all time and of this week. */
+  receipts: Partial<Record<BoardMode, Receipt[]>>;
+  /** Results that wait for their receipt until the run or lot is over. */
+  waiting: Partial<Record<BoardMode, Played>>;
+  /** Whether the results from before there were tickets for everyone have been handed in, once and for all. */
+  handed: boolean;
+};
+const newOwn = (key: string, joined: boolean, handed: boolean): Own => ({ key, joined, receipts: {}, waiting: {}, handed });
+let mine = newOwn('', false, false);
+function saveOwn(next: Partial<Own>) {
+  mine = { ...mine, ...next };
+  keep(SAVED.boardOwn.name, mine);
+}
+/** Read again each time, as `told`. Makes the key at the first call, and another one after the player has left. */
+function own() {
+  refreshSettings(); // Another tab may have joined with this key.
+  look(SAVED.boardOwn.name, ({ key, joined, receipts, waiting, handed }) => {
+    mine = { key: typeof key === 'string' ? key : '', joined: joined === true, receipts: Object(receipts), waiting: Object(waiting), handed: handed === true };
+  });
+  if (settings.board ? !mine.joined && mine.key === settings.board : mine.joined || !mine.key) {
+    if (settings.board) saveOwn({ joined: true });
+    else saveOwn(newOwn(newKey(), false, mine.handed));
+  }
+  return mine;
+}
+/** Forgets the results of this browser that are not on the board, those from before the tickets too. The next ones collect again. */
+export function dropReceipts() {
+  saveOwn(newOwn(settings.board || newKey(), !!settings.board, true));
+}
+/** The key that tickets are for. */
+const keyNow = () => settings.board || own().key;
+
 async function send(method: 'POST' | 'DELETE', body: object, to = 'board') {
   // This page would still know the old key, and nobody could erase what is sent with it now.
   if (!follow()) throw new Error('board: all was deleted in another tab');
@@ -51,10 +93,11 @@ async function send(method: 'POST' | 'DELETE', body: object, to = 'board') {
 
 /* ---------- Tickets ---------- */
 
-/** The ticket of what is being played now: signed by the server, with the time when it was asked for. Only results with one are accepted, so those from before joining are not. */
+/** The ticket of what is being played now: signed by the server, with the time when it was asked for. Only results with one are accepted. */
 const tickets: Partial<Record<BoardMode, { key: string; ticket: Promise<string | null> }>> = {};
 const UNREACHED = 'The World board could not be reached, so this result does not count there.';
-const JOINED_LATER = 'You joined the World board after this began, so it does not count there. The next one will.';
+const UNSIGNED = 'The World board could not be reached, so this result cannot count there if you join.';
+const LEFT = 'You left the World board after this began, so it does not count there. The next one will.';
 const REFUSED = 'The World board did not accept this result.';
 const LATER = 'Not on the World board yet. The game will try again.';
 /** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, and why a result is lost for the board. */
@@ -66,8 +109,9 @@ export function begin(mode: BoardMode, fresh: boolean) {
     now[mode] = { without: '', lost: '' };
   }
   refreshSettings();
-  const key = settings.board;
-  if (!key || progress.cheating || tickets[mode]?.key === key) return;
+  if (progress.cheating) return;
+  const key = keyNow();
+  if (tickets[mode]?.key === key) return;
   const mine = tickets[mode] = { key, ticket: send('POST', { key, mode }, 'ticket').then(async (answer) => {
     const { ticket } = answer.ok ? await answer.json() : {};
     return typeof ticket === 'string' ? ticket : null;
@@ -79,38 +123,112 @@ export function begin(mode: BoardMode, fresh: boolean) {
   });
 }
 let storing = Promise.resolve();
-/** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has. */
+/** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has, or what there is a receipt for. */
 export function record(mode: BoardMode, entry: Entry) {
   const mine = tickets[mode], state = now[mode];
   refreshSettings();
-  if (!settings.board || progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
+  if (progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
   const better = (at: number) => {
+    if (!settings.board) {
+      const { receipts, waiting } = own(), result = { entry, at };
+      return beats(mode, entry, waiting[mode]?.entry ?? [0]) && keepers(mode, [...receipts[mode] ?? [], result], Date.now()).includes(result);
+    }
     const { sent, waiting } = told(), [week, ...before] = sent[mode] ?? [0, 0];
     return (week !== weekOf(at) || beats(mode, entry, before)) && beats(mode, entry, waiting[mode]?.entry ?? [0]);
   };
   storing = storing.then(async () => {
-    const ticket = await mine?.ticket, key = settings.board;
-    if (!key) return;
+    const ticket = await mine?.ticket, key = keyNow();
     if (!ticket || mine?.key !== key) {
-      if (better(Date.now())) state.lost = !ticket && (mine?.key ?? state.without) === key ? UNREACHED : JOINED_LATER;
+      if (better(Date.now())) state.lost = ticket || (mine?.key ?? state.without) !== key ? LEFT : settings.board ? UNREACHED : UNSIGNED;
       return;
     }
-    if (told().key !== key) await forget();
+    if (!settings.board) {
+      if (better(parseInt(ticket))) saveOwn({ waiting: { ...own().waiting, [mode]: { ticket, entry } } });
+      return;
+    }
+    await tidy();
     if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry } } });
   }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
 }
-/** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there. */
+/** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there, or cannot be added later. Whoever has opted out is not told. */
 export async function reportResult(mode: BoardMode, place: HTMLElement) {
   const state = now[mode];
   place.textContent = '';
   await updateBoard();
-  if (state !== now[mode] || !settings.board || progress.cheating) return;
-  place.textContent = state.lost || (told().waiting[mode] ? LATER : '');
+  if (state !== now[mode] || progress.cheating || (!settings.board && boardChosen())) return;
+  place.textContent = state.lost || (settings.board && told().waiting[mode] ? LATER : '');
+}
+
+/* ---------- Receipts ---------- */
+
+/** Asks for the receipt of a result, and keeps it if it is one of the best. Returns whether it was given; fails if the server could not be asked. */
+async function sign(mode: BoardMode, result: { entry: Entry } & ({ ticket: string } | { at: number })) {
+  const { key } = own(), answer = await send('POST', { key, mode, ...result }, 'receipt');
+  if (!answer.ok && answer.status !== 400) throw new Error(`receipt ${answer.status}`);
+  if (!answer.ok) return false;
+  const { receipt } = await answer.json(), { key: still, receipts } = own();
+  if (typeof receipt !== 'string') throw new Error('receipt: none');
+  const unproven = 'at' in result, at = unproven ? result.at : parseInt(result.ticket);
+  if (still === key) saveOwn({ receipts: { ...receipts, [mode]: keepers(mode, [...receipts[mode] ?? [], { receipt, entry: result.entry, at, unproven }], Date.now()) } });
+  return true;
+}
+/** Exchanges the tickets of what has been played for receipts. There is one try, as the time that it took counts too. */
+async function signWaiting() {
+  for (const mode of BOARDS) {
+    const played = own().waiting[mode], state = now[mode];
+    if (!played) continue;
+    try {
+      if (!await sign(mode, played)) state.lost = REFUSED;
+    } catch { state.lost = UNSIGNED; }
+    const { [mode]: left, ...waiting } = own().waiting;
+    if (left?.ticket === played.ticket && left.entry[0] === played.entry[0]) saveOwn({ waiting });
+  }
+}
+/** Once in each browser: hands in the best results from before the release with tickets for everyone. They get receipts too, marked as unproven. What could not be sent is tried again. */
+async function handIn() {
+  if (own().handed) return;
+  if (Date.now() < OLD_UNTIL) {
+    const { runs, nights, throws } = scores.rows, { key } = own(), { sent } = told();
+    const all: Record<BoardMode, Dated[]> = {
+      defense: runs.map(([at, score, wave, kills]) => ({ at, entry: [score, wave, kills] })),
+      night: (nights ?? []).map(([at, ...entry]) => ({ at, entry })),
+      olympics: throws.map(([at, metres]) => ({ at, entry: [metres] })),
+    };
+    for (const mode of BOARDS) {
+      const old = keepers(mode, all[mode].filter((r) => r.at < TICKETS_SINCE && possible(mode, r.entry)), Date.now());
+      for (const { at, entry } of old) {
+        // What is on the board already need not go there again. What was sent in an earlier week says nothing about this one.
+        const [week, ...before] = sent[mode] ?? [0, 0], there = !!settings.board && !beats(mode, entry, before) && (week === weekOf(Date.now()) || weekOf(at) < weekOf(Date.now()));
+        if (!there) await sign(mode, { at, entry });
+      }
+    }
+    if (own().key !== key) return;
+  }
+  saveOwn({ handed: true });
+}
+/** Puts what there are receipts for on the board, under the key that they were made for. Returns whether one was accepted. */
+async function sendReceipts() {
+  const { key } = own(), week = weekOf(Date.now());
+  let any = false;
+  for (const mode of BOARDS) for (const r of keepers(mode, own().receipts[mode] ?? [], Date.now())) {
+    const taken = await post(key, { receipt: r.receipt });
+    refreshSettings();
+    const { key: still, receipts } = own();
+    if (still !== key) return any;
+    saveOwn({ receipts: { ...receipts, [mode]: (receipts[mode] ?? []).filter((o) => o.receipt !== r.receipt) } });
+    if (!taken) continue;
+    any = true;
+    award('er');
+    // Not one from before the tickets: the owner may take it off, and then a lower one has to get through. Nor one of an earlier week, as only this week's keeps others from being sent.
+    const { key: known, sent } = told(), [sentIn, ...before] = sent[mode] ?? [0, 0];
+    if (known === key && !r.unproven && weekOf(r.at) === week && (sentIn !== week || beats(mode, r.entry, before))) remember({ sent: { ...sent, [mode]: [week, ...r.entry] } });
+  }
+  return any;
 }
 
 const earlyAs = () => (achievements.earned.includes('cog') ? 2 : achievements.earned.includes('early') ? 1 : 0);
 /** Sends a result, or only the name, the flag and the badge; returns whether it was accepted. */
-async function post(key: string, result: { mode: BoardMode } & Played | null) {
+async function post(key: string, result: { mode: BoardMode } & Played | { receipt: string } | null) {
   const { name, country } = settings, answer = await send('POST', { key, name, country, early: earlyAs(), result: result && { ...result, release: RELEASE } });
   // 400: it will not be accepted the next time either.
   if (!answer.ok && answer.status !== 400) throw new Error(`board ${answer.status}`);
@@ -130,17 +248,31 @@ async function forget() {
     const played = told().waiting[mode];
     if (played) await post(key, { mode, ...played });
   }
+  if (moving() && own().key === key) await sendReceipts();
   const into = moving() ? told().into : '';
   const answer = await send('DELETE', into ? { key, into } : { key });
   if (!answer.ok) throw new Error(`board ${answer.status}`);
   // Knows the new key at once, so that its lines are erased if the player has left meanwhile.
   if (told().key === key) remember(nothing(into));
 }
+/** Erases or moves what is under another key than the one that counts now. The sync may have brought that from another device: then the results of this browser go there too. */
+async function tidy() {
+  const key = settings.board;
+  if (told().key !== key) await forget();
+  if (!key || own().key === key) return;
+  if (Object.values(own().receipts).some((list) => list.length)) {
+    remember({ ...nothing(own().key), into: key });
+    await forget();
+  }
+  if (settings.board === key) saveOwn(newOwn(key, true, own().handed));
+}
 async function level() {
   await storing;
   refreshSettings(); // Whoever has left in another tab is not put back.
+  await signWaiting();
+  await tidy();
+  await handIn().catch(() => {}); // It has 30 days for it.
   const { board: key, name, country } = settings;
-  if (told().key !== key) await forget();
   if (!key) return;
   // The month, so that the server hears once a month from those who still play, and keeps them.
   const profile = JSON.stringify([name, country, new Date().toISOString().slice(0, 7), earlyAs()]);
@@ -160,13 +292,19 @@ async function level() {
     if (waiting[mode]?.ticket === played.ticket && waiting[mode].entry[0] === played.entry[0]) delete waiting[mode];
     remember({ waiting, ...(taken && { sent: { ...sent, [mode]: [weekOf(parseInt(played.ticket)), ...played.entry] } }) });
   }
-  if (told().profile === profile) return;
+  if (own().key === key && await sendReceipts() && settings.board === key) remember({ profile }); // The name went along.
+  if (settings.board !== key || told().profile === profile) return;
   await post(key, null);
   if (settings.board === key) remember({ profile });
 }
 /** Puts the player on the board, or takes them off it; returns whether the server knows. */
 export function setBoard(on: boolean) {
-  if (on !== !!settings.board || !boardChosen()) change('board', on ? newKey() : '');
+  refreshSettings();
+  if (on && !(settings.board && boardChosen())) change('board', keyNow());
+  else if (!on && (settings.board || !boardChosen())) {
+    change('board', '');
+    dropReceipts();
+  }
   return updateBoard();
 }
 let onChoice = () => {};
@@ -180,7 +318,7 @@ export function chooseBoard(on: boolean) {
 }
 /** A name that was entered puts the player on the board, but not one who has left it. */
 export function joinByName() {
-  if (settings.name && !boardChosen()) change('board', newKey());
+  if (settings.name && !boardChosen()) change('board', own().key);
 }
 /** What the switch shows. Also on for those without a name who have not opted out, as a name will put them on the board. */
 export const onBoard = () => !!settings.board || (!settings.name && !boardChosen());
@@ -300,5 +438,5 @@ async function press(button: HTMLButtonElement, on: boolean, done: string, faile
   button.disabled = false;
   await load();
 }
-join.addEventListener('click', () => void press(join, true, 'You have joined. Your next runs and throws count.', 'Not sent yet. The game tries again after your next run.'));
+join.addEventListener('click', () => void press(join, true, 'You have joined. Your best results so far are included.', 'Not sent yet. The game tries again after your next run.'));
 leave.addEventListener('click', () => void press(leave, false, 'You have left, and your results are erased from the board.', 'Your results could not be erased yet. The game tries again the next time it is opened.'));
