@@ -9,8 +9,8 @@ export interface Item { name: `wafer-games.${string}`; reset: boolean; erase: bo
 
 /** Everything that is saved. Whatever is added here must be described in privacy.html if it is about the player; the tests check the other places (tests/unit/storage.test.ts and tests/browser/sync.spec.ts). */
 export const SAVED = {
-  /** RAM, the ids of the unlocked upgrades, and what was bought for the storeroom. With a sync link also how much of the RAM is from the other devices, which each device keeps for itself; see `Others` in progress.ts. */
-  progress: { name: 'wafer-games.progress-2', reset: true, erase: true, sync: ['devices', 'owned', 'stock'] },
+  /** RAM, the ids of the unlocked upgrades, and what was bought for the storeroom, all of the node that the player is on, which shows in the ids; how far the player has got there, and what stays after leaving a node: see `bank` in progress.ts. With a sync link also how much of the RAM is from the other devices, which each device keeps for itself; see `Others` in progress.ts. */
+  progress: { name: 'wafer-games.progress-3', reset: true, erase: true, sync: ['devices', 'owned', 'stock', 'path'] },
   /** The ids of those that were earned, and the zombies bonked in all runs, with a sync link also how many of them on the other devices. */
   achievements: { name: 'wafer-games.achievements-2', reset: true, erase: true, sync: ['devices', 'done'] },
   /** The best score of Zombie attack. */
@@ -23,18 +23,18 @@ export const SAVED = {
   scores: { name: 'wafer-games.scores-2', reset: true, erase: true, sync: ['runs', 'throws', 'streaks'] },
   /** The ten longest Night Shifts. An item of its own, as a version that does not know it, open in another tab, would drop it from the one before. */
   nights: { name: 'wafer-games.nights', reset: true, erase: true, sync: ['nights'] },
-  /** There once this device has told the player that the Night Shift is open. Not synced, as a save has no room for more: each device says it once. */
-  nightTold: { name: 'wafer-games.night-told', reset: true, erase: true, sync: [] },
+  /** There once this device has told the player that the Night Shift is open. Not synced, as a save has no room for more: each device says it once. It stays open after a reset, so it is not told again. */
+  nightTold: { name: 'wafer-games.night-told', reset: false, erase: true, sync: [] },
   /** The cheats that are on; not there without any. */
   cheat: { name: 'wafer-games.cheat', reset: true, erase: true, sync: [] },
   /** The progress from before a sync link took over; see sync.ts. */
   backup: { name: 'wafer-games.backup', reset: true, erase: true, sync: [] },
-  /** What the player sets in the options, with the time of each change, the nickname, the flag and the key of the World board. */
+  /** What the player sets in the options, with the time of each change, the nickname, the flag and the key of the World board; also whether the Night Shift is open, which a reset does not take back. */
   options: { name: 'wafer-games.options', reset: false, erase: true, sync: ['settings'] },
   /** There while the sound is muted. Not synced: whether it may be heard depends on where the device is. */
   muted: { name: 'wafer-games.muted', reset: false, erase: true, sync: [] },
   /** The key of the sync link, the id of this device in it, and what the other devices have added. It goes on after a reset, which reaches the other devices through it. */
-  sync: { name: 'wafer-games.sync-2', reset: false, erase: true, sync: [] },
+  sync: { name: 'wafer-games.sync-3', reset: false, erase: true, sync: [] },
   /** The day of the last hint about the sync, empty before the first, `never` once there was a link. */
   syncHint: { name: 'wafer-games.sync-hint', reset: false, erase: true, sync: [] },
   /** Whether the fresh start has been made on this device, and told to the player; see fresh.ts. */
@@ -47,6 +47,11 @@ export const SAVED = {
   noStats: { name: 'wafer-games.no-stats', reset: false, erase: false, sync: [] },
   /** The key of the statistics, only in the owner's browser, which would count as a player's without it. */
   statsKey: { name: 'wafer-games.stats-key', reset: false, erase: false, sync: [] },
+
+  /* The same two from before there were nodes. `bringOver` reads them once, and nothing writes them: a tab that still has the old version open goes on with them, and counts for the sync as a device that is behind. */
+  secondProgress: { name: 'wafer-games.progress-2', reset: true, erase: true, sync: [] },
+  /** Also erased when the link is left. */
+  secondSync: { name: 'wafer-games.sync-2', reset: false, erase: true, sync: [] },
 
   /* What the first release has left. Only fresh.ts reads it, and nothing writes it. */
   firstProgress: { name: 'wafer-games.progress', reset: true, erase: true, sync: [] },
@@ -79,6 +84,14 @@ export function drop(name: string) {
   unsaved.delete(name);
   seen.delete(name);
   try { localStorage.removeItem(name); } catch { /* storage may be blocked */ }
+}
+/** Takes over the progress and the sync link of the version before, at its first start only. Both at once: the progress says how much of it came through that link. */
+export function bringOver() {
+  if (read(SAVED.progress.name) !== null) return;
+  for (const [from, to] of [[SAVED.secondSync, SAVED.sync], [SAVED.secondProgress, SAVED.progress]] as const) {
+    const text = read(from.name);
+    if (text !== null && read(to.name) === null) write(to.name, text);
+  }
 }
 export const readNumber = (name: string) => Number(read(name)) || 0;
 export const saveNumber = (name: string, value: number) => write(name, String(value));

@@ -2,6 +2,7 @@ import { sfx } from './audio';
 import { AT, type Badge, type BadgeId, BADGES } from './badges';
 import { dismissible } from './dismiss';
 import { gb, nodes, type Others, progress, share } from './progress';
+import { openNight } from './settings';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
 
@@ -26,6 +27,8 @@ const load = () => look(KEY, (saved) => {
   bonks = typeof saved.bonks === 'number' && saved.bonks > 0 ? Math.floor(saved.bonks) : 0;
 });
 const save = () => keep(KEY, { ...rest, done: [...unknown, ...done], bonks });
+/** The Night Shift stays open when a reset takes the achievement away that has opened it. */
+const keepNight = () => { if (done.has('owner')) openNight(); };
 
 /** Does nothing if it has been earned before, or while cheating. A quiet one gets no toast. */
 export function award(id: BadgeId, quiet = false) {
@@ -34,6 +37,7 @@ export function award(id: BadgeId, quiet = false) {
   if (done.has(id)) return;
   done.add(id);
   save();
+  keepNight();
   if (quiet) return;
   waiting.push(BADGES.find((b) => b.id === id)!);
   if (waiting.length === 1) toast();
@@ -55,6 +59,7 @@ export function adoptAchievements(ids: string[], bonked: number, others?: Others
   for (const { id } of BADGES) if (ids.includes(id)) done.add(id);
   bonks = bonked;
   save();
+  keepNight();
   checkProgress(true);
 }
 /** For those that follow from the saved RAM and upgrades. */
@@ -161,6 +166,7 @@ dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.
 
 load();
+keepNight();
 // What was achieved before there were achievements, as far as it was saved.
 if (readNumber(SAVED.score.name) > 0) award('first', true);
 if (readNumber(SAVED.metres.name) > AT.metres) award('die-shot', true);

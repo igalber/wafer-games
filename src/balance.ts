@@ -59,6 +59,10 @@ export const NODES = [
 export const priceOf = (gb: number, node: number) => Math.round(gb * NODES[node].price);
 /** Nothing mentions nodes before this wave has been cleared once. */
 export const NODES_FROM = 20;
+/** Whoever has cleared this wave on a node may move to the next one. */
+export const SHRINK_FROM = 30;
+/** The upgrade that a player owns from the start on every node but the first. */
+export const KEPT = 'port1';
 
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
 export const wavePlan = (n: number, gentle = false, node = 0) => {
@@ -197,6 +201,8 @@ export const TRACKS: Record<TrackId, { name: string; about?: string; gives: stri
 /** Tracks that count in Zombie attack only. The rest belong to the robot and its ports, and count in every mode. */
 export const ZOMBIES_ONLY: ReadonlySet<TrackId> = new Set<TrackId>(['yield', 'wafer', 'explosive', 'blast', 'ricochet', 'sic', 'taiko', 'mask', 'taikomask', 'xquota', 'aquota', 'squota', 'tquota', 'power', 'vacuum', 'cda',
   'cryo', 'laser', 'xray', 'spot', 'litho', 'stage', 'emo', 'standby', 'lock', 'relock', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
+/** The others, in the order in which their best levels are saved, so only add at the end. */
+export const ROBOT = ['port', 'hoist', 'auto', 'servo', 'toss', 'arm', 'align'] as const satisfies readonly TrackId[];
 
 /** track and number make the id that is saved, so keep them stable. price is in GB. */
 export type WebNode = { id: string; track: TrackId; price: number; next: WebNode[] };
