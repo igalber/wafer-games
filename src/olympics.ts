@@ -26,7 +26,7 @@ import { Debris, Wafer, WAFER_R } from './wafer';
 const ui = {
   ...shared, best: $('far-best'), left: $('left'), total: $('total'),
   distance: $('distance'), result: $('result'), injured: $('injured'), injuredStat: $('injured-stat'),
-  lot: $('lot'), lotText: $('lot-text'), lotBoard: $('lot-board'),
+  lot: $('lot'), lotText: $('lot-text'), lotBoard: $('lot-board'), lotInvite: $('lot-invite'),
 };
 const root = new THREE.Group();
 const marker = makeBestMarker();
@@ -304,7 +304,7 @@ async function settle(wafer: Wafer, what: string, victims: THREE.Vector3[], wrec
   }
   view('load');
   state = 'done';
-  void reportResult('olympics', ui.lotBoard);
+  void reportResult('olympics', ui.lotBoard, ui.lotInvite, lotRecord);
   if (!lotInjured) award('zero-defects');
   if (total < 0) award('negative-yield');
   if (!progress.cheating) track('lot', { best: lotBest, total, injured: lotInjured }, 'olympics');

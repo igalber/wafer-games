@@ -68,6 +68,7 @@
         <p id="over-board" class="board-note" role="status"></p>
         <button id="over-shrink" class="secondary" type="button" hidden></button>
         <button id="again" class="primary" type="button">Upgrades and next run</button>
+        <div id="over-invite" class="invite" hidden><p role="status" tabindex="-1"><b></b> <span></span></p><button class="secondary" type="button">Show the world</button></div>
         <button id="over-share" class="secondary" type="button">Share your result</button>
       </section>
       </div>
@@ -85,6 +86,7 @@
           <p id="lot-text"></p>
           <p id="lot-board" class="board-note" role="status"></p>
           <button id="next-lot" class="primary" type="button">Next lot</button>
+          <div id="lot-invite" class="invite" hidden><p role="status" tabindex="-1"><b></b> <span></span></p><button class="secondary" type="button">Show the world</button></div>
           <button id="lot-share" class="secondary" type="button">Share your result</button>
         </section>
       </div>
@@ -113,6 +115,7 @@
           <button id="play-olympics" type="button"><img src="/olympics.png" alt="" width="256" height="256" /><b>Olympics</b><em id="menu-far"></em><span>Throw far. Mind the people.</span></button>
           <button id="play-practice" type="button"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 12h56v42H4z" fill="#e9eef0"/><path d="M4 12h56v11H4z" fill="#3f8fd8"/><path d="M50 15l5 5M55 15l-5 5" stroke="#fff" fill="none"/><circle cx="19" cy="37" r="9" fill="#ff4a4a"/><path d="M15 33l8 8M23 33l-8 8" stroke="#fff" fill="none"/><path d="M34 32h20M34 39h14" fill="none"/><path d="M38 45h17v6H38z" fill="#ffc93a"/></svg><b>Practice</b><em id="menu-streak"></em><span>Swat error messages. No way to lose.</span></button>
         </div>
+        <button id="open-world" class="secondary" type="button">World board</button>
         <div class="pair"><button id="open-scores" class="secondary" type="button">High scores</button><button id="open-badges" class="secondary" type="button">Achievements <em id="badge-count"></em></button><button id="open-options" class="secondary" type="button">Options</button></div>
         <div id="spread" class="share">
           <span>Share the game</span>
@@ -260,6 +263,14 @@
       <button id="join-yes" class="primary" type="button">Load and sync</button>
       <button id="join-no" class="secondary" type="button">Not now</button>
     </dialog>
+    <template id="joining">
+      <form class="joining">
+        <div class="entry"><input autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Nickname (optional)" enterkeyhint="go" aria-label="Nickname" /><div class="country"><span aria-hidden="true"></span><select aria-label="Country flag"><option value="">No flag</option></select></div></div>
+        <button class="primary" type="submit">Count me in</button>
+        <p role="status"></p>
+        <small>Public, so not your full name. <a href="privacy.html" target="_blank">Privacy</a></small>
+      </form>
+    </template>
     <dialog id="scores" class="panel" aria-labelledby="scores-title">
       <header><h1 id="scores-title">High scores</h1><button id="scores-close" class="corner" type="button">Close</button></header>
       <div class="tabs" role="tablist" aria-labelledby="scores-title">
@@ -271,12 +282,10 @@
       <div id="scores-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
       <div id="scores-world" role="tabpanel" aria-labelledby="tab-world" hidden>
         <div id="world-out">
-          <h2>Join the World board</h2>
-          <p>Everyone on the internet will see you as <span id="world-preview"></span>, with your best scores, nights and throws. Your best results so far are included. Set your nickname and flag in the options, and do not use your full name.</p>
-          <p>You can leave whenever you want, which erases your results there. <a href="privacy.html" target="_blank">Privacy</a></p>
-          <button id="world-join" class="primary" type="button">Join the board</button>
+          <h2>Get on the World board</h2>
+          <p>Pick a nickname. Your best results so far are included.</p>
         </div>
-        <p id="world-status" role="status"></p>
+        <p id="world-status" role="status" tabindex="-1"></p>
         <div class="picks" role="radiogroup" aria-label="Period">
           <label><input type="radio" name="span" value="week" checked /><span>This week</span></label>
           <label><input type="radio" name="span" value="all" /><span>All time</span></label>

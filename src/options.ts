@@ -1,9 +1,10 @@
 import { setVolume, sfx } from './audio';
-import { chooseBoard, joinByName, nameOf, onBoard, renewBoard, setBoard, updateBoard } from './board';
+import { chooseBoard, joinByName, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
-import { COUNTRIES, acceptCountry, flagOf } from './countries';
+import { acceptCountry } from './countries';
 import { NODES } from './balance';
 import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
+import { flagPicker, whenNamed } from './joining';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
 import { write } from './formula';
 import { nodesKnown, progress, wipe } from './progress';
@@ -48,11 +49,7 @@ function judgeName(problem: string) {
   nameStatus.textContent = problem;
   name.setAttribute('aria-invalid', String(!!problem));
 }
-function showFlag() {
-  country.value = settings.country;
-  $('country-flag').className = settings.country ? 'flag' : '';
-  $('country-flag').textContent = settings.country ? flagOf(settings.country) : 'Flag';
-}
+const showFlag = flagPicker(country.parentElement!);
 function showStats() {
   const { on, fixed, why } = statsChoice();
   stats.checked = on;
@@ -66,7 +63,7 @@ function fillIn() {
 }
 /** All but the name. */
 function fillRest() {
-  showFlag();
+  showFlag(settings.country);
   world.checked = onBoard();
   showVolume();
   tips.checked = settings.hideTips;
@@ -176,10 +173,9 @@ name.addEventListener('change', () => {
   applySettings();
 });
 name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); }); // Which also puts the keyboard of a phone away.
-country.append(...COUNTRIES.map((code) => new Option(nameOf(code), code)).sort((a, b) => a.text.localeCompare(b.text, 'en')));
 country.addEventListener('change', () => {
   change('country', acceptCountry(country.value));
-  showFlag();
+  showFlag(settings.country);
   applySettings();
 });
 world.addEventListener('change', async () => {
@@ -239,5 +235,6 @@ $('erase-yes').addEventListener('click', async () => {
 $('options-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 
+whenNamed(showSettings);
 $('build').textContent = `Build ${BUILD}`;
 applySettings();

@@ -44,7 +44,7 @@ const ui = {
   boss: $('boss'), bossName: $('boss-name'), bossBar: $('boss-bar'),
   bonks: $('bonks'), bonkText: $('bonk-text'), bonkBar: $('bonk-bar'), raid: $('raid'),
   again: $('again'), nightRun: $('night-run'),
-  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overShrink: $('over-shrink'), overBoard: $('over-board'),
+  over: $('over'), overText: $('over-text'), overRam: $('over-ram'), overShrink: $('over-shrink'), overBoard: $('over-board'), overInvite: $('over-invite'),
 };
 
 const zombies = new Zombies();
@@ -405,7 +405,7 @@ function endNight() {
   scores.addNight(seconds, kills);
   best = Math.max(best, seconds);
   recordForBoard('night', [seconds, kills]);
-  void reportResult('night', ui.overBoard);
+  void reportResult('night', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best time: you' : 'You'} held out for ${clockText(seconds)} and dropped ${bonkedText()}.`;
   if (!progress.cheating) track('night', { seconds, kills, ram: earned, upgrades: progress.count, node }, 'defense');
 }
@@ -418,7 +418,7 @@ function endRun() {
     saveNumber(BEST_KEY, best);
   }
   recordForBoard('defense', [score, wave, kills]);
-  void reportResult('defense', ui.overBoard);
+  void reportResult('defense', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${bonkedText()} and fell in wave ${wave}.`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count, node, again: progress.again ? 1 : 0 }, 'defense');
 }

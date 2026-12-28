@@ -88,21 +88,25 @@ const PEOPLE = `WITH deeds AS MATERIALIZED (
     ${one({ began: 'MIN(began)', players: 'COUNT(DISTINCT player) FILTER (WHERE before)', visits: 'COALESCE(SUM(visits_before), 0)', seconds: 'COALESCE(SUM(seconds_before), 0)' }, 'deeds')} AS before,
     ${rows({ ...same('touch', 'minutes', 'players', 'slow', 'known'), fps: 'rate', sum: 'fps' }, 'habits')} AS habits`;
 
-/** Runs since the fresh start, one after another for each player. A player's runs count from the first one, however old; the period only chooses which of them are told. */
+/** Runs since the fresh start, one after another for each player. A player's runs count from the first one, however old; the period only chooses which of them are told.
+    After a move to another node the upgrades are gone and the waves are harder, and after going back the player knows the game. So the questions about waves and upgrades
+    count only the `first` time through: the runs on 28 nm from before a player's first run that is `later`, on another node or marked `again`. */
 const RESULTS = `WITH results AS MATERIALIZED (
-    SELECT rowid AS id, player, at, name, ${list(['wave', 'upgrades', 'seconds', 'kills', 'best', 'injured'].map((k) => `${amount(k)} AS ${k}`))}, json_extract(data, CASE name WHEN 'share' THEN '$.way' ELSE '$.message' END) AS what
+    SELECT rowid AS id, player, at, name, ${list(['wave', 'upgrades', 'seconds', 'kills', 'best', 'injured', 'score'].map((k) => `${amount(k)} AS ${k}`))},
+      COALESCE(${amount('node')}, 0) AS node, COALESCE(${amount('node')}, 0) <> 0 OR COALESCE(${amount('again')}, 0) <> 0 AS later, json_extract(data, CASE name WHEN 'share' THEN '$.way' ELSE '$.message' END) AS what
     FROM events WHERE (name IN ('lot', 'share', 'error') OR (name IN ('run', 'night') AND ${SINCE})) AND ${KNOWN}
   ), runs AS MATERIALIZED (
-    SELECT player, at, wave, upgrades, seconds, kills, record, last_at, last_wave, before + 1 AS n, COALESCE(spent, 0) + seconds AS total, CASE before WHEN 0 THEN upgrades ELSE brought END AS brought FROM (
-      SELECT *, COUNT(*) OVER earlier AS before, SUM(seconds) OVER earlier AS spent, MAX(wave) OVER earlier AS record, FIRST_VALUE(upgrades) OVER earlier AS brought, LAST_VALUE(at) OVER earlier AS last_at, LAST_VALUE(wave) OVER earlier AS last_wave
+    SELECT player, at, wave, upgrades, seconds, kills, score, node, COALESCE(moved, 0) = 0 AND NOT later AS first, COALESCE(moved, 0) = 0 AS last_first,
+      record, last_at, last_wave, before + 1 AS n, COALESCE(spent, 0) + seconds AS total, CASE before WHEN 0 THEN upgrades ELSE brought END AS brought FROM (
+      SELECT *, SUM(later) OVER earlier AS moved, COUNT(*) OVER earlier AS before, SUM(seconds) OVER earlier AS spent, MAX(wave) OVER earlier AS record, FIRST_VALUE(upgrades) OVER earlier AS brought, LAST_VALUE(at) OVER earlier AS last_at, LAST_VALUE(wave) OVER earlier AS last_wave
       FROM results WHERE name = 'run' WINDOW earlier AS (PARTITION BY player ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
     )
   ), ends AS MATERIALIZED (
-    SELECT wave, CASE WHEN brought = 0 AND n <= 50 THEN n END AS n, COUNT(*) AS runs, SUM(seconds) AS seconds, COUNT(seconds) AS timed, SUM(kills) AS kills, COUNT(kills) AS counted, COUNT(*) FILTER (WHERE at < ?2 - ${DAY}) AS old, COALESCE(SUM(wave > record), 0) AS better,
+    SELECT first, wave, CASE WHEN first AND brought = 0 AND n <= 50 THEN n END AS n, MAX(node) AS node, COUNT(*) AS runs, SUM(seconds) AS seconds, COUNT(seconds) AS timed, SUM(kills) AS kills, COUNT(kills) AS counted, COUNT(*) FILTER (WHERE at < ?2 - ${DAY}) AS old, COALESCE(SUM(wave > record), 0) AS better,
       ${list([...LENGTHS, 0].map((n) => `SUM(minutes = ${n}) AS minutes${n}`))}, ${list([...UPGRADES, 0].map((n) => `SUM(owned = ${n}) AS owned${n}`))}
-    FROM (SELECT *, ${group('seconds', LENGTHS, 60)} AS minutes, ${group('upgrades', [...UPGRADES].reverse())} AS owned FROM runs WHERE at >= ?1) GROUP BY 1, 2
+    FROM (SELECT *, ${group('seconds', LENGTHS, 60)} AS minutes, ${group('upgrades', [...UPGRADES].reverse())} AS owned FROM runs WHERE at >= ?1) GROUP BY 1, 2, 3
   ), nexts AS MATERIALIZED (
-    SELECT last_wave, SUM(at - seconds * 1000 - last_at < 300000) AS again, SUM(at - last_at <= ${DAY}) AS soon FROM runs WHERE last_at >= ?1 AND last_at < ?2 - ${DAY} GROUP BY 1
+    SELECT last_wave, SUM(at - seconds * 1000 - last_at < 300000) AS again, SUM(at - last_at <= ${DAY}) AS soon FROM runs WHERE last_first AND last_at >= ?1 AND last_at < ?2 - ${DAY} GROUP BY 1
   ), others AS MATERIALIZED (
     SELECT name, CASE name WHEN 'lot' THEN CASE WHEN best >= 0 AND best < 200 THEN CAST(best / 5 AS INTEGER) * 5 END ELSE what END AS what, COUNT(*) AS times, COUNT(DISTINCT player) AS players, MAX(at) AS last,
       ${list(['best', 'injured'].map((k) => `SUM(${k}) AS ${k}, COUNT(${k}) AS ${k}_known`))}
@@ -111,17 +115,21 @@ const RESULTS = `WITH results AS MATERIALIZED (
     ${one({
       runs: 'COALESCE(SUM(runs), 0)', seconds: 'SUM(seconds) / SUM(timed)', kills: 'SUM(kills) / SUM(counted)', ...Object.fromEntries([...LENGTHS, 0].map((n) => [`minutes${n}`, `SUM(minutes${n})`])),
       ...Object.fromEntries([...UPGRADES, 0].flatMap((n) => [[`owned${n}`, `SUM(owned${n})`], [`wave${n}`, `SUM(wave * owned${n}) / SUM(owned${n}) FILTER (WHERE wave IS NOT NULL)`]])),
-    }, 'ends')} AS sums,
+    }, 'ends WHERE first')} AS sums,
     ${one({ lots: 'COALESCE(SUM(times), 0)', best: 'SUM(best) / SUM(best_known)', injured: 'SUM(injured) / SUM(injured_known)' }, "others WHERE name = 'lot'")} AS lots,
     ${one({ nights: 'COUNT(*)', players: 'COUNT(DISTINCT player)', seconds: 'AVG(seconds)', longest: 'MAX(seconds)', kills: 'AVG(kills)', ...Object.fromEntries([...LENGTHS, 0].map((n) => [`minutes${n}`, `COUNT(*) FILTER (WHERE minutes = ${n})`])) },
       `(SELECT *, ${group('seconds', LENGTHS, 60)} AS minutes FROM results WHERE name = 'night' AND at >= ?1)`)} AS nights,
-    ${rows(same('wave', 'runs', 'seconds'), '(SELECT wave, SUM(runs) AS runs, SUM(seconds) / SUM(timed) AS seconds FROM ends GROUP BY 1 ORDER BY 1 LIMIT 200)')} AS waves,
-    ${rows({ ...same('wave', 'runs'), again: 'COALESCE(again, 0)', stopped: 'runs - COALESCE(soon, 0)' }, '(SELECT wave, SUM(old) AS runs FROM ends GROUP BY 1 HAVING SUM(old) > 0 ORDER BY 1 LIMIT 200) LEFT JOIN nexts ON last_wave IS wave')} AS after,
+    ${rows(same('wave', 'runs', 'seconds'), '(SELECT wave, SUM(runs) AS runs, SUM(seconds) / SUM(timed) AS seconds FROM ends WHERE first GROUP BY 1 ORDER BY 1 LIMIT 200)')} AS waves,
+    ${rows({ ...same('wave', 'runs'), again: 'COALESCE(again, 0)', stopped: 'runs - COALESCE(soon, 0)' }, '(SELECT wave, SUM(old) AS runs FROM ends WHERE first GROUP BY 1 HAVING SUM(old) > 0 ORDER BY 1 LIMIT 200) LEFT JOIN nexts ON last_wave IS wave')} AS after,
     ${rows(same('run', 'players', 'wave', 'seconds', 'better'), '(SELECT n AS run, SUM(runs) AS players, SUM(wave * runs) / SUM(runs) FILTER (WHERE wave IS NOT NULL) AS wave, SUM(seconds) / SUM(timed) AS seconds, SUM(better) AS better FROM ends WHERE n IS NOT NULL GROUP BY 1)')} AS attempts,
     ${one(Object.fromEntries([...WAVES.map((n) => `wave${n}`), ...UPGRADES.map((n) => `upgrades${n}`)].flatMap((k) => [[k, `AVG(${k})`], [`${k}_players`, `COUNT(${k})`]])),
-      `(SELECT ${list([...WAVES.map((n) => `MIN(total) FILTER (WHERE wave >= ${n}) AS wave${n}`), ...UPGRADES.map((n) => `MIN(total - seconds) FILTER (WHERE upgrades >= ${n}) AS upgrades${n}`)])} FROM runs WHERE brought = 0 GROUP BY player HAVING MAX(at) >= ?1)`)} AS progress,
+      `(SELECT ${list([...WAVES.map((n) => `MIN(total) FILTER (WHERE first AND wave >= ${n}) AS wave${n}`), ...UPGRADES.map((n) => `MIN(total - seconds) FILTER (WHERE first AND upgrades >= ${n}) AS upgrades${n}`)])} FROM runs WHERE brought = 0 GROUP BY player HAVING MAX(at) >= ?1)`)} AS progress,
     ${one(Object.fromEntries([10, 50, 90].map((n) => [`under${n}`, `MIN(seconds) FILTER (WHERE place * 100 >= runs * ${n})`])),
-      '(SELECT seconds, SUM(n) OVER (ORDER BY seconds ROWS UNBOUNDED PRECEDING) AS place FROM (SELECT seconds, COUNT(*) AS n FROM runs WHERE at >= ?1 GROUP BY seconds)), (SELECT SUM(runs) AS runs FROM ends)')} AS spread,
+      '(SELECT seconds, SUM(n) OVER (ORDER BY seconds ROWS UNBOUNDED PRECEDING) AS place FROM (SELECT seconds, COUNT(*) AS n FROM runs WHERE first AND at >= ?1 GROUP BY seconds)), (SELECT SUM(runs) AS runs FROM ends WHERE first)')} AS spread,
+    ${rows(same('node', 'players', 'runs', 'wave', 'best', 'seconds', 'score'), `(SELECT node, COUNT(DISTINCT player) AS players, COUNT(*) AS runs, AVG(wave) AS wave, MAX(wave) AS best, MAX(score) AS score,
+        AVG(seconds) FILTER (WHERE place IN ((timed + 1) / 2, (timed + 2) / 2)) AS seconds
+      FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY node ORDER BY seconds NULLS LAST) AS place, COUNT(seconds) OVER (PARTITION BY node) AS timed
+        FROM runs WHERE (SELECT MAX(node) FROM ends) > 0 AND at >= ?1) GROUP BY node ORDER BY node)`)} AS nodes,
     ${rows({ metres: 'what', lots: 'times' }, "others WHERE name = 'lot' AND what IS NOT NULL")} AS throws,
     ${rows({ way: 'what', times: 'times' }, "(SELECT * FROM others WHERE name = 'share' ORDER BY times DESC LIMIT 20)")} AS shares,
     ${rows({ message: 'what', ...same('times', 'players', 'last') }, "(SELECT * FROM others WHERE name = 'error' ORDER BY last DESC LIMIT 50)")} AS errors`;
@@ -168,6 +176,8 @@ export async function sumUp(db: Database, since: number, now: number) {
       habits: p.habits.map((h) => pick(h, 'touch', 'minutes', 'fps', 'players')),
       modes: MODES.map((mode) => ({ mode, players: users[`${mode}_seen`], plays: sums[`${mode}_plays`], seconds: sums[mode] })).filter((m) => m.players).sort((a, b) => b.players - a.players),
       runs: [pick(ends, 'runs', 'seconds', 'kills')],
+      // Every run of each node, also after the first time through; only while there are runs beyond 28 nm.
+      ...(r.nodes.length ? { nodes: r.nodes.sort((a, b) => a.node - b.node) } : {}),
       waves: r.waves,
       lengths: grouped(LENGTHS, (n) => ({ minutes: n, runs: ends[`minutes${n}`] })),
       // Night Shift, the endless runs. They are in none of the others here.
