@@ -181,14 +181,15 @@ function show(tab: HTMLElement) {
   dialog.scrollTop = 0;
 }
 for (const t of tabs) t.addEventListener('click', () => show(t));
-$('open-scores').addEventListener('click', () => {
+export function openScores(tab = tabs[0]) {
   load();
   loadNights();
   drawBest();
   drawRuns();
   dialog.showModal();
-  show(tabs[0]);
-});
+  tab.click();
+}
+$('open-scores').addEventListener('click', () => openScores());
 $('scores-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.

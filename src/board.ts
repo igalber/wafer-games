@@ -1,13 +1,14 @@
 import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
+import { joinForm, nameOf } from './joining';
 import { newKey } from './save';
 import { progress } from './progress';
-import { scores } from './scores';
+import { openScores, scores } from './scores';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
 import { follow, keep, look, SAVED } from './storage';
-import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated, type Entry, keepers, OLD_UNTIL, possible, type Row, RELEASE, TICKETS_SINCE, weekOf } from './world';
+import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated, type Entry, keepers, LINES, OLD_UNTIL, possible, type Row, RELEASE, TICKETS_SINCE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is on it before that, and nothing is stored on the server.
@@ -100,13 +101,14 @@ const UNSIGNED = 'The World board could not be reached, so this result cannot co
 const LEFT = 'You left the World board after this began, so it does not count there. The next one will.';
 const REFUSED = 'The World board did not accept this result.';
 const LATER = 'Not on the World board yet. The game will try again.';
-/** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, and why a result is lost for the board. */
-const now: Record<BoardMode, { without: string; lost: string }> = { defense: { without: '', lost: '' }, night: { without: '', lost: '' }, olympics: { without: '', lost: '' } };
+/** Of the run and the lot that are being played, each with an object of its own: the key for which no ticket was given, why a result is lost for the board, and the best result. */
+const unplayed = () => ({ without: '', lost: '', best: null as Entry | null });
+const now: Record<BoardMode, ReturnType<typeof unplayed>> = { defense: unplayed(), night: unplayed(), olympics: unplayed() };
 /** To be called when a run or lot begins, with `fresh`; and in between, to try again if there is no ticket yet. */
 export function begin(mode: BoardMode, fresh: boolean) {
   if (fresh) {
     delete tickets[mode];
-    now[mode] = { without: '', lost: '' };
+    now[mode] = unplayed();
   }
   refreshSettings();
   if (progress.cheating) return;
@@ -128,6 +130,7 @@ export function record(mode: BoardMode, entry: Entry) {
   const mine = tickets[mode], state = now[mode];
   refreshSettings();
   if (progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
+  if (!state.best || beats(mode, entry, state.best)) state.best = entry;
   const better = (at: number) => {
     if (!settings.board) {
       const { receipts, waiting } = own(), result = { entry, at };
@@ -150,13 +153,29 @@ export function record(mode: BoardMode, entry: Entry) {
     if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry } } });
   }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
 }
-/** To be called when a run or lot has ended, after `record`: sends the results, and writes into `place` why one that belongs on the board is not there, or cannot be added later. Whoever has opted out is not told. */
-export async function reportResult(mode: BoardMode, place: HTMLElement) {
-  const state = now[mode];
-  place.textContent = '';
+/** Counts the calls of `reportResult`, so that a slow answer does not write about an earlier result. */
+let reports = 0;
+/** To be called when a run or lot has ended, after `record`: sends the results, and writes into `note` why one that belongs on the board is not there, or cannot be added later. Whoever has opted out is not told.
+    Those who are not on the board are invited in `host`; `best` is whether it was a personal best. */
+export async function reportResult(mode: BoardMode, note: HTMLElement, host: HTMLElement, best: boolean) {
+  const state = now[mode], mine = ++reports, invite = invites.get(host)!;
+  refreshSettings();
+  // Those who have opted out are asked only when they are among the first of this week.
+  const asked = () => !settings.board && !boardChosen();
+  note.textContent = '';
+  invite.reset(mode);
+  if (progress.cheating) return;
+  if (asked()) invite.say(best ? BEST[mode] : '', RESULT);
   await updateBoard();
-  if (state !== now[mode] || progress.cheating || (!settings.board && boardChosen())) return;
-  place.textContent = state.lost || (settings.board && told().waiting[mode] ? LATER : '');
+  if (mine !== reports || progress.cheating) return;
+  if (settings.board || asked()) note.textContent = state.lost || (settings.board && told().waiting[mode] ? LATER : '');
+  if (settings.board) return;
+  if (state.lost) {
+    if (asked()) invite.say('', RESULTS); // Not this one, but those before it and after it.
+    return;
+  }
+  const place = state.best ? await wouldBe(mode, state.best).catch(() => 0) : 0; // Offline there is just no place.
+  if (place && mine === reports && !settings.board) invite.say(`You are ${nth(place)} in the world this week!`, RESULT);
 }
 
 /* ---------- Receipts ---------- */
@@ -337,16 +356,15 @@ export function updateBoard(): Promise<boolean> {
       fine = await level().then(() => true, () => false);
     }
     running = null;
+    for (const i of invites.values()) i.settle();
     return fine;
   })();
 }
 
 /* ---------- The tab ---------- */
 
-const status = $('world-status'), join = $('world-join') as HTMLButtonElement, leave = $('world-leave') as HTMLButtonElement;
+const status = $('world-status'), leave = $('world-leave') as HTMLButtonElement;
 const spans = [...document.querySelectorAll<HTMLInputElement>('[name=span]')];
-const countryName = new Intl.DisplayNames(['en'], { type: 'region' });
-export const nameOf = (code: string) => countryName.of(code) ?? code;
 
 /** What the others see of this player. */
 const shownName = async () => settings.name || (settings.board ? aliasOf(await boardId(settings.board)) : 'a made-up nickname');
@@ -374,7 +392,7 @@ async function drawMe() {
   const name = await shownName();
   $('world-out').hidden = !!settings.board;
   $('world-in').hidden = !settings.board;
-  for (const id of ['world-preview', 'world-me']) $(id).replaceChildren(...player(name, settings.country, earlyAs()));
+  $('world-me').replaceChildren(...player(name, settings.country, earlyAs()));
 }
 function list(title: string, head: string[], rows: Row[], me: string, cells: (r: Row) => string[]) {
   if (!rows.length) return [element('h2', title), element('p', 'Nobody yet. Be the first.')];
@@ -399,16 +417,20 @@ function list(title: string, head: string[], rows: Row[], me: string, cells: (r:
 }
 const isRow = (r: any): r is Row => !!r && typeof r.name === 'string' && typeof r.country === 'string' && Number.isFinite(r.value) && Number.isFinite(r.wave);
 
+/** The public lists. Asking for them tells nothing about the player. */
+async function ask(span: string) {
+  const answer = await fetch(`api/board?span=${span}`, { signal: AbortSignal.timeout(20_000) });
+  if (!answer.ok) throw new Error(`board ${answer.status}`);
+  const all = await answer.json() as Record<BoardMode, unknown>;
+  return (mode: BoardMode) => (Array.isArray(all[mode]) ? all[mode] : []).filter(isRow);
+}
 /** Counts the requests, so that a slow answer does not replace a newer one. */
 let asked = 0;
 async function load() {
   const mine = ++asked, span = spans.find((s) => s.checked)?.value ?? 'week';
   $('world-lists').replaceChildren(element('p', 'Loading…'));
   try {
-    const answer = await fetch(`api/board?span=${span}`, { signal: AbortSignal.timeout(20_000) });
-    if (!answer.ok) throw new Error(`board ${answer.status}`);
-    const all = await answer.json() as Record<BoardMode, unknown>, me = await shownName();
-    const rows = (mode: BoardMode) => (Array.isArray(all[mode]) ? all[mode] : []).filter(isRow);
+    const rows = await ask(span), me = await shownName();
     const lists = [
       ...list('Zombie attack', ['Wave', 'Score'], rows('defense'), me, (r) => [String(r.wave), r.value.toLocaleString('en')]),
       ...list('Night Shift', ['Time', 'Bonked'], rows('night'), me, (r) => [clockText(r.value), String(r.wave)]),
@@ -421,6 +443,7 @@ async function load() {
 }
 async function show() {
   status.textContent = '';
+  joining.fill();
   await drawMe();
   void load();
   if (!settings.board) return;
@@ -430,13 +453,95 @@ async function show() {
 $('tab-world').addEventListener('click', () => void show());
 for (const s of spans) s.addEventListener('change', () => void load());
 
-async function press(button: HTMLButtonElement, on: boolean, done: string, failed: string) {
-  button.disabled = true;
+/** The button that was pressed goes away, so the focus moves on to what came of it. */
+async function press(on: boolean, done: string, failed: string) {
   const told = chooseBoard(on);
   await drawMe();
   status.textContent = await told ? done : failed;
-  button.disabled = false;
+  if (!$('scores-world').hidden && (document.activeElement === document.body || !document.activeElement?.checkVisibility())) status.focus();
   await load();
 }
-join.addEventListener('click', () => void press(join, true, 'You have joined. Your best results so far are included.', 'Not sent yet. The game tries again after your next run.'));
-leave.addEventListener('click', () => void press(leave, false, 'You have left, and your results are erased from the board.', 'Your results could not be erased yet. The game tries again the next time it is opened.'));
+const joining = joinForm($('world-out'), () => press(true, 'You have joined. Your best results so far are included.', NOT_SENT));
+leave.addEventListener('click', async () => {
+  leave.disabled = true;
+  await press(false, 'You have left, and your results are erased from the board.', 'Your results could not be erased yet. The game tries again the next time it is opened.');
+  leave.disabled = false;
+  joining.fill();
+});
+// Nothing is asked for before the click, so the menu does not wait for it.
+$('open-world').addEventListener('click', () => {
+  for (const s of spans) s.checked = s.value === 'week';
+  openScores($('tab-world'));
+});
+
+/* ---------- The invitation in the results ---------- */
+
+const RESULT = 'Show the world your result.', RESULTS = 'Show the world your results.', NOT_SENT = 'Not sent yet. The game tries again after your next run.';
+const BEST: Record<BoardMode, string> = { defense: 'Your best run yet!', night: 'Your longest night yet!', olympics: 'Your farthest throw yet!' };
+const nth = (n: number) => `${n}${n > 3 && n < 21 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** What joining would put on the board of this week. */
+function bestOfWeek(mode: BoardMode) {
+  const at = Date.now();
+  return keepers(mode, own().receipts[mode] ?? [], at).find((r) => weekOf(r.at) === weekOf(at))?.entry;
+}
+/** The place on the board of this week that joining would give, if this result is good enough for the list too; otherwise 0. */
+async function wouldBe(mode: BoardMode, entry: Entry) {
+  const mine = bestOfWeek(mode);
+  if (!mine) return 0;
+  const rows = (await ask('week'))(mode), rank = (e: Entry) => 1 + rows.filter((r) => !beats(mode, e, [r.value, r.wave])).length;
+  return rank(entry) <= LINES && rank(mine) <= LINES ? rank(mine) : 0;
+}
+/** The place that a result has got, or 0 if it is not in the list. Names are not unique, so all of the line is compared. */
+async function placeOf(mode: BoardMode, [value, wave = 0]: Entry) {
+  const rows = (await ask('week'))(mode), me = await shownName();
+  return 1 + rows.findIndex((r) => r.name === me && r.country === settings.country && r.value === value && r.wave === wave);
+}
+function invitation(host: HTMLElement) {
+  const words = host.querySelector('p')!, head = words.querySelector('b')!, line = words.querySelector('span')!, button = host.querySelector('button')!;
+  let mode: BoardMode = 'defense', joined = false;
+  const say = (title: string, text: string) => {
+    head.textContent = title;
+    line.textContent = text;
+    host.hidden = false;
+  };
+  const open = (on: boolean) => {
+    button.hidden = on;
+    form.hidden = !on;
+  };
+  const { form, fill, focus } = joinForm(host, async () => {
+    const mine = reports, entry = bestOfWeek(mode), any = Object.values(own().receipts).some((list) => list.length);
+    joined = true;
+    const fine = await chooseBoard(true), place = fine && entry ? await placeOf(mode, entry).catch(() => 0) : 0;
+    if (mine !== reports) return;
+    const focused = form.contains(document.activeElement);
+    form.hidden = true;
+    say('', !fine ? NOT_SENT : place ? `You are on the board: ${nth(place)} this week.` : any ? 'You are on the board.' : 'You have joined. Your next results will be on the board.');
+    if (focused) words.focus();
+  });
+  button.addEventListener('click', () => {
+    open(true);
+    fill();
+    form.scrollIntoView({ block: 'nearest' });
+    focus();
+  });
+  // What is typed is not for the weapons and FOUPs, and Escape closes the form rather than opening the menu.
+  form.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key !== 'Escape' || joined) return;
+    open(false);
+    button.focus();
+  });
+  return {
+    say,
+    /** For the next result, which has to ask for the invitation again. */
+    reset(next: BoardMode) {
+      mode = next;
+      joined = false;
+      host.hidden = true;
+      open(false);
+    },
+    /** The player may have joined elsewhere, or left again. */
+    settle() { if (joined !== !!settings.board) host.hidden = true; },
+  };
+}
+const invites = new Map([$('over-invite'), $('lot-invite')].map((host) => [host, invitation(host)]));
