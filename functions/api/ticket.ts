@@ -1,4 +1,4 @@
-/* /api/ticket, run by Cloudflare Pages: a player of the World board asks for a ticket when a run or a lot begins, and sends it along with the result; see api/board.ts.
+/* /api/ticket, run by Cloudflare Pages: the game asks for a ticket when a run, a night or a lot begins, and sends it along with the result: to api/board.ts for a player of the World board, and for all others to api/receipt.ts.
    It says when that was, by the clock of the server. Needs the secret TICKET_KEY.
    Neither reads nor writes the database, so it takes no place of a daily limit. */
 

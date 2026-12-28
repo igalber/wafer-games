@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/board';
+import { onRequestGet as listPlayers, onRequestPost as moderate } from '../../functions/api/moderate';
+import { onRequestPost as askReceipt } from '../../functions/api/receipt';
 import { onRequestPost as askTicket } from '../../functions/api/ticket';
-import { makeTicket, SITE } from '../../functions/shared';
+import { makeReceipt, makeTicket, SITE } from '../../functions/shared';
 import { onRequestDelete as deletePlayer, onRequestPost as storeEvent } from '../../functions/api/diagnostics';
 import { onRequestDelete as deleteSave, onRequestPost as loadSave, onRequestPut as storeSave } from '../../functions/api/save';
-import { boardId, type BoardMode, quickest } from '../../src/world';
+import { boardId, type BoardMode, quickest, TICKETS_SINCE, weekOf } from '../../src/world';
 import { database } from '../unit/d1';
 import { atSite, expect, loaded, open, play, state, test } from './game';
 
@@ -12,8 +14,16 @@ import { atSite, expect, loaded, open, play, state, test } from './game';
 
 let db: ReturnType<typeof database>;
 let sent: { method: string; body: any }[];
-test.beforeEach(() => { db = database(); sent = []; });
+/** What was asked of api/receipt. */
+let asked: any[];
+test.beforeEach(() => { db = database(); sent = []; asked = []; });
 test.afterEach(() => db.sqlite.close());
+
+/** The statistics while there are none, for the page at /stats. */
+const STATS = {
+  totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
+  before: [{ began: null, now: Date.now() }], funnel: [{}], retention: [{}], spread: [{}], hours: [], habits: [], power: [], after: [], attempts: [], throws: [],
+};
 
 const TICKET_KEY = 'signs tickets', HOUR = 3_600_000;
 /** The tests play faster than real time, so a ticket has to be from earlier. */
@@ -29,6 +39,12 @@ async function connect(page: Page, names = ['board', 'save']) {
     const answer = await askTicket({ env: { TICKET_KEY }, request: new Request(`${SITE}/api/ticket`, { method: 'POST', headers: { Origin: SITE }, body }) });
     await route.fulfill({ status: answer.status, json: answer.ok ? { ticket: await earlier(key, mode) } : await answer.json() });
   });
+  await page.route('**/api/receipt', async (route) => {
+    const body = route.request().postData()!;
+    asked.push(JSON.parse(body));
+    const answer = await askReceipt({ env: { TICKET_KEY }, request: new Request(`${SITE}/api/receipt`, { method: 'POST', headers: { Origin: SITE }, body }) });
+    await route.fulfill({ status: answer.status, json: await answer.json() });
+  });
   for (const name of names) await page.route(`**/api/${name}*`, async (route) => {
     const method = route.request().method(), body = route.request().postData() ?? undefined, { search } = new URL(route.request().url());
     if (name === 'board' && method !== 'GET') sent.push({ method, body: JSON.parse(body!) });
@@ -42,12 +58,20 @@ async function openWorld(page: Page) {
   await page.click('#open-scores');
   await page.click('#tab-world');
 }
-/** Scores from before joining, or typed into the storage by hand. */
-const scored = (page: Page) => page.addInitScript(() => {
+const lines = (mode = 'olympics', week = 0) => db.sqlite.prepare('SELECT value, unproven FROM board WHERE mode = ? AND (week = 0) = ? ORDER BY value').all(mode, week ? 0 : 1).map((r) => [r.value, r.unproven]);
+const own = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.board-own'])) as Promise<{ key: string; joined: boolean; receipts: Record<string, any[]>; handed: boolean }>;
+/** Whether the player has joined with a click on the World tab. */
+async function join(page: Page) {
+  await openWorld(page);
+  await page.click('#world-join');
+  await expect(page.locator('#world-status')).toContainText('Your best results so far are included');
+}
+/** Scores with no ticket, though they are from after the release with tickets for everyone. */
+const scored = (page: Page) => page.addInitScript((at) => {
   if (sessionStorage.scored) return;
   sessionStorage.scored = 'yes';
-  localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at: Date.now(), score: 60, wave: 1, kills: 3, ram: 3, upgrades: 0 }], throws: [{ at: Date.now(), value: 31.25 }] });
-});
+  localStorage['wafer-games.scores-2'] = JSON.stringify({ runs: [{ at, score: 60, wave: 1, kills: 3, ram: 3, upgrades: 0 }], throws: [{ at, value: 31.25 }] });
+}, TICKETS_SINCE);
 /** On the board already, with a result of each mode that is still to be sent. */
 async function joined(page: Page, key = 'k'.repeat(22), metres = 31.25) {
   const result = async (mode: BoardMode, entry: number[]) => ({ ticket: await earlier(key, mode), entry });
@@ -96,19 +120,10 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await page.fill('#name', 'Dana');
   await page.press('#name', 'Enter');
   await expect(page.locator('#on-world')).toBeChecked();
-  await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0].body.result).toBeNull(); // The lot from before does not count.
-  expect(players()).toEqual([]);
-  await page.click('#options-close');
-  await page.click('#play-olympics');
-  await play(page, 'olympics', '#lot', 600);
-  await expect.poll(players).toEqual([{ name: 'Dana', country: '' }]);
-  const lot = sent.length; // Once for the whole lot.
-  expect(lot).toBe(2);
+  await expect.poll(players).toEqual([{ name: 'Dana', country: '' }]); // The lot from before counts.
+  expect(sent.map((m) => Object.keys(m.body.result))).toEqual([['receipt', 'release']]); // Once for the whole lot.
   // Exactly what was thrown: rounded twice, the board could show 35.1 m for a throw that the game calls 35.2 m.
-  expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.scores-2']).throws.map((t: any) => t.value))).toContain(sent[1].body.result.entry[0]);
-  await page.click('#pause');
-  await page.click('#open-options');
+  expect(await page.evaluate(() => Math.max(...JSON.parse(localStorage['wafer-games.scores-2']).throws.map((t: any) => t.value)))).toBe(lines()[0][0]);
   await page.selectOption('#country', { label: 'Israel' });
   await expect(page.locator('#country-flag')).toHaveText('🇮🇱');
   await expect.poll(players).toEqual([{ name: 'Dana', country: 'IL' }]);
@@ -179,14 +194,13 @@ test('opting out before entering a name, and a name from before the board, put n
   await expect(other.locator('#on-world')).not.toBeChecked();
 });
 
-test('saved scores never get on the board, however they got there', async ({ page }) => {
+test('saved scores without a ticket never get on the board', async ({ page }) => {
   await connect(page);
   await scored(page);
   await open(page);
-  await openWorld(page);
-  await page.click('#world-join');
-  await expect(page.locator('#world-status')).toContainText('Your next runs and throws count');
+  await join(page);
   await expect(page.locator('#world-lists')).toContainText('Nobody yet');
+  expect(asked).toEqual([]);
   expect(sent.map((m) => m.body.result)).toEqual([null]);
   expect(players()).toEqual([]);
 });
@@ -244,7 +258,44 @@ test('a result that does not get on the board says why', async ({ page }) => {
   await expect(note).toBeEmpty();
 });
 
-test('a run in which the player joins the board says that only the next one counts', async ({ page }) => {
+/* ---------- Before joining ---------- */
+
+test('a run and a lot from before joining are on the board after it, for this week and all time', async ({ page }) => {
+  await connect(page);
+  await open(page);
+  await page.click('#play-defense');
+  await play(page, 'game', '#over', 900);
+  const { score } = await state(page);
+  await expect.poll(async () => Object.keys((await own(page)).receipts)).toEqual(['defense']);
+  await expect(page.locator('#over-board')).toBeEmpty();
+  await page.click('#again');
+  await page.keyboard.press('Escape');
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await expect.poll(async () => Object.keys((await own(page)).receipts).sort()).toEqual(['defense', 'olympics']);
+  expect(asked.map((a) => a.mode)).toEqual(['defense', 'olympics']); // Once for each, when it was over.
+  expect(sent).toEqual([]);
+  expect(db.sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+  await page.click('#pause');
+
+  const { key, receipts } = await own(page);
+  await join(page);
+  await expect(shown(page)).toHaveCount(2);
+  for (const week of [0, 1]) expect([lines('defense-2', week), lines('olympics', week)]).toEqual([[[score, 0]], [[receipts.olympics[0].entry[0], 0]]]);
+  expect(sent.map((m) => m.body.key)).toEqual([key, key]);
+  expect(await own(page)).toMatchObject({ key, joined: true, receipts: { defense: [], olympics: [] } });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage['wafer-games.achievements-2']).done)).toContain('er');
+
+  // Leaving takes all of it, and the next results are collected under another key.
+  await page.click('#world-leave');
+  await expect(page.locator('#world-status')).toContainText('erased from the board');
+  expect(lines()).toEqual([]);
+  const next = await own(page);
+  expect(next).toMatchObject({ joined: false, receipts: {} });
+  expect(next.key).not.toBe(key);
+});
+
+test('a lot in which the player joins the board counts', async ({ page }) => {
   await connect(page);
   await open(page);
   await page.click('#play-olympics');
@@ -256,8 +307,228 @@ test('a run in which the player joins the board says that only the next one coun
   await page.click('#options-close');
   await page.click('#resume');
   await play(page, 'olympics', '#lot', 600);
-  await expect(page.locator('#lot-board')).toContainText('You joined the World board after this began');
-  expect(players()).toEqual([]);
+  await expect.poll(players).toHaveLength(1);
+  await expect(page.locator('#lot-board')).toBeEmpty();
+});
+
+test('whoever was offline at the start or the end of a lot is told that it cannot count, but not those who have opted out', async ({ page, other }) => {
+  for (const p of [page, other]) {
+    p.removeAllListeners('console'); // It logs the failures.
+    await connect(p);
+  }
+  let down = 'ticket';
+  for (const p of [page, other]) for (const what of ['ticket', 'receipt']) await p.route(`**/api/${what}`, (route) => (down === what ? route.abort() : route.fallback()));
+  await other.addInitScript(() => { localStorage['wafer-games.options'] ??= '{"board":"","times":{"board":5}}'; });
+  const lot = async (p: Page) => {
+    await play(p, 'olympics', '#lot', 600);
+    await expect(p.locator('#lot')).toBeVisible();
+  };
+  for (const p of [page, other]) {
+    await open(p);
+    await p.click('#play-olympics');
+    await lot(p);
+  }
+  const note = page.locator('#lot-board'), TEXT = 'The World board could not be reached, so this result cannot count there if you join.';
+  await expect(note).toHaveText(TEXT);
+  down = 'receipt';
+  await page.click('#next-lot');
+  await lot(page);
+  await expect(note).toHaveText(TEXT);
+  expect((await own(page)).receipts).toEqual({});
+  down = '';
+  await page.click('#next-lot');
+  await lot(page);
+  await expect.poll(async () => Object.keys((await own(page)).receipts)).toEqual(['olympics']);
+  await expect(note).toBeEmpty();
+
+  await expect(other.locator('#lot-board')).toBeEmpty();
+  await other.click('#next-lot');
+  await lot(other);
+  await expect.poll(async () => Object.keys((await own(other)).receipts)).toEqual(['olympics']); // Checked all the same.
+  expect(sent).toEqual([]);
+});
+
+test('the key for the board and the id of the statistics are never sent together', async ({ page }) => {
+  await atSite(page);
+  await connect(page, ['board', 'save', 'diagnostics']);
+  const requests: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) requests.push(`${r.url()} ${r.postData()}`); });
+  await open(page);
+  await page.click('#play-olympics');
+  await play(page, 'olympics', '#lot', 600);
+  await expect.poll(async () => Object.keys((await own(page)).receipts)).toEqual(['olympics']);
+  await page.click('#pause');
+  const { key } = await own(page), id = await page.evaluate(() => localStorage['wafer-games.player'] as string);
+  await join(page);
+  for (const secret of [key, id]) expect(requests.some((r) => r.includes(secret))).toBe(true);
+  expect(requests.filter((r) => r.includes(key) && r.includes(id))).toEqual([]);
+});
+
+test.describe('results from before there were tickets for everyone', () => {
+  // Shortly after the release, for the functions and in the browser.
+  const real = Date.now, shift = TICKETS_SINCE + HOUR / 2 - Date.now();
+  test.beforeEach(() => { Date.now = () => real() + shift; });
+  test.afterEach(() => { Date.now = real; });
+  const old = async (page: Page) => {
+    await page.addInitScript((shift) => { const real = Date.now; Date.now = () => real() + shift; }, shift);
+    await page.addInitScript((at) => {
+      if (sessionStorage.old) return;
+      sessionStorage.old = 'yes';
+      const run = { wave: 1, kills: 3, ram: 3, upgrades: 0 };
+      localStorage['wafer-games.scores-2'] = JSON.stringify({
+        runs: [{ at: at - 20 * 86_400_000, score: 90, ...run }, { at: at - 5000, score: 60, ...run }, { at: at - 4000, score: 30, ...run }, { at: at - 3000, score: 9e9, ...run }],
+        throws: [{ at: 0, value: 40 }, { at: at + 1000, value: 50 }],
+      });
+      localStorage['wafer-games.nights'] = JSON.stringify({ nights: [[at - 6000, 100, 40]] });
+    }, TICKETS_SINCE);
+  };
+
+  test('are handed in once, and are on the board after joining, however much later', async ({ page }) => {
+    await connect(page);
+    await old(page);
+    await open(page);
+    await expect.poll(async () => (await own(page)).handed).toBe(true);
+    // The best of all time and of this week, without what the game cannot give or what is from after the release.
+    expect(asked.map((a) => [a.mode, a.entry])).toEqual([['defense', [90, 1, 3]], ['defense', [60, 1, 3]], ['night', [100, 40]], ['olympics', [40]]]);
+    expect(sent).toEqual([]);
+    await page.reload();
+    await loaded(page);
+    await join(page);
+    await expect(shown(page)).toHaveCount(2);
+    expect(asked).toHaveLength(4);
+    expect([lines('defense-2'), lines('defense-2', 1), lines('night'), lines('olympics'), lines('olympics', 1)]).toEqual([[[90, 1]], [[60, 1]], [[100, 1]], [[40, 1]], []]);
+  });
+
+  test('of a player who is on the board already are sent at once, but not what is there', async ({ page }) => {
+    await connect(page);
+    await old(page);
+    await page.addInitScript(([key, week]) => {
+      localStorage['wafer-games.options'] ??= JSON.stringify({ board: key, times: { board: 5 } });
+      localStorage['wafer-games.board-2'] ??= JSON.stringify({ key, profile: '', sent: { night: [week, 100, 40] }, waiting: {}, into: '' });
+    }, ['k'.repeat(22), weekOf(TICKETS_SINCE)] as const);
+    await open(page);
+    await expect.poll(() => lines('olympics')).toEqual([[40, 1]]);
+    expect(lines('defense-2')).toEqual([[90, 1]]);
+    expect(asked.map((a) => a.mode)).toEqual(['defense', 'defense', 'olympics']);
+    expect(new Set(asked.map((a) => a.key))).toEqual(new Set(['k'.repeat(22)]));
+    // They hold back no lower one, as the owner may strike them out.
+    expect(await page.evaluate(() => JSON.parse(localStorage['wafer-games.board-2']).sent)).toEqual({ night: [weekOf(TICKETS_SINCE), 100, 40] });
+  });
+
+  test('are marked on the statistics page, where the owner takes a single one off the board and puts it back', async ({ page, other }) => {
+    await connect(page);
+    await old(page);
+    await open(page);
+    await join(page);
+    await expect.poll(() => lines('olympics')).toEqual([[40, 1]]);
+    const id = await boardId('n'.repeat(22));
+    db.sqlite.prepare("INSERT INTO board_players (id, name, country, hidden, day) VALUES (?, 'Noa', '', 0, 1)").run(id);
+    db.sqlite.prepare("INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, 'olympics', 0, 20, 0, 1)").run(id);
+
+    await other.route('**/api/diagnostics?*', (route) => route.fulfill({ json: STATS }));
+    await other.route('**/api/moderate', async (route) => {
+      const method = route.request().method(), body = route.request().postData() ?? undefined;
+      const answer = await (method === 'GET' ? listPlayers : moderate)({ env: { DB: db.DB, STATS_KEY: 'secret' }, request: new Request(`${SITE}/api/moderate`, { method, headers: { Origin: SITE, Authorization: route.request().headers().authorization }, body }) });
+      await route.fulfill({ status: answer.status, body: await answer.text() });
+    });
+    await other.goto('/stats.html');
+    await other.fill('#key', 'secret');
+    await other.click('#login button');
+    const all = other.locator('#world tr'), throwOf = all.filter({ hasNotText: 'Noa' }).locator('td').nth(2);
+    await expect(all).toHaveCount(2);
+    await expect(throwOf).toContainText('40.0 m');
+    await expect(throwOf).toContainText('Before tickets');
+    await expect(all.filter({ hasText: 'Noa' })).not.toContainText('Before tickets');
+    await other.check('#world-old');
+    await expect(all.filter({ hasText: 'Noa' })).toBeHidden();
+    await expect(throwOf).toBeVisible();
+
+    await throwOf.getByRole('button', { name: 'Invalidate 40.0 m' }).click();
+    await expect(other.locator('#world-message')).toContainText('off the board');
+    await expect(all.filter({ hasText: 'Noa' })).toBeHidden(); // The filter stays.
+    await page.locator('[name=span][value=all]').check();
+    await expect(page.locator('#world-lists')).toContainText('1:40');
+    await expect(page.locator('#world-lists')).not.toContainText('40.0 m');
+    await throwOf.getByRole('button', { name: 'Restore 40.0 m' }).click();
+    await expect(other.locator('#world-message')).toContainText('on the board again');
+    await page.locator('[name=span][value=week]').check();
+    await page.locator('[name=span][value=all]').check();
+    await expect(page.locator('#world-lists')).toContainText('40.0 m');
+  });
+});
+
+/** Not on the board, with a receipt for a throw. */
+async function collected(page: Page, metres: number, key = 'q'.repeat(22), options: object = {}) {
+  const receipt = await makeReceipt(TICKET_KEY, await boardId(key), { mode: 'olympics', entry: [metres], node: 0, began: Date.now() - HOUR, seconds: 60, unproven: false });
+  await page.addInitScript(([own, options]) => {
+    if (sessionStorage.given) return;
+    sessionStorage.given = 'yes';
+    localStorage['wafer-games.board-own'] = own;
+    localStorage['wafer-games.options'] = options;
+  }, [JSON.stringify({ key, joined: false, receipts: { olympics: [{ receipt, entry: [metres], at: Date.now() - HOUR, unproven: false }] }, waiting: {}, handed: true }), JSON.stringify(options)]);
+}
+
+test('a device that joins the board through a sync link brings its results from before along', async ({ page, other }) => {
+  const KEY = 'k'.repeat(22), OWN = 'q'.repeat(22);
+  for (const p of [page, other]) await connect(p);
+  await joined(page);
+  await collected(other, 60.5);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
+  await open(page);
+  await expect.poll(() => lines()).toEqual([[31.25, 0]]);
+  await page.click('#open-options');
+  await page.click('#sync-on');
+  await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
+  await page.locator('#sync-share').getByRole('button', { name: 'Copy link' }).click();
+  await other.goto(`/${new URL(await page.evaluate(() => (window as any).copied as string)).hash}`);
+  await loaded(other);
+  await other.click('#join-yes');
+  await openWorld(other);
+  await expect.poll(() => lines()).toEqual([[60.5, 0]]);
+  await expect.poll(players).toHaveLength(1);
+  expect(sent.filter((m) => m.method === 'DELETE').map((m) => m.body)).toEqual([{ key: OWN, into: KEY }]);
+  await expect.poll(() => own(other)).toMatchObject({ key: KEY, joined: true, receipts: {} });
+
+  // Starting over on one device erases what the other one has kept.
+  await other.click('#scores-close');
+  await other.click('#open-options');
+  await other.click('#reset');
+  await Promise.all([other.waitForEvent('load'), other.click('#reset-yes')]);
+  await loaded(other);
+  await expect.poll(players).toEqual([]);
+});
+
+test('starting over, opting out and deleting all data erase the receipts', async ({ page }) => {
+  await connect(page);
+  await collected(page, 60.5);
+  await open(page);
+  const receipts = async () => Object.keys((await own(page)).receipts), give = async () => {
+    const was = await own(page);
+    await page.evaluate((o) => { localStorage['wafer-games.board-own'] = JSON.stringify(o); }, { ...was, receipts: { olympics: [{ receipt: 'x', entry: [60.5], at: 5, unproven: false }] } });
+    return was.key;
+  };
+  expect(await receipts()).toEqual(['olympics']);
+  await page.click('#open-options');
+  await page.click('#reset');
+  await Promise.all([page.waitForEvent('load'), page.click('#reset-yes')]);
+  await loaded(page);
+  expect(await receipts()).toEqual([]);
+  expect((await own(page)).key).not.toBe('q'.repeat(22));
+
+  let key = await give();
+  await page.click('#open-options');
+  await page.uncheck('#on-world');
+  await expect.poll(receipts).toEqual([]);
+  expect((await own(page)).key).not.toBe(key);
+
+  key = await give();
+  await page.route('**/api/diagnostics', (route) => route.fulfill({ status: 204 }));
+  await page.click('#erase');
+  await Promise.all([page.waitForEvent('load'), page.click('#erase-yes')]);
+  await loaded(page);
+  expect(await receipts()).toEqual([]);
+  expect((await own(page)).key).not.toBe(key);
+  expect(sent).toEqual([]);
 });
 
 test('a player of the first version of the board stays on it', async ({ page }) => {
@@ -343,11 +614,8 @@ test('names of strangers are only text, and a broken answer does no harm', async
 });
 
 test('the owner hides a player on the statistics page', async ({ page }) => {
-  const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, score: 60, metres: null, doubts: ['Zombie attack: unusually <i>fast</i>'] };
-  await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: {
-    totals: [{}], runs: [{}], lots: [{}], practice: [{}], counts: [{}], weapons: [{}], progress: [{}], modes: [], days: [], waves: [], lengths: [], badges: [], upgrades: [], devices: [], countries: [], shares: [], errors: [],
-    before: [{ began: null, now: Date.now() }], funnel: [{}], retention: [{}], spread: [{}], hours: [], habits: [], power: [], after: [], attempts: [], throws: [],
-  } }));
+  const row = { id: 'a'.repeat(32), name: '<b>Dana</b>', country: 'IL', hidden: 0, results: [{ mode: 'defense', value: 60, wave: 1, ever: 1, week: 1, unproven: 0, invalid: 0 }], doubts: ['Zombie attack: unusually <i>fast</i>'] };
+  await page.route('**/api/diagnostics?*', (route) => route.fulfill({ json: STATS }));
   await page.route('**/api/moderate', (route) => {
     expect(route.request().headers().authorization).toBe('Bearer secret');
     if (route.request().method() === 'GET') return route.fulfill({ json: { players: [row] } });
@@ -361,8 +629,8 @@ test('the owner hides a player on the statistics page', async ({ page }) => {
   await page.click('#login button');
   await expect(page.locator('#world th')).toHaveText('<b>Dana</b> (IL)Zombie attack: unusually <i>fast</i>');
   await expect(page.locator('#world th small')).toBeVisible();
-  await page.locator('#world button').click();
-  await expect(page.locator('#world button')).toHaveText('Show');
+  await page.getByRole('button', { name: 'Hide <b>Dana</b>' }).click();
+  await expect(page.getByRole('button', { name: 'Show <b>Dana</b>' })).toHaveText('Show');
   await expect(page.locator('#world-message')).toContainText('is hidden');
 });
 
@@ -424,13 +692,13 @@ for (const [where, leave] of [
 
 test('two devices that were both on the board keep the best of both when they are linked', async ({ page, other }) => {
   const KEY = 'k'.repeat(22), OTHER = 'q'.repeat(22);
-  const lines = () => db.sqlite.prepare("SELECT value FROM board WHERE week = 0 AND mode = 'olympics' ORDER BY value").all().map((r) => r.value);
+  const best = () => lines().map(([value]) => value);
   for (const p of [page, other]) await connect(p);
   await joined(page);
   await joined(other, OTHER, 60.5);
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as any).copied = s; } } }));
   await open(page);
-  await expect.poll(lines).toEqual([31.25]);
+  await expect.poll(best).toEqual([31.25]);
   await page.click('#open-options');
   await page.click('#sync-on');
   await expect(page.locator('#sync-status')).toHaveText('The link is ready.');
@@ -449,17 +717,17 @@ test('two devices that were both on the board keep the best of both when they ar
   await expect(other.locator('#join-text')).not.toContainText('World board'); // It is on the board already.
   await other.click('#join-yes');
   await expect.poll(() => other.evaluate(() => JSON.parse(localStorage['wafer-games.board-2']).into)).toBe(KEY);
-  expect(lines()).toEqual([31.25]);
+  expect(best()).toEqual([31.25]);
   await other.evaluate(() => (window as any).back());
   await openWorld(other);
-  await expect.poll(lines).toEqual([60.5]);
+  await expect.poll(best).toEqual([60.5]);
   await expect.poll(players).toHaveLength(1);
   expect(sent.filter((m) => m.method === 'DELETE').map((m) => m.body)).toEqual([{ key: OTHER, into: KEY }]);
 
   // Leaving still erases all of it.
   await other.click('#world-leave');
   await expect.poll(players).toEqual([]);
-  expect(lines()).toEqual([]);
+  expect(best()).toEqual([]);
 });
 
 test('whoever has left the board is told before a sync link brings them back, and can say no', async ({ page, other }) => {
