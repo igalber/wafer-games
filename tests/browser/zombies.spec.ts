@@ -99,6 +99,24 @@ test('with every upgrade, each weapon works and the boss can be beaten', async (
   expect(result.chilled).toBeLessThan(result.normal * 0.6);
 });
 
+test('on a later node some zombies take one more hit, and on the first one none does', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  const health = await page.evaluate(() => {
+    const { zombies, eye } = (window as any).game;
+    const seen = (kind: string, tough?: number) => {
+      zombies.clear();
+      for (let i = 0; i < 60; i++) zombies.spawn(0, kind, eye.clone().set(0, 0, -20 - i), null, tough);
+      return zombies.walking.map((z: any) => z.hp) as number[];
+    };
+    return { plain: seen('walker'), all: seen('frozen', 1), some: seen('walker', 0.15) };
+  });
+  expect(new Set(health.plain)).toEqual(new Set([1]));
+  expect(new Set(health.all)).toEqual(new Set([3]));
+  expect(health.some.filter((hp) => hp === 2).length).toBeGreaterThan(2);
+  expect(health.some.filter((hp) => hp === 2).length).toBeLessThan(20);
+});
+
 test('zombies differ, and the hazard colours the suit but not the skin and teeth', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');

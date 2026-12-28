@@ -4,7 +4,7 @@ import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
 import { gb, progress } from './progress';
-import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, renew, same, type Save, seal, FRESH_ERA, total, unseal, worth } from './save';
+import { clean, keyIn, type Keys, keysOf, linkTo, merge, newDevice, newKey, nextEra, nodeOf, renew, same, type Save, seal, FRESH_ERA, total, unseal, upgradesOf, withoutRam, worth } from './save';
 import { scores } from './scores';
 import { adoptSettings, boardChosen, settings, settingsNow } from './settings';
 import { shareButtons, SITE_URL } from './share';
@@ -43,7 +43,7 @@ function setLink(next: Link | null) {
   if (next) {
     write(KEY, JSON.stringify(next));
     write(HINTED, NEVER); // Whoever has a link needs no hint, also after leaving it.
-  } else for (const { name } of [SAVED.sync, SAVED.firstSync]) drop(name); // Also the one of the first release.
+  } else for (const { name } of [SAVED.sync, SAVED.secondSync, SAVED.firstSync]) drop(name); // Also those of earlier versions.
 }
 /** Another tab may have left the link, joined another one or started over, and this one must neither bring back what was before nor count anything twice. So the link is read again before each use.
     Returns whether it is still the one with this key. */
@@ -64,24 +64,25 @@ function cached(key: string) {
 
 /** What has been reached, but for the counters. With a cheat on, it is still what was really reached. */
 const reached = () => ({
-  owned: progress.bought, done: achievements.earned, stock: progress.stocked,
+  ...progress.rows, done: achievements.earned,
   score: readNumber(RECORDS.score), metres: readNumber(RECORDS.metres), streak: readNumber(RECORDS.streak),
   ...scores.rows,
 });
 /** All of it, as this device knows it. */
 function collect(l: Link): Save {
-  const [ram, bonks] = total(l.others);
+  // Once the player has left a node here, the others have added no RAM yet.
+  const others = progress.era > l.era ? withoutRam(l.others) : l.others, [ram, bonks] = total(others);
   return clean({
-    era: l.era, since: l.since,
-    devices: { ...l.others, [l.device]: [progress.share(l.device, ram), achievements.share(l.device, bonks)] },
+    era: Math.max(l.era, progress.era), since: l.since,
+    devices: { ...others, [l.device]: [progress.share(l.device, ram), achievements.share(l.device, bonks)] },
     ...reached(),
     settings: settingsNow(),
   });
 }
-/** Puts what a save has in the place of what was reached here. `afresh`: also of the runs, which are otherwise added. `l`: the link it comes with. */
-function put(all: Save, afresh: boolean, l?: Link) {
+/** Puts what a save has in the place of what was reached here. `afresh`: also of the runs, which are otherwise added. `l`: the link it comes with. `era`: see `progress.era`. */
+function put(all: Save, afresh: boolean, era: number, l?: Link) {
   const [ram, bonks] = total(all.devices), others = l && total(l.others);
-  progress.adopt(ram, all.owned, all.stock, others && [l.device, others[0]]);
+  progress.adopt(ram, all, era, others && [l.device, others[0]]);
   adoptAchievements(all.done, bonks, others && [l.device, others[1]]);
   for (const [what, key] of Object.entries(RECORDS)) saveNumber(key, all[what as keyof typeof RECORDS]);
   scores.adopt(all, afresh);
@@ -89,14 +90,18 @@ function put(all: Save, afresh: boolean, l?: Link) {
 /** Takes over what other devices have added. Upgrades change with it, so not in the middle of a run. Returns whether there was anything. */
 export function takeOver() {
   if (!link || !linked() || !known) return false;
-  const before = collect(link), all = merge(before, known.save), { board } = settings, afresh = all.era !== link.era;
+  const before = collect(link), all = merge(before, known.save), { board } = settings;
+  // Either the player has started over, or left a node, which only takes what belongs to it.
+  const afresh = all.era !== link.era && all.since > link.since, left = all.era !== link.era && !afresh;
   const { [link.device]: _, ...others } = all.devices, next = { ...link, era: all.era, since: all.since, others };
   if (afresh) backUp(); // Not if another tab has made it, or the player has started over in that one: then the link has the era already.
-  put(all, afresh, next);
+  else if (all.era > before.era) drop(BACKUP); // There is no way back from this.
+  put(all, afresh, afresh ? 0 : left ? all.era : progress.era, next);
   setLink(next); // Last: until then, what is saved without its own count of the others goes by the old one.
   adoptSettings(all.settings);
   if (afresh) dropReceipts(); // Starting over erases the results instead.
   else carryOver(board);
+  if (left) showBackup();
   return !same(before, collect(next));
 }
 
@@ -238,7 +243,7 @@ function showBackup(asking = false) {
   if (!backup) return;
   const { day, save } = backup, sum = (ram: number, upgrades: number, done: number) => `RAM ${gb(ram)}, upgrades ${upgrades}, achievements ${done}`;
   $('sync-back').textContent = `Go back to ${day}`;
-  $('sync-back-text').textContent = `Go back to the progress this device had on ${day} (${sum(total(save.devices)[0], save.owned.length, save.done.length)})? `
+  $('sync-back-text').textContent = `Go back to the progress this device had on ${day} (${sum(total(save.devices)[0], upgradesOf(save.owned).length, save.done.length)})? `
     + `It replaces what you have here now (${sum(progress.lifetime, progress.count, achievements.earned.length)})${link ? ', and this device stops syncing' : ''}.`;
 }
 function forget() {
@@ -313,7 +318,7 @@ $('sync-back-yes').addEventListener('click', () => {
   const backup = readBackup();
   if (!backup) return show();
   forget(); // First, or the next sync would replace it again.
-  put(backup.save, true);
+  put(backup.save, true, 0);
   try { localStorage.removeItem(BACKUP); } catch { /* storage may be blocked */ }
   show();
   shell.changed();
@@ -339,7 +344,7 @@ shareButtons($('sync-share'), () => 'My Wafer Games save, only for my own device
 /** To be called with `wipe`, before the page is reloaded: what is erased here is erased on all devices. */
 export function startOver() {
   if (!link) return;
-  const era = link.era + 1;
+  const era = nextEra(Math.max(link.era, known?.save.era ?? 0)); // The player may just have left a node.
   setLink({ ...link, era, since: era, others: {} });
   link = null; // The page still has the erased progress in memory, and must not store it once more while it closes.
 }
@@ -410,7 +415,7 @@ async function open(key: string) {
       ['', 'In the link', 'Here'],
       row('Nickname', acceptName(s.settings.name?.[0]) || '–', settings.name || '–'),
       row('RAM earned', gb(total(s.devices)[0]), gb(progress.lifetime)),
-      row('Upgrades', s.owned.length, progress.count),
+      row('Upgrades', upgradesOf(s.owned).length, progress.count),
       row('Achievements', s.done.length, achievements.earned.length),
       row('Best score', s.score, readNumber(RECORDS.score)),
       row('Best throw', `${s.metres.toFixed(1)} m`, `${readNumber(RECORDS.metres).toFixed(1)} m`),
@@ -430,6 +435,7 @@ $('join-yes').addEventListener('click', () => {
   // Whoever is on the World board stays there, unless the link brings other lines or was left later.
   adoptSettings(save.settings.board?.[0] ? save.settings : { ...save.settings, board: settingsNow().board });
   carryOver(board);
+  progress.join(nodeOf(save.owned), save.era);
   // What the others have is counted as theirs; only what this device has on top of it is added.
   setLink({ key, device: newDevice(), era: save.era, since: save.since, others: save.devices });
   known = { version, save };

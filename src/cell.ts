@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { slotAt, stationAt } from './aim';
 import { sfx } from './audio';
-import { HOIST_PACE, SERVO_PACE, TOSS_BOOST } from './balance';
+import { HOIST_PACE, SERVO_PACE, TOSS_BOOST, type TrackId } from './balance';
 import { launch, type Pitch } from './flight';
 import { DOCK_X, PORT_Y } from './foup';
 import type { Lot } from './lots';
@@ -22,6 +22,8 @@ type Setup = {
   tempo?: number;
   /** Height at which wafers are carried and thrown. */
   height?: number;
+  /** Has every upgrade at the best level that the player has ever had, on whatever node: for the modes that are the same on all of them. */
+  best?: boolean;
 };
 
 /** The robot with its load ports, the same in every mode: `reset` gives them the upgrades bought so far. */
@@ -43,13 +45,14 @@ export class Cell {
     this.busy = false;
     this.queued = this.hovered = null;
   }
+  private level(track: TrackId) { return this.setup.best ? progress.best(track) : progress.level(track); }
   reset() {
     this.clear();
     progress.renew();
-    this.robot.dual = progress.level('arm') > 0;
-    this.robot.pace = SERVO_PACE[progress.level('servo')] * (this.setup.tempo ?? 1);
-    for (let i = 0; i <= progress.level('port'); i++) {
-      const s = new Station(i, { supply: this.setup.supply, pace: HOIST_PACE[progress.level('hoist')], auto: progress.level('auto') });
+    this.robot.dual = this.level('arm') > 0;
+    this.robot.pace = SERVO_PACE[this.level('servo')] * (this.setup.tempo ?? 1);
+    for (let i = 0; i <= this.level('port'); i++) {
+      const s = new Station(i, { supply: this.setup.supply, pace: HOIST_PACE[this.level('hoist')], auto: this.level('auto') });
       this.stations.push(s);
       this.root.add(s.root, s.rail);
     }
@@ -57,7 +60,7 @@ export class Cell {
   /** Whether a wafer can be tossed now. */
   get ready() { return !this.busy && this.robot.loaded >= 0; }
   has(state: Station['state']) { return this.stations.some((s) => s.state === state); }
-  get boost() { return TOSS_BOOST[progress.level('toss')]; }
+  get boost() { return TOSS_BOOST[this.level('toss')]; }
 
   /** Moves a FOUP along, or picks the wafer in the slot (-1: the top one). */
   tap(station: Station, slot: number) {

@@ -17,8 +17,11 @@ let broken: number;
 let held: Promise<void> | null;
 /** Holds all answers back until the function that it returns is called. */
 const hold = () => { let release!: () => void; held = new Promise((done) => { release = () => { held = null; done(); }; }); return release; };
-/** All RAM ever earned, as saved on the server. */
-const savedRam = async (link: string) => total((await unseal(await keysOf(link.slice(-22)), db.sqlite.prepare('SELECT data FROM saves').get()!.data as string)).devices)[0];
+/** All RAM ever earned, as saved on the server under this link. */
+const savedRam = async (link: string) => {
+  const keys = await keysOf(link.slice(-22));
+  return total((await unseal(keys, db.sqlite.prepare('SELECT data FROM saves WHERE id = ?').get(keys.id)!.data as string)).devices)[0];
+};
 test.beforeEach(() => {
   db = database();
   requests = [];
@@ -57,7 +60,7 @@ async function start(page: Page, { ram = 0, owned = [], done = [], bonks = 0, sc
     if (sessionStorage.given) return; // A reload keeps what the game saved, or erased.
     sessionStorage.given = 'yes';
     for (const [key, value] of Object.entries(items)) localStorage[`wafer-games.${key}`] = value;
-  }, { 'progress-2': JSON.stringify({ ram, owned, stock: {} }), 'achievements-2': JSON.stringify({ done, bonks }), 'best-score-2': String(score), best: String(metres), ...(scores && { 'scores-2': JSON.stringify(scores) }) });
+  }, { 'progress-3': JSON.stringify({ ram, owned, stock: {} }), 'achievements-2': JSON.stringify({ done, bonks }), 'best-score-2': String(score), best: String(metres), ...(scores && { 'scores-2': JSON.stringify(scores) }) });
   await page.goto(address);
   await loaded(page);
 }
@@ -128,12 +131,12 @@ test('a link brings progress, options and the name to another device, which adds
 test('everything that the list of saved items marks as synced reaches the other device', async ({ page, other }) => {
   /** For each item something that no new device has, in every field. */
   const GIVEN: Record<string, any> = {
-    progress: { ram: 70, owned: ['laser1', 'port1', 'power1', 'servo1'], stock: { laser: 2 } },
+    progress: { ram: 70, owned: ['laser1', 'port1', 'power1', 'servo1'], stock: { laser: 2 }, wave: 23, peak: [3, 0, 0, 1, 0, 1, 2] },
     achievements: { bonks: 7, done: ['edge', 'first'] },
     score: 900, metres: 20.5, streak: 6,
     scores: { runs: [{ at: 5, score: 900, wave: 6, kills: 40, ram: 30, upgrades: 2 }], throws: [{ at: 6, value: 20.5 }], streaks: [{ at: 7, value: 6 }] },
     nights: { nights: [[8, 310, 120]] },
-    options: { volume: 0.4, hideTips: true, camera: 'tactical', name: 'Dana', country: 'IL', board: 'k'.repeat(22), freshTold: true, times: { volume: 1, hideTips: 2, camera: 3, name: 4, country: 5, board: 6, freshTold: 7 } },
+    options: { volume: 0.4, hideTips: true, camera: 'tactical', name: 'Dana', country: 'IL', board: 'k'.repeat(22), freshTold: true, night: true, times: { volume: 1, hideTips: 2, camera: 3, name: 4, country: 5, board: 6, freshTold: 7, night: 1 } },
   };
   const synced = Object.entries<Item>(SAVED).filter(([, item]) => item.sync.length);
   expect(Object.keys(GIVEN).sort(), 'src/storage.ts marks these items as synced, so each needs an example in this test').toEqual(synced.map(([key]) => key).sort());
@@ -292,14 +295,14 @@ for (const upgrades of [44, 5]) test(`linked devices with ${upgrades} old upgrad
   const old = (device: Page) => device.evaluate(async ([key, upgrades]) => {
     const { clean, keysOf, seal } = await import(/* @vite-ignore */ String('/src/save.ts'));
     window.stop();
-    const l = JSON.parse(localStorage['wafer-games.sync-2']);
+    const l = JSON.parse(localStorage['wafer-games.sync-3']);
     localStorage['wafer-games.sync'] = JSON.stringify({ ...l, era: 2, since: 0 });
     localStorage['wafer-games.progress'] = JSON.stringify({ ram: 100, owned: ['servo1'] });
     localStorage['wafer-games.achievements'] = localStorage['wafer-games.achievements-2'];
     sessionStorage.old = '1';
     return seal(await keysOf(key), clean({ era: 2, since: 0, devices: { dold: [108, 5] }, owned: Array.from({ length: upgrades }, (_, i) => `u${i}`), done: ['first', 'z-max'], score: 900 })) as Promise<string>;
   }, [link.slice(-22), upgrades] as const);
-  const forget = (device: Page) => device.addInitScript(() => { if (sessionStorage.old === '1') { sessionStorage.old = '2'; for (const key of Object.keys(localStorage)) if (key.endsWith('-2') || key.endsWith('fresh-start')) localStorage.removeItem(key); } });
+  const forget = (device: Page) => device.addInitScript(() => { if (sessionStorage.old === '1') { sessionStorage.old = '2'; for (const key of Object.keys(localStorage)) if (/-[23]$/.test(key) || key.endsWith('fresh-start')) localStorage.removeItem(key); } });
   const data = await old(page);
   await old(other);
   db.sqlite.prepare('UPDATE saves SET data = ?, version = version + 1 WHERE id = ?').run(data, id);
@@ -660,12 +663,137 @@ test('high scores and finished runs reach the other device, once, and starting o
   expect(await lists(other)).toEqual({ runs: [], throws: [], streaks: [] });
 });
 
+/* ---------- Technology nodes ---------- */
+
+const node = (page: Page) => page.evaluate(async () => {
+  const { progress, nodesKnown } = await import('/src/progress.ts' as string);
+  const { node, again, ram, bought, wave } = progress;
+  return { node, again, ram, bought: [...bought].sort(), wave, known: nodesKnown(), port: progress.best('port') } as Record<string, unknown>;
+});
+const shrink = (page: Page) => page.evaluate(() => (window as any).game.progress.shrink() as boolean);
+
+test('moving to the next node, and back to the first, goes to the other device with all records, and nothing of before comes back', async ({ page, other }) => {
+  allowRefusals(page);
+  allowRefusals(other);
+  const run = (at: number, score: number) => ({ at, score, wave: 9, kills: 30, ram: 90, upgrades: 2 });
+  await start(page, { ram: 300, owned: ['servo1', 'port1', 'port2'], done: ['first'], bonks: 40, score: 900, metres: 20, scores: { runs: [run(1, 900)], throws: [], streaks: [] } });
+  await page.evaluate(() => (window as any).game.progress.reach(31));
+  const link = await createLink(page);
+  await start(other, {}, link);
+  await other.click('#join-yes');
+  await synced(other);
+  expect(await node(other)).toMatchObject({ node: 0, again: false, ram: 300, wave: 31, known: true });
+
+  // The other one plays on without a connection, in a run, while the player moves on here.
+  broken = 500;
+  await earn(other, 70);
+  await other.evaluate(() => { const { scores } = (window as any).game; scores.addRun({ score: 5000, wave: 33, kills: 9, ram: 70, upgrades: 3 }); });
+  broken = 0;
+  expect(await shrink(page)).toBe(true);
+  await earn(page, 4);
+  await hide(page, true);
+  await expect.poll(() => savedRam(link)).toBe(4);
+  await other.reload();
+  await loaded(other);
+  await synced(other);
+  const there = { node: 1, again: true, ram: 4, bought: ['port1'], wave: 0, known: true, port: 2 };
+  await expect.poll(() => node(other)).toEqual(there);
+  await page.reload();
+  await loaded(page);
+  await synced(page);
+  expect(await node(page)).toEqual(there);
+  for (const device of [page, other]) {
+    expect((await saved(device)).runs.map((r: { score: number }) => r.score).sort()).toEqual([5000, 900]);
+    expect(await bonks(device)).toBe(40);
+  }
+  expect(await savedRam(link)).toBe(4);
+
+  // Back from the other one.
+  await other.evaluate(() => (window as any).game.progress.restart());
+  await earn(other, 6);
+  await synced(other);
+  await hide(other, true);
+  await expect.poll(() => savedRam(link)).toBe(6);
+  await earn(page, 90); // Too late.
+  await page.reload();
+  await loaded(page);
+  await synced(page);
+  for (const device of [page, other]) expect(await node(device)).toEqual({ node: 0, again: true, ram: 6, bought: [], wave: 0, known: true, port: 2 });
+
+  // Only starting over ends all of it.
+  await startOver(page);
+  await synced(page);
+  await other.reload();
+  await loaded(other);
+  await synced(other);
+  for (const device of [page, other]) expect(await node(device)).toEqual({ node: 0, again: false, ram: 0, bought: [], wave: 0, known: false, port: 0 });
+});
+
+test('what a device keeps for the World board stays when the player leaves a node on another one, and goes when the player starts over there', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 300, owned: ['servo1', 'port1'] });
+  await page.evaluate(() => (window as any).game.progress.reach(31));
+  const link = await createLink(page);
+  await start(other, {});
+  await join(other, link);
+  const receipts = () => other.evaluate(() => Object.keys(JSON.parse(localStorage['wafer-games.board-own']).receipts));
+  await other.evaluate(async () => {
+    const key = 'k'.repeat(22);
+    localStorage['wafer-games.board-own'] = JSON.stringify({ key, joined: false, receipts: { olympics: [{ receipt: 'x', entry: [60.5], at: Date.now(), unproven: false }] }, waiting: {}, handed: true });
+  });
+  /** Lets the other device hear of what was done here. */
+  const told = async (what: Record<string, unknown>) => {
+    await hide(page, true);
+    await hide(page, false);
+    await synced(page);
+    await expect.poll(async () => { await hide(other, false); return node(other); }).toMatchObject(what);
+  };
+  expect(await shrink(page)).toBe(true);
+  await told({ node: 1 });
+  expect(await receipts()).toEqual(['olympics']);
+  await page.evaluate(() => (window as any).game.progress.restart());
+  await told({ node: 0, again: true });
+  expect(await receipts()).toEqual(['olympics']);
+  await startOver(page);
+  await told({ node: 0, again: false });
+  expect(await receipts()).toEqual([]);
+});
+
+test('a device that joins a link on another node adds its records and its best robot, not its RAM', async ({ page, other }) => {
+  await start(page, { ram: 300, owned: ['servo1', 'port1'], metres: 20 });
+  await page.evaluate(() => { const { progress } = (window as any).game; progress.reach(31); progress.shrink(); progress.earn(8); });
+  const link = await createLink(page);
+  await start(other, { ram: 5000, owned: ['servo1', 'port1', 'port2', 'port3'], metres: 41.5, scores: { runs: [], throws: [{ at: 9, value: 41.5 }], streaks: [] } });
+  const before = await saved(other);
+  await join(other, link);
+  expect(await node(other)).toMatchObject({ node: 1, ram: 8, bought: ['port1'], port: 3 });
+  await expect(other.locator('#menu-far')).toHaveText('Best 41.5 m');
+  expect(await savedRam(link)).toBe(8);
+  // It has not lost what it had.
+  await goBack(other);
+  expect(await saved(other)).toEqual(before);
+
+  // The other way round, the later node is the one that stays.
+  await page.click('#open-options');
+  await page.click('#sync-leave');
+  await expect(page.locator('#sync-status')).toContainText('no longer syncs');
+  await page.click('#options-close');
+  const first = await createLink(other);
+  await join(page, first);
+  expect(await node(page)).toMatchObject({ node: 1, ram: 8, bought: ['port1'], port: 3 });
+  await expect.poll(() => savedRam(first)).toBe(8);
+  await other.reload();
+  await loaded(other);
+  await synced(other);
+  expect(await node(other)).toMatchObject({ node: 1, ram: 8, bought: ['port1'], port: 3 });
+});
+
 /* ---------- The backup ---------- */
 
 /** All that was reached on a device, as it is saved. */
 const saved = (page: Page) => page.evaluate(() => {
   const read = (key: string) => JSON.parse(localStorage[`wafer-games.${key}`] ?? 'null');
-  const { ram, owned, stock } = read('progress-2'), { done, bonks } = read('achievements-2'), { runs, throws, streaks } = read('scores-2') ?? {};
+  const { ram, owned, stock } = read('progress-3'), { done, bonks } = read('achievements-2'), { runs, throws, streaks } = read('scores-2') ?? {};
   return { ram, owned: owned.sort(), stock, done: done.sort(), bonks, runs: runs ?? [], throws: throws ?? [], streaks: streaks ?? [], records: ['best-score-2', 'best', 'best-streak'].map((key) => Number(localStorage[`wafer-games.${key}`] ?? 0)) };
 });
 const backup = (page: Page) => page.evaluate(() => (localStorage['wafer-games.backup'] ?? null) as string | null);
@@ -681,7 +809,7 @@ async function join(page: Page, link: string) {
   await synced(page);
 }
 /** Goes up whenever the player starts over. */
-const era = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.sync-2']).era as number);
+const era = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.sync-3']).era as number);
 /** Presses the button in the options, and confirms. */
 async function goBack(page: Page) {
   await page.click('#open-options');
@@ -990,7 +1118,7 @@ test('while one tab saves what it takes over, others see at any moment how much 
     Storage.prototype.setItem = function (key, value) { set.call(this, key, value); steps.push(names()); };
     document.dispatchEvent(new Event('visibilitychange'));
     const until = Date.now() + 10_000;
-    while (Date.now() < until && JSON.parse(localStorage['wafer-games.progress-2']).ram !== 117) await new Promise((done) => setTimeout(done, 20));
+    while (Date.now() < until && JSON.parse(localStorage['wafer-games.progress-3']).ram !== 117) await new Promise((done) => setTimeout(done, 20));
     Storage.prototype.setItem = set;
     return steps;
   });
@@ -1000,7 +1128,7 @@ test('while one tab saves what it takes over, others see at any moment how much 
     const [{ progress }, { achievements }, { total }] = await Promise.all(['progress', 'achievements', 'save'].map((name) => import(`/src/${name}.ts` as string)));
     return steps.map((step) => {
       Object.assign(localStorage, step);
-      const { device, others } = JSON.parse(step['wafer-games.sync-2']!), [ram, bonks] = total(others);
+      const { device, others } = JSON.parse(step['wafer-games.sync-3']!), [ram, bonks] = total(others);
       return [progress.share(device, ram), achievements.share(device, bonks)];
     });
   }, steps);

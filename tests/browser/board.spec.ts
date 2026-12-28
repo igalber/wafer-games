@@ -438,6 +438,9 @@ test.describe('results from before there were tickets for everyone', () => {
     await expect(throwOf).toContainText('40.0 m');
     await expect(throwOf).toContainText('Before tickets');
     await expect(all.filter({ hasText: 'Noa' })).not.toContainText('Before tickets');
+    // The owner always sees the node, but Olympics has none.
+    await expect(all.filter({ hasNotText: 'Noa' }).locator('.node')).toHaveText(['28 nm', '28 nm', '28 nm']);
+    await expect(throwOf.locator('.node')).toHaveCount(0);
     await other.check('#world-old');
     await expect(all.filter({ hasText: 'Noa' })).toBeHidden();
     await expect(throwOf).toBeVisible();
@@ -974,4 +977,85 @@ for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) test(`the i
   expect((await over())[0]).toBe(0);
   await expect(page.locator('#next-lot')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#lot-invite [type=submit]')).toBeInViewport({ ratio: 1 });
+});
+
+/* ---------- Technology nodes ---------- */
+
+/** Two results of others in each mode, the better one from the next node. */
+async function mixed() {
+  await rivals(0, 'olympics');
+  for (const [i, node] of [[0, 1], [1, 0]]) {
+    db.sqlite.prepare("INSERT INTO board_players (id, name, country, hidden, day) VALUES (?, 'WWWWWWWWWWWWWWWW', 'IL', 0, ?)").run(`other${i}`, Math.floor(Date.now() / 86_400_000));
+    for (const [mode, value, wave] of [['defense-2', 148_200 - i, 45], ['night', 3599 - i, 9999], ['olympics', 89.3 - i, 0]] as const) for (const week of [0, weekOf(Date.now())]) {
+      db.sqlite.prepare('INSERT INTO board (player, mode, week, value, wave, at, node) VALUES (?, ?, ?, ?, ?, 1, ?)').run(`other${i}`, mode, week, value, wave, mode === 'olympics' ? 0 : node);
+    }
+  }
+}
+/** Has got so far on the first node. */
+const reached = (page: Page, wave: number) => page.addInitScript((wave) => { localStorage['wafer-games.progress-3'] ??= JSON.stringify({ ram: 5, owned: ['servo1'], stock: {}, wave }); }, wave);
+
+test('the World board shows no node to those who do not know them yet', async ({ page }) => {
+  await connect(page);
+  await mixed();
+  await reached(page, 20);
+  await open(page);
+  await page.click('#open-world');
+  await expect(shown(page)).toHaveCount(6);
+  await expect(page.locator('#world-lists .node')).toHaveCount(0);
+  await expect(page.locator('#scores')).not.toContainText(/\bnm\b/);
+});
+
+for (const [width, height] of [[1280, 720], [390, 844], [360, 640], [844, 390]]) test(`the World board shows the node of each result at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await connect(page);
+  await mixed();
+  await reached(page, 21);
+  await open(page);
+  await page.click('#open-world');
+  const chips = (list: string) => page.getByRole('table', { name: `${list}, world` }).locator('.node');
+  await expect(chips('Zombie attack')).toHaveText(['14 nm', '28 nm']);
+  await expect(chips('Night Shift')).toHaveText(['14 nm', '28 nm']);
+  await expect(chips('Olympics')).toHaveCount(0);
+  expect(await page.evaluate(() => { const d = document.getElementById('scores')!; return d.scrollWidth - d.clientWidth; })).toBe(0);
+  for (const cell of await page.locator('#world-lists tbody td:nth-child(2)').all()) expect((await cell.boundingBox())!.width, 'room for the name').toBeGreaterThan(90);
+  // White on the colour of the node, as easy to read as small text has to be.
+  const colours = await chips('Night Shift').evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  expect(colours).toEqual(['rgb(122, 79, 201)', 'rgb(43, 119, 207)']);
+  for (const colour of colours) {
+    const [r, g, b] = colour.match(/\d+/g)!.map((n) => { const c = Number(n) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    expect(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05), colour).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('a night keeps the node on which it was played, also when the player joins later from another one', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => {
+    localStorage['wafer-games.achievements-2'] ??= '{"done":["owner"],"bonks":0}';
+    localStorage['wafer-games.night-told'] ??= '1';
+    localStorage['wafer-games.progress-3'] ??= JSON.stringify({ ram: 5, owned: ['n1-port1', 'n1-servo1'], stock: {} });
+  });
+  await open(page);
+  await page.click('#play-defense');
+  await page.click('#night-run');
+  await play(page, 'game', '#over', 900);
+  await expect.poll(async () => Object.keys((await own(page)).receipts)).toEqual(['night']);
+  expect(asked.map((a) => [a.mode, a.node])).toEqual([['night', 1]]);
+  await page.click('#again');
+  await page.click('#pause');
+  await page.evaluate(() => (window as any).game.progress.restart());
+  expect(await page.evaluate(() => (window as any).game.progress.node)).toBe(0);
+  await join(page);
+  await expect(shown(page)).toHaveCount(1);
+  await expect(page.locator('#world-lists .node')).toHaveText('14 nm');
+  expect(db.sqlite.prepare('SELECT DISTINCT mode, node FROM board').all().map((r) => ({ ...r }))).toEqual([{ mode: 'night', node: 1 }]);
+
+  // On the board already, the node goes along with the ticket.
+  await page.click('#scores-close');
+  await page.click('#resume');
+  await page.click('#night-run');
+  // One is bonked before the clock is moved on, as a night without any does not count.
+  await expect.poll(async () => { await play(page, 'game', '#over', 1); return (await state(page)).kills; }, { intervals: [0] }).toBeGreaterThan(0);
+  await page.evaluate(() => { (window as any).game.lasted = 100; });
+  await play(page, 'game', '#over', 900);
+  await expect.poll(() => sent.at(-1)!.body.result?.node).toBe(0);
 });

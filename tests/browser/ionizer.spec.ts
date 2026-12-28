@@ -128,7 +128,7 @@ test('the wave sends saboteurs from the far end, only with the ionizer, and they
   });
   await raid(page);
   expect(await wave()).toEqual([0, 2, 3].map((saboteurs) => ({ saboteurs, far: true, all: true, phase: 'cleared' })));
-  await page.evaluate(() => localStorage.setItem('wafer-games.progress-2', JSON.stringify({ stock: {}, ram: 0, owned: ['servo1', 'port1', 'curtain1'] })));
+  await page.evaluate(() => localStorage.setItem('wafer-games.progress-3', JSON.stringify({ stock: {}, ram: 0, owned: ['servo1', 'port1', 'curtain1'] })));
   await raid(page);
   expect((await wave()).map((w) => w.saboteurs)).toEqual([0, 0, 0]);
 });

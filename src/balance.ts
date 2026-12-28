@@ -48,14 +48,30 @@ const STEADY = { from: 8, count: 1, speed: 0.02 };
 export const GENTLE = { until: 5, crowd: [0.6, 0.6, 0.6, 0.75, 0.9], speed: [0.7, 0.7, 0.75, 0.85, 0.95], gap: [1.8, 1.8, 1.7, 1.4, 1.1] };
 /** Makes everyone walk faster, bosses included. */
 const HURRY = 1.2;
+
+/** The technology nodes on which Zombie attack can be played, one after the other. A place in this list is saved and sent, so only add at the end. The first is the game as it is without nodes.
+    count, speed: times the zombies of a wave and their pace, bosses included in the pace only; tough: the share of zombies that take one more hit, bosses aside; price: times the prices; score: times the points. */
+export const NODES = [
+  { name: '28 nm', count: 1, speed: 1, tough: 0, price: 1, score: 1 },
+  { name: '14 nm', count: 1.1, speed: 1.05, tough: 0.15, price: 1.25, score: 2 },
+];
+/** What something costs on a node, in whole GB. */
+export const priceOf = (gb: number, node: number) => Math.round(gb * NODES[node].price);
+/** Nothing mentions nodes before this wave has been cleared once. */
+export const NODES_FROM = 20;
+/** Whoever has cleared this wave on a node may move to the next one. */
+export const SHRINK_FROM = 30;
+/** The upgrade that a player owns from the start on every node but the first. */
+export const KEPT = 'port1';
+
 /** Zombies in a wave, seconds between them, and walking speed in units per second. A boss brings a smaller crowd. */
-export const wavePlan = (n: number, gentle = false) => {
+export const wavePlan = (n: number, gentle = false, node = 0) => {
   const more = Math.max(0, n - STEADY.from), m = n - more, boss = isBossWave(n);
   const ease = (by: number[]) => (gentle ? by[n - 1] ?? 1 : 1);
   return {
-    count: Math.floor((3 + 2 * m + Math.floor(m * m * 0.2) + STEADY.count * more) * (boss ? 0.4 : 1) * ease(GENTLE.crowd)),
+    count: Math.floor((3 + 2 * m + Math.floor(m * m * 0.2) + STEADY.count * more) * (boss ? 0.4 : 1) * ease(GENTLE.crowd) * NODES[node].count),
     interval: 3 * 0.86 ** (m - 1) * (boss ? 2.5 : 1) * ease(GENTLE.gap),
-    speed: HURRY * (4.5 + 0.17 * (m - 1) + STEADY.speed * more) * ease(GENTLE.speed),
+    speed: HURRY * (4.5 + 0.17 * (m - 1) + STEADY.speed * more) * ease(GENTLE.speed) * NODES[node].speed,
   };
 };
 /** How some get in behind the ionizer, which then never slows them: up through the raised floor, or down from the ceiling. */
@@ -86,12 +102,12 @@ export const PAUSE = 3;
 /** In the order they come, by rank: waves 10, 20, 25, 30, 35 and 40. After the last one it starts over. */
 export const BOSSES = ['Tool Owner', 'Shift Manager', 'Line Manager', 'Fab Manager', 'Fab Director', 'The Auditor'] as const;
 /** look: its place in BOSSES. calls: how many zombies it calls in each time it loses a third of its health; every third of them takes one of the ways that are open by then, in turn. */
-export const bossPlan = (n: number) => {
+export const bossPlan = (n: number, node = 0) => {
   const before = n > BOSS_RUSH.from ? BOSS_RUSH.from / BOSS_EVERY + (n - BOSS_RUSH.from) / BOSS_RUSH.every - 1 : n / BOSS_EVERY - 1;
   const look = before % BOSSES.length, might = n / BOSS_EVERY;
   // Past wave 30 health and speed grow slowly, as the ambushes come on top.
   const first = Math.min(might, 3), more = might - first;
-  return { name: BOSSES[look], look, hp: Math.round(34 * first ** 1.4 + 8 * more), speed: HURRY * (3.1 + 0.5 * first + 0.2 * more), calls: Math.floor(3 + 2 * might) };
+  return { name: BOSSES[look], look, hp: Math.round(34 * first ** 1.4 + 8 * more), speed: HURRY * (3.1 + 0.5 * first + 0.2 * more) * NODES[node].speed, calls: Math.floor(3 + 2 * might) };
 };
 /** GB of RAM in a wave, shared among its zombies; those whom a boss calls in bring none. So a weapon that drops a whole crowd is not worth more than the wave. */
 export const waveRam = (n: number) => 15 + 12 * Math.min(n, 10);
@@ -109,14 +125,14 @@ export const NIGHT = {
   /** The first boss, and seconds from one to the next: each comes with a lull. While one still stands the next one waits, and then for `rest` more. hp: their share of the health they have in the waves, as the crowd does not wait for them. */
   boss: { first: 110, every: 120, rest: 10, hp: 0.7 },
 };
-/** The night after so many seconds. level: the wave whose kinds of zombies and ways in there are; interval and speed as in `wavePlan`; ram: GB that a second brings, shared among those who come in. */
-export function nightPlan(t: number) {
+/** The night after so many seconds. level: the wave whose kinds of zombies and ways in there are; interval and speed as in `wavePlan`; ram: GB that a second brings, shared among those who come in, the same on every node. */
+export function nightPlan(t: number, node = 0) {
   const minutes = t / 60, surge = Math.floor(t / NIGHT.turn) + 1, into = t % NIGHT.turn, lull = into >= NIGHT.turn - NIGHT.lull;
   return {
     surge, lull, into: into / NIGHT.turn,
     level: Math.floor(8 + 5 * minutes),
-    interval: (lull ? 3 : 1) / (0.42 + 0.14 * minutes + 0.018 * minutes ** 2),
-    speed: HURRY * (5 + 0.2 * minutes),
+    interval: (lull ? 3 : 1) / (0.42 + 0.14 * minutes + 0.018 * minutes ** 2) / NODES[node].count,
+    speed: HURRY * (5 + 0.2 * minutes) * NODES[node].speed,
     ram: 1.5 + 0.35 * minutes,
   };
 }
@@ -185,6 +201,8 @@ export const TRACKS: Record<TrackId, { name: string; about?: string; gives: stri
 /** Tracks that count in Zombie attack only. The rest belong to the robot and its ports, and count in every mode. */
 export const ZOMBIES_ONLY: ReadonlySet<TrackId> = new Set<TrackId>(['yield', 'wafer', 'explosive', 'blast', 'ricochet', 'sic', 'taiko', 'mask', 'taikomask', 'xquota', 'aquota', 'squota', 'tquota', 'power', 'vacuum', 'cda',
   'cryo', 'laser', 'xray', 'spot', 'litho', 'stage', 'emo', 'standby', 'lock', 'relock', 'killall', 'ionizer', 'curtain', 'bar', 'mat']);
+/** The others, in the order in which their best levels are saved, so only add at the end. */
+export const ROBOT = ['port', 'hoist', 'auto', 'servo', 'toss', 'arm', 'align'] as const satisfies readonly TrackId[];
 
 /** track and number make the id that is saved, so keep them stable. price is in GB. */
 export type WebNode = { id: string; track: TrackId; price: number; next: WebNode[] };

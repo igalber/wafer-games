@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk, newRun } from './achievements';
 import { headingOf, makeAimLine, makeCurve, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, NIGHT, nightBoss, nightPlan, OHT, PAUSE, raidPlan, RAM_YIELD, reward, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
+import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, NIGHT, nightBoss, nightPlan, NODES_FROM, OHT, PAUSE, raidPlan, RAM_YIELD, reward, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -207,7 +207,7 @@ function reset(nightly = false) {
   trigger.clear();
   best = night ? scores.bestNight : readNumber(BEST_KEY);
   spare = 0;
-  gentle = scores.deepest <= GENTLE.until;
+  gentle = progress.wave <= GENTLE.until;
   score = earned = gained = kills = lasted = toSpawn = bonked = horde = surge = bosses = owed = 0;
   bossIn = NIGHT.boss.first;
   bounty = new WeakMap();
@@ -354,6 +354,7 @@ function runWave(dt: number) {
 }
 async function clearWave() {
   phase = 'cleared';
+  if (wave >= NODES_FROM) progress.reach(wave + 1); // Not only at the end of the run, which the player may leave. Of the waves before, only finished runs count.
   if (tripped.size === guards.all.length) award('interlock');
   tosses.cleared();
   banner(`Wave ${wave} cleared, +${gb(gained)}`);
@@ -397,7 +398,7 @@ function endNight() {
   record = seconds > best && !progress.cheating;
   scores.addNight(seconds, kills);
   best = Math.max(best, seconds);
-  recordForBoard('night', [seconds, kills]);
+  recordForBoard('night', [seconds, kills], progress.node);
   void reportResult('night', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best time: you' : 'You'} held out for ${clockText(seconds)} and dropped ${bonkedText()}.`;
   if (!progress.cheating) track('night', { seconds, kills, ram: earned, upgrades: progress.count }, 'defense');
@@ -410,7 +411,7 @@ function endRun() {
     best = score;
     saveNumber(BEST_KEY, best);
   }
-  recordForBoard('defense', [score, wave, kills]);
+  recordForBoard('defense', [score, wave, kills], progress.node);
   void reportResult('defense', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${bonkedText()} and fell in wave ${wave}.`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');

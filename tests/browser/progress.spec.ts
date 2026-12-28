@@ -14,14 +14,14 @@ test('an upgrade from before the web was rearranged stays, and shows with the wa
 });
 
 test('damaged storage starts afresh', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('wafer-games.progress-2', '{oops'));
+  await page.addInitScript(() => localStorage.setItem('wafer-games.progress-3', '{oops'));
   await open(page);
   expect(await progress(page)).toEqual({ ram: 0, count: 0 });
 });
 
 /* ---------- The storeroom ---------- */
 
-const saved = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.progress-2']));
+const saved = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage['wafer-games.progress-3']));
 
 test('the sliders of the storeroom go up to the quota, and what is bought stays', async ({ page }) => {
   await open(page, { ram: 1000, owned: ['servo1', 'explosive1', 'laser1', 'power1'] });

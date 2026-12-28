@@ -71,7 +71,7 @@ export async function atSite(page: Page, totals: unknown = { shattered: 0, bonke
 /** Opens the page with this progress saved. */
 export async function open(page: Page, saved?: { ram: number; owned: string[]; stock?: Record<string, number> }) {
   // Only if there is none yet, so that a reload keeps what the game saved.
-  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress-2'] ??= s; }, JSON.stringify({ stock: {}, ...saved }));
+  if (saved) await page.addInitScript((s) => { localStorage['wafer-games.progress-3'] ??= s; }, JSON.stringify({ stock: {}, ...saved }));
   await page.goto('/');
   await loaded(page);
 }

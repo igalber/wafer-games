@@ -27,6 +27,8 @@ main.old { opacity: 0.5; }
 #world small { display: block; color: #ffb454; }
 #world td div + div { margin-top: 8px; }
 #world td button { padding: 4px 8px; font-size: 13px; }
+#world .node { margin-right: 6px; padding: 1px 5px; border-radius: 4px; background: #2b77cf; color: #fff; font-size: 12px; }
+#world .node[data-node='1'] { background: #7a4fc9; }
 #world .out span { text-decoration: line-through; }
 #world .out small { color: #ff8d7a; }
 #world label { display: block; margin-bottom: 8px; }

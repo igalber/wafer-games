@@ -2,6 +2,7 @@ import { achievements, award, element } from './achievements';
 import { NIGHT } from './balance';
 import { gb, progress } from './progress';
 import { byNight, type MarkRow, type NightRow, type RunRow, type Save, TOP } from './save';
+import { settings } from './settings';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
 import { clockText } from './world';
@@ -70,6 +71,7 @@ export const scores = {
     load();
     runs.push({ at: now(), ...run });
     save();
+    progress.reach(run.wave);
   },
   addNight(seconds: number, kills: number) {
     if (seconds <= 0 || progress.cheating) return;
@@ -118,14 +120,16 @@ export const scores = {
     addEarlier();
     save();
     openNight();
+    progress.reachBefore(scores.deepest);
   },
 };
 
 /** Whoever has got past the first boss before there was an achievement for it, or on a device with a version that does not know it, gets it now. */
 const openNight = () => { if (scores.deepest > NIGHT.opens) award('owner', true); };
 openNight();
+progress.reachBefore(scores.deepest);
 /** Whether the Night Shift can be chosen. */
-export const nightOpen = () => progress.unlocked || achievements.earned.includes('owner');
+export const nightOpen = () => progress.unlocked || settings.night || achievements.earned.includes('owner');
 
 /* ---------- Dialog ---------- */
 
