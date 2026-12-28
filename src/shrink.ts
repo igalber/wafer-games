@@ -20,6 +20,8 @@ const TWICE = 400;
 const F = 400, EYE = 100, WIDE = 150, DENSE = 13;
 /** Rows thinner than this are left to the colour of the floor. */
 const THIN = 2.2;
+/** The least spacing on screen, in pixels, at which the blocks get sides. */
+const SIDES = 28;
 /** Nothing is drawn nearer than this, which is below the screen anyway. */
 const NEAR = 30;
 
@@ -121,8 +123,8 @@ function show(from: number, to: number) {
       c.lineTo(dx, dy);
       c.closePath();
     };
-    // The side that faces the middle of the screen.
-    paint(kind.colours[2], () => {
+    // The side that faces the middle of the screen. Left out where it is too small to be seen, which saves a third of the work.
+    if (p * near > SIDES) paint(kind.colours[2], () => {
       for (let i = 0; i < spans.length; i += 2) {
         const x = spans[i] > 0 ? spans[i] : spans[i + 1] < 0 ? spans[i + 1] : null;
         if (x !== null) quad(mid + x * near, y0, mid + x * near, y1, mid + x * far, y2, mid + x * far, y3);
