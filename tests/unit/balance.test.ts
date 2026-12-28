@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, NIGHT, nightBoss, nightPlan, RAID, raidPlan, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
+  ASSIST, BLAST_R, BOSSES, bossPlan, CHILL, EMO, ENTRY, GENTLE, GUARDS, HOIST_PACE, IONIZER, isBossWave, kindFor, LASER, LITHO, LOCK, NIGHT, nightBoss, nightPlan, NODES, NODES_FROM, priceOf, RAID, raidPlan, RAM_YIELD, SERVO_PACE, SILICON, sneakPlan, SPECIAL_LOT, STOCK, STOCK_IDS, SWERVE,
   TOSS_BOOST, TRACKS, type TrackId, wavePlan, waveRam, WEB, type WebNode, XRAY,
 } from '../../src/balance';
 import { BADGES } from '../../src/badges';
@@ -200,5 +200,64 @@ test.describe('waves', () => {
     const kinds = (wave: number) => new Set(Array.from({ length: 3000 }, () => kindFor(wave)));
     expect([...kinds(1)]).toEqual(['walker']);
     expect([...kinds(20)].sort()).toEqual(['frozen', 'plasma', 'radiated', 'shocked', 'toxic', 'walker']);
+  });
+});
+
+test.describe('nodes', () => {
+  /** The plans as they were before there were nodes, unchanged. */
+  const before = {
+    wave(n: number, gentle: boolean) {
+      const more = Math.max(0, n - 8), m = n - more, boss = isBossWave(n), ease = (by: number[]) => (gentle ? by[n - 1] ?? 1 : 1);
+      return {
+        count: Math.floor((3 + 2 * m + Math.floor(m * m * 0.2) + more) * (boss ? 0.4 : 1) * ease([0.6, 0.6, 0.6, 0.75, 0.9])),
+        interval: 3 * 0.86 ** (m - 1) * (boss ? 2.5 : 1) * ease([1.8, 1.8, 1.7, 1.4, 1.1]),
+        speed: 1.2 * (4.5 + 0.17 * (m - 1) + 0.02 * more) * ease([0.7, 0.7, 0.75, 0.85, 0.95]),
+      };
+    },
+    bossSpeed(n: number) { const might = n / 10, first = Math.min(might, 3); return 1.2 * (3.1 + 0.5 * first + 0.2 * (might - first)); },
+    night(t: number) {
+      const minutes = t / 60, lull = t % 40 >= 30;
+      return { surge: Math.floor(t / 40) + 1, lull, into: (t % 40) / 40, level: Math.floor(8 + 5 * minutes), interval: (lull ? 3 : 1) / (0.42 + 0.14 * minutes + 0.018 * minutes ** 2), speed: 1.2 * (5 + 0.2 * minutes), ram: 1.5 + 0.35 * minutes };
+    },
+  };
+
+  test('the first one is exactly the game without nodes', () => {
+    expect(NODES[0]).toEqual({ name: '28 nm', count: 1, speed: 1, tough: 0, price: 1, score: 1 });
+    for (let n = 1; n <= 100; n++) {
+      for (const gentle of [false, true]) for (const plan of [wavePlan(n, gentle), wavePlan(n, gentle, 0)]) expect(plan, `wave ${n}`).toEqual(before.wave(n, gentle));
+      if (isBossWave(n)) for (const plan of [bossPlan(n), bossPlan(n, 0)]) expect(plan.speed, `boss of wave ${n}`).toBe(before.bossSpeed(n));
+    }
+    for (let t = 0; t <= 3600; t += 7) for (const plan of [nightPlan(t), nightPlan(t, 0)]) expect(plan, `second ${t}`).toEqual(before.night(t));
+    for (const { price } of [...nodes, ...Object.values(STOCK)]) expect(priceOf(price, 0)).toBe(price);
+  });
+
+  test('each is harder and dearer than the one before, and scores more', () => {
+    for (let node = 1; node < NODES.length; node++) {
+      const [last, now] = [NODES[node - 1], NODES[node]];
+      for (const what of ['count', 'speed', 'tough', 'price', 'score'] as const) expect(now[what], `${what} on ${now.name}`).toBeGreaterThan(last[what]);
+      for (let n = 1; n <= 60; n++) for (const gentle of [false, true]) {
+        const [a, b] = [wavePlan(n, gentle, node - 1), wavePlan(n, gentle, node)];
+        expect(b.count).toBeGreaterThanOrEqual(a.count);
+        expect(b.speed).toBeGreaterThan(a.speed);
+        expect(b.interval).toBe(a.interval);
+      }
+      for (const n of [10, 20, 30, 40]) {
+        expect(bossPlan(n, node).speed).toBeGreaterThan(bossPlan(n, node - 1).speed);
+        expect({ ...bossPlan(n, node), speed: 0 }).toEqual({ ...bossPlan(n), speed: 0 });
+      }
+      for (const t of [0, 35, 600]) {
+        const [a, b] = [nightPlan(t, node - 1), nightPlan(t, node)];
+        expect(a.interval / b.interval).toBeCloseTo(now.count / last.count);
+        expect(b.speed).toBeGreaterThan(a.speed);
+        expect({ ...b, interval: 0, speed: 0 }).toEqual({ ...a, interval: 0, speed: 0 });
+      }
+      for (const { id, price } of nodes) expect(priceOf(price, node), id).toBeGreaterThan(priceOf(price, node - 1));
+    }
+    expect([wavePlan(20, false, 1).count, wavePlan(29, false, 1).count, priceOf(24, 1), priceOf(1536, 1)]).toEqual([18, 57, 30, 1920]);
+  });
+
+  test('a first run on any of them pays for the first upgrade, and they are named after a boss fight', () => {
+    for (const [node] of NODES.entries()) expect(priceOf(WEB.price, node)).toBeLessThanOrEqual(waveRam(1));
+    expect(isBossWave(NODES_FROM)).toBe(true);
   });
 });
