@@ -1,11 +1,10 @@
 import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
-import { NODES } from './balance';
 import { flagOf } from './countries';
 import { joinForm, nameOf } from './joining';
-import { newKey } from './save';
+import { newKey, nodeAndCount } from './save';
 import { nodesKnown, progress } from './progress';
-import { openScores, scores } from './scores';
+import { chip, openScores, scores } from './scores';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
 import { follow, keep, look, SAVED } from './storage';
@@ -211,7 +210,7 @@ async function handIn() {
     const { runs, nights, throws } = scores.rows, { key } = own(), { sent } = told();
     const all: Record<BoardMode, Dated[]> = {
       defense: runs.map(([at, score, wave, kills]) => ({ at, entry: [score, wave, kills] })),
-      night: (nights ?? []).map(([at, ...entry]) => ({ at, entry })),
+      night: (nights ?? []).map(([at, seconds, kills]) => ({ at, entry: [seconds, nodeAndCount('night', kills).count] })),
       olympics: throws.map(([at, metres]) => ({ at, entry: [metres] })),
     };
     for (const mode of BOARDS) {
@@ -394,12 +393,6 @@ async function drawMe() {
   $('world-out').hidden = !!settings.board;
   $('world-in').hidden = !settings.board;
   $('world-me').replaceChildren(...player(name, settings.country, earlyAs()));
-}
-/** The node of a result. It has the colour that the upgrades have there. */
-function chip(node: number) {
-  const c = element('span', NODES[node].name, 'node');
-  c.dataset.node = String(node);
-  return c;
 }
 /** `cells` gives what stands after the name; `main` is the one that counts, which gets the chip, or -1 for a mode that is the same on every node. */
 function list(title: string, head: string[], main: number, rows: Row[], me: string, cells: (r: Row) => string[]) {

@@ -1,3 +1,4 @@
+import { moved } from './achievements';
 import { setVolume, sfx } from './audio';
 import { chooseBoard, joinByName, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
@@ -138,6 +139,7 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
   };
   $('back-yes').addEventListener('click', () => {
     progress.restart();
+    moved(progress.node);
     void sync();
     shell.restart();
     $('back-status').textContent = `You are back on ${NODES[0].name}.`;

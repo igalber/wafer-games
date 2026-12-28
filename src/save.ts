@@ -9,6 +9,11 @@ export type Share = [ram: number, bonks: number];
 /** Result first, then what else is shown of it. All start with the time, which also tells one from another; 0 for a best from before they were listed. */
 export type RunRow = [at: number, score: number, wave: number, kills: number, ram: number, upgrades: number];
 export type MarkRow = [at: number, value: number];
+/** The node on which a run or night was played is kept in one of its numbers, `upgrades` of a run and `kills` of a night, so that the rows stay as long as a version without nodes keeps them. Such a version shows the number as it is.
+    From before the nodes there is only the count, which is the first node. */
+export const PER_NODE = { run: 100, night: 100_000 };
+export const withNode = (kind: keyof typeof PER_NODE, node: number, count: number) => node * PER_NODE[kind] + Math.min(count, PER_NODE[kind] - 1);
+export const nodeAndCount = (kind: keyof typeof PER_NODE, packed: number) => ({ node: Math.floor(packed / PER_NODE[kind]), count: packed % PER_NODE[kind] });
 export type NightRow = [at: number, seconds: number, kills: number];
 /** A later version may add a field, or a setting: `clean` and `merge` keep those that they do not know, within limits (see `foreign`). Whatever is added inside another field gets lost on a device that does not know it. */
 export interface Save {

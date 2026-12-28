@@ -6,9 +6,9 @@ import { launch, LOFTED, stepFlight } from '../../src/flight';
 import { CEILING, UNITS_PER_M } from '../../src/fab';
 import { HOME_Z } from '../../src/robot';
 
-test('there are 56 achievements with ids and titles of their own', () => {
-  expect(BADGES).toHaveLength(56);
-  for (const key of ['id', 'title', 'how'] as const) expect(new Set(BADGES.map((b) => b[key])).size, key).toBe(56);
+test('there are 61 achievements with ids and titles of their own', () => {
+  expect(BADGES).toHaveLength(61);
+  for (const key of ['id', 'title', 'how'] as const) expect(new Set(BADGES.map((b) => b[key])).size, key).toBe(61);
   expect(BADGES.filter((b) => b.group === 'Hidden')).toHaveLength(11);
 });
 

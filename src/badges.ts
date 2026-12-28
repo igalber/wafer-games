@@ -1,4 +1,4 @@
-import { LASER, NIGHT, RICOCHET } from './balance';
+import { LASER, NIGHT, NODES, RICOCHET, SHRINK_FROM } from './balance';
 import { ICONS } from './icons';
 
 /** What the achievements ask for. The texts below use the same numbers. */
@@ -42,12 +42,18 @@ export const AT = {
   pauses: 10,
   /** Seconds. */
   ignored: 120,
+  /** After a shrink: the wave to clear with no more upgrades than these. */
+  dfmWave: 10,
+  dfmUpgrades: 35,
 };
+
+/** Listed only for players who know of the technology nodes, but for those that have been earned. */
+export const NODE_GROUP = 'Zombie attack: nodes';
 
 export type Badge = {
   /** Saved, so keep it stable. */
   id: string;
-  group: 'Zombie attack: progress' | 'Zombie attack: skill' | 'Zombie attack: kinds' | 'Olympics' | 'Practice' | 'Hidden';
+  group: 'Zombie attack: progress' | typeof NODE_GROUP | 'Zombie attack: skill' | 'Zombie attack: kinds' | 'Olympics' | 'Practice' | 'Hidden';
   title: string;
   /** How to get it. Not shown for a hidden one until then. */
   how: string;
@@ -80,6 +86,12 @@ export const BADGES = [
   { id: 'overtime', group: 'Zombie attack: progress', title: 'Overtime Approved', how: `Hold out for ${AT.night / 60} minutes in the Night Shift`, icon: `${circle(9)}M12 6v6l4 3` },
   { id: 'graveyard', group: 'Zombie attack: progress', title: 'Graveyard Shift', how: `Hold out for ${AT.longNight / 60} minutes in the Night Shift`, icon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500z' },
   { id: 'full-tree', group: 'Zombie attack: progress', title: 'Fully Depreciated', how: 'Unlock every upgrade', icon: 'M3 4v17h18M7 8l5 5 3-3 5 6M20 12v4h-4' },
+
+  { id: 'breakthrough', group: NODE_GROUP, title: 'Tech Breakthrough', how: `Clear wave ${SHRINK_FROM} without owning every upgrade`, icon: 'M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19' },
+  { id: 'n14', group: NODE_GROUP, title: 'Die Shrink', how: `Move to ${NODES[1].name}`, icon: 'M9 9h6v6H9zM3 3l5 5M8 4v4H4M21 3l-5 5M16 4v4h4M3 21l5-5M4 16h4v4M21 21l-5-5M20 16h-4v4' },
+  { id: 'pq', group: NODE_GROUP, title: 'Process Qualified', how: `Clear wave ${SHRINK_FROM} after a shrink`, icon: 'M6 9a6 6 0 1 0 12 0a6 6 0 1 0-12 0M9.5 9l2 2 3.5-3.5M8.5 14L7 22l5-3 5 3-1.5-8' },
+  { id: 'dfm', group: NODE_GROUP, title: 'Design for Manufacturability', how: `After a shrink, clear wave ${AT.dfmWave} with ${AT.dfmUpgrades} upgrades or fewer`, icon: 'M3 21V5l16 16zM7 17v-4l4 4zM15 3l6 6M18 6l-6 6' },
+  { id: 'respin', group: NODE_GROUP, title: 'Full Respin', how: `Go back to ${NODES[0].name}`, icon: 'M4 12a8 8 0 1 0 2.4-5.7M4 3v4h4' },
 
   { id: 'headshot', group: 'Zombie attack: skill', title: 'Decapsulation', how: 'Drop a zombie with a headshot: a long, fast swipe', icon: 'M4 13h16v6H4zM5 9.5L19 4M8 19v3M12 19v3M16 19v3M10 16h4' },
   { id: 'sic', group: 'Zombie attack: skill', title: 'Wide Bandgap, Wider Gaps', how: `Slice ${AT.sic} zombies with one silicon carbide wafer`, icon: ICONS.sic },

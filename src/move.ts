@@ -1,4 +1,5 @@
 import { NODES } from './balance';
+import { moved } from './achievements';
 import { $ } from './dom';
 import { write } from './formula';
 import { progress } from './progress';
@@ -38,7 +39,9 @@ export function offerMove(open: () => void) {
     // Saved before anything is shown, so it is done, and only once, whatever happens to the page.
     if (progress.shrink()) {
       void sync();
-      await Promise.race([playShrink(from, progress.node), new Promise((done) => setTimeout(done, COVERED))]);
+      const move = playShrink(from, progress.node);
+      moved(progress.node); // Its toast waits for the animation.
+      await Promise.race([move, new Promise((done) => setTimeout(done, COVERED))]);
     }
     open();
   });

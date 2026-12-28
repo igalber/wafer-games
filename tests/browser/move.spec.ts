@@ -132,9 +132,8 @@ test('a run on 14 nm has more and faster zombies, some in hard hats, double scor
     for (let i = 0; g.state.phase === 'wave' && i < 60_000 && met.size < horde; i++) {
       g.update(1 / 30);
       for (const z of g.zombies.walking) {
-        if (met.has(z)) continue;
         met.add(z);
-        z.position.z = -90; // None gets near.
+        z.position.z = -90; // Held there, or the first would reach the robot before the last has come.
       }
       for (let k = 0; k < 8; k++) await null;
     }

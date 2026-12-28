@@ -3,7 +3,7 @@ import { AT, award, checkProgress, countBonk, newRun } from './achievements';
 import { headingOf, makeAimLine, makeCurve, Rig } from './aim';
 import { Beacons } from './alarm';
 import { sfx } from './audio';
-import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, NIGHT, nightBoss, nightPlan, NODES, NODES_FROM, OHT, PAUSE, raidPlan, RAM_YIELD, reward, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
+import { BOSS_HIT, BOSS_RAM, BOSS_THROW, bossPlan, canSneak, GENTLE, type GuardId, HEADSHOT, isBossWave, kindFor, KINDS, LASER, NIGHT, nightBoss, nightPlan, NODES, NODES_FROM, OHT, PAUSE, raidPlan, RAM_YIELD, reward, SHRINK_FROM, sneakPlan, SPREAD, wavePlan, waveRam, type Way, type ZombieKind } from './balance';
 import { begin as beginForBoard, record as recordForBoard, reportResult } from './board';
 import { Cell } from './cell';
 import { count, track } from './diagnostics';
@@ -15,7 +15,7 @@ import { ICONS } from './icons';
 import { drawMove, offerMove } from './move';
 import { Carriers, CRUSH_R } from './oht';
 import { lots } from './lots';
-import { gb, progress } from './progress';
+import { gb, nodes, nodesKnown, progress } from './progress';
 import { nightOpen, scores } from './scores';
 import { $ } from './dom';
 import { aimSun, camera, canvas, isPortrait, type Mode, popUp, powerOf, readSwipe, type Sample, sampleOf, setMood, shared, TAP_PX } from './stage';
@@ -362,6 +362,9 @@ async function clearWave() {
   phase = 'cleared';
   if (wave >= NODES_FROM) progress.reach(wave + 1); // Not only at the end of the run, which the player may leave. Of the waves before, only finished runs count.
   if (tripped.size === guards.all.length) award('interlock');
+  if (wave === SHRINK_FROM && progress.count < nodes.length) award('breakthrough');
+  if (wave === SHRINK_FROM && node) award('pq');
+  if (wave === AT.dfmWave && node && progress.count <= AT.dfmUpgrades) award('dfm');
   tosses.cleared();
   banner(`Wave ${wave} cleared, +${gb(gained)}`);
   sfx.chime();
@@ -403,7 +406,7 @@ function endNight() {
   const seconds = Math.floor(lasted);
   best = scores.bestNight;
   record = seconds > best && !progress.cheating;
-  scores.addNight(seconds, kills);
+  scores.addNight(seconds, kills, node);
   best = Math.max(best, seconds);
   recordForBoard('night', [seconds, kills], node);
   void reportResult('night', ui.overBoard, ui.overInvite, record);
@@ -413,7 +416,7 @@ function endNight() {
 function endRun() {
   best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   record = score > best && !progress.cheating;
-  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count });
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count, node });
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
@@ -616,13 +619,15 @@ ui.raid.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON
 $('run').addEventListener('click', () => startRun());
 ui.nightRun.addEventListener('click', () => startRun(true));
 ui.again.addEventListener('click', openTree);
+/** The node that the shared picture names. */
+const sharedNode = () => (nodesKnown() ? node : undefined);
 offerMove(openTree);
 const VIEW = { color: '#ffc247', eye: new THREE.Vector3(0, 4.2, 5.5), look: new THREE.Vector3(0, 1.5, -9) };
 $('over-share').addEventListener('click', () => void (night ? shareResult({
-  ...VIEW, mode: 'Night Shift', label: 'Time survived', value: clockText(lasted), record,
+  ...VIEW, node: sharedNode(), mode: 'Night Shift', label: 'Time survived', value: clockText(lasted), record,
   stats: [['Best time', clockText(best)], ['Zombies bonked', String(kills)]],
 }, `I survived the Night Shift in Wafer Games for ${clockText(lasted)} and bonked ${bonkedText()}. Can you beat that?`) : shareResult({
-  ...VIEW,
+  ...VIEW, node: sharedNode(),
   mode: 'Zombie attack', label: 'Final score', value: String(score), record,
   stats: [['High score', String(best)], ['Reached wave', String(wave)], ['Zombies bonked', String(kills)]],
 }, `I scored ${score} and reached wave ${wave} of the zombie attack in Wafer Games. Can you beat that?`)));

@@ -211,7 +211,8 @@ test('a save with everything in it, from ten devices, fits', async () => {
   const full = save({
     devices: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`dabcde${i}`, [123456, 123456]])),
     owned: all(WEB), done: BADGES.map((b) => b.id), stock: Object.fromEntries(STOCK_IDS.map((id) => [id, 29])), score: 1234567, metres: 123.456789, streak: 1234,
-    runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 40]),
+    runs: Array.from({ length: 60 }, (_, i) => [1.8e12 + i * 86_400_123, 1234567 - i, 100, 12345, 123456, 190]),
+    nights: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123_456 - i, 199_999]),
     throws: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 123.45678901234567 - i]), streaks: Array.from({ length: 10 }, (_, i) => [1.8e12 + i * 86_400_123, 1234 - i]),
     settings: { volume: [0.55, 1.8e12], hideTips: [true, 1.8e12], camera: ['overview', 1.8e12], name: ['ש'.repeat(16), 1.8e12], country: ['IL', 1.8e12], board: ['x'.repeat(22), 1.8e12], freshTold: [true, 1.8e12] },
   });
