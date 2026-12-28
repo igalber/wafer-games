@@ -6,21 +6,21 @@ import { type Database, fromGame, isOwner, readBody, reply, run } from '../share
 
 interface Context { request: Request; env: { DB?: Database; STATS_KEY?: string } }
 /** A row of `LIST`. */
-interface Listed { id: string; name: string; country: string; hidden: number; score: number | null; wave: number | null; lasted: number | null; nights: number | null; bonked: number | null; metres: number | null; thrown: number | null }
+interface Listed { id: string; name: string; country: string; hidden: number; score: number | null; wave: number | null; lasted: number | null; node: number | null; nights: number | null; bonked: number | null; nightNode: number | null; metres: number | null; thrown: number | null }
 /** A result of this week or of all time (`ever`), or both. */
-interface Result { player: string; mode: string; value: number; wave: number; ever: number; week: number; unproven: number; invalid: number }
+interface Result { player: string; mode: string; value: number; wave: number; node: number; ever: number; week: number; unproven: number; invalid: number }
 
 const ZOMBIES = stored('defense'), NIGHT = stored('night');
 const top = (mode: string, week: string) => `id IN (SELECT player FROM board WHERE mode = '${mode}' AND week = ${week} ORDER BY value DESC LIMIT 50)`;
 /** Adds the best of all time in a mode. */
 const best = (mode: string, as: string) => `LEFT JOIN board ${as} ON ${as}.player = id AND ${as}.mode = '${mode}' AND ${as}.week = 0`;
-const LIST = `SELECT id, name, country, hidden, z.value AS score, z.wave AS wave, z.seconds AS lasted, n.value AS nights, n.wave AS bonked, o.value AS metres, o.seconds AS thrown
+const LIST = `SELECT id, name, country, hidden, z.value AS score, z.wave AS wave, z.seconds AS lasted, z.node AS node, n.value AS nights, n.wave AS bonked, n.node AS nightNode, o.value AS metres, o.seconds AS thrown
   FROM board_players ${best(ZOMBIES, 'z')} ${best(NIGHT, 'n')} ${best('olympics', 'o')}
   WHERE hidden = 1 OR id IN (SELECT player FROM board WHERE unproven = 1 OR invalid = value) OR ${[ZOMBIES, NIGHT, 'olympics'].flatMap((mode) => [top(mode, '0'), top(mode, '?1')]).join(' OR ')}
   ORDER BY hidden DESC, score DESC, nights DESC, metres DESC LIMIT 400`;
 /** Every result that the board has of these players, whether it is shown or not. The one of all time and the one of this week are often the same. */
-const RESULTS = `SELECT player, mode, value, wave, MAX(week = 0) AS ever, MAX(week = ?1) AS week, MAX(unproven) AS unproven, MAX(invalid = value) AS invalid
-  FROM board WHERE week IN (0, ?1) AND player IN (SELECT id FROM (${LIST})) GROUP BY player, mode, value, wave ORDER BY ever DESC`;
+const RESULTS = `SELECT player, mode, value, wave, node, MAX(week = 0) AS ever, MAX(week = ?1) AS week, MAX(unproven) AS unproven, MAX(invalid = value) AS invalid
+  FROM board WHERE week IN (0, ?1) AND player IN (SELECT id FROM (${LIST})) GROUP BY player, mode, value, wave, node ORDER BY ever DESC`;
 
 async function handle({ request, env }: Context, answer: (db: Database) => Promise<Response>) {
   if (!env.DB || !env.STATS_KEY) return reply(503, { error: 'not configured' });
@@ -39,9 +39,9 @@ export const onRequestGet = (context: Context) => handle(context, async (db) => 
     const known = BOARDS.find((m) => stored(m) === mode); // Not those of the first release.
     if (known) reached.set(player, [...reached.get(player) ?? [], { mode: known, ...result }]);
   }
-  const players = (results as unknown as Listed[]).map(({ wave, lasted, bonked, thrown, ...p }) => ({ ...p, results: reached.get(p.id) ?? [], doubts: [
-    ...(p.score === null ? [] : doubts('defense', [p.score, wave!], lasted).map((why) => `Zombie attack: ${why}`)),
-    ...(p.nights === null ? [] : doubts('night', [p.nights, bonked!], null).map((why) => `Night Shift: ${why}`)),
+  const players = (results as unknown as Listed[]).map(({ wave, lasted, node, bonked, nightNode, thrown, ...p }) => ({ ...p, results: reached.get(p.id) ?? [], doubts: [
+    ...(p.score === null ? [] : doubts('defense', [p.score, wave!], lasted, node!).map((why) => `Zombie attack: ${why}`)),
+    ...(p.nights === null ? [] : doubts('night', [p.nights, bonked!], null, nightNode!).map((why) => `Night Shift: ${why}`)),
     ...(p.metres === null ? [] : doubts('olympics', [p.metres], thrown).map((why) => `Olympics: ${why}`)),
   ] }));
   // Those to be looked at come first; otherwise the order stays.

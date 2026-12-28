@@ -398,7 +398,7 @@ function endNight() {
   record = seconds > best && !progress.cheating;
   scores.addNight(seconds, kills);
   best = Math.max(best, seconds);
-  recordForBoard('night', [seconds, kills]);
+  recordForBoard('night', [seconds, kills], progress.node);
   void reportResult('night', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best time: you' : 'You'} held out for ${clockText(seconds)} and dropped ${bonkedText()}.`;
   if (!progress.cheating) track('night', { seconds, kills, ram: earned, upgrades: progress.count }, 'defense');
@@ -411,7 +411,7 @@ function endRun() {
     best = score;
     saveNumber(BEST_KEY, best);
   }
-  recordForBoard('defense', [score, wave, kills]);
+  recordForBoard('defense', [score, wave, kills], progress.node);
   void reportResult('defense', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${bonkedText()} and fell in wave ${wave}.`;
   if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count }, 'defense');

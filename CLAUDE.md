@@ -198,6 +198,7 @@ The game's address is https://wafer-games.pages.dev/. Cloudflare Pages, connecte
 - The invitation stands under the button that goes on, and may not push it away: it arrives after the panel, and a tap aimed at the button must still hit it.
 - Joining with a button (`chooseBoard`) also works after opting out; only a name entered in the options does not.
 - The World board button on the menu shows only its title, as the owner asked, and the menu loads nothing for it. The menu must fit 1280x720 and 390x844 without scrolling (`look.spec.ts`).
+- The node belongs to the result, not to the player: `record` gets the one on which the run began, and it goes with the ticket, into the receipt and into the column `node` of `board`. The server checks the result by the rules of that node; missing means 0, for the version from before the nodes, and Olympics always has 0. All nodes are in one list, and the node does not count in the ranking (owner's decision), so `beats` and `BETTER` leave it out. The chip shows it only to players for whom `nodesKnown()` is true, and always on `/stats`.
 - `functions/` may import from `src/` only modules without page and Three.js, as `board.ts` does.
 - Whatever new is stored or sent about players must also go into `privacy.html`. Its address for questions, wafergames.privacy@gmail.com, is only for the game; never publish another address of the owner.
 - Windows has no flags, so they come from `src/fonts/flags.woff2`, which browsers load only once a flag is shown. Show one with `flag` in `board.ts`.

@@ -14,8 +14,8 @@ export const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${Str
 export const RELEASE = 2;
 /** What a mode is called in the database. */
 export const stored = (mode: BoardMode) => (mode === 'defense' ? `defense-${RELEASE}` : mode);
-/** What the board shows of a player in one line. value: the score, seconds or metres; wave: zombies bonked in the Night Shift, 0 in Olympics. early: 1 with the achievement Early Adopter, 2 with Cog of the Month too. */
-export type Row = { name: string; country: string; value: number; wave: number; early: number };
+/** What the board shows of a player in one line. value: the score, seconds or metres; wave: zombies bonked in the Night Shift, 0 in Olympics. early: 1 with the achievement Early Adopter, 2 with Cog of the Month too. node: where the result was reached, a place in NODES. */
+export type Row = { name: string; country: string; value: number; wave: number; early: number; node: number };
 /** Lines of each list. */
 export const LINES = 20;
 
