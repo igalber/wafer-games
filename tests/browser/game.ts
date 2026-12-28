@@ -11,6 +11,8 @@ async function prepare(page: Page, graphics: boolean) {
     const gl = WebGL2RenderingContext.prototype;
     for (const draw of ['clear', 'drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'drawRangeElements'] as const) gl[draw] = () => {};
   });
+  // Asked for with every run. A test of the World board gives a real answer instead.
+  for (const signs of ['ticket', 'receipt']) await page.route(`**/api/${signs}`, (route) => route.fulfill({ json: {} }));
   // Everything is saved by the fresh start, but in the tests of its beginning.
   await page.addInitScript(() => { try { localStorage['wafer-games.fresh-start'] ??= 'done'; } catch { /* a page without storage */ } });
   await page.addInitScript(() => {

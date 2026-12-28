@@ -729,6 +729,36 @@ test('moving to the next node, and back to the first, goes to the other device w
   for (const device of [page, other]) expect(await node(device)).toEqual({ node: 0, again: false, ram: 0, bought: [], wave: 0, known: false, port: 0 });
 });
 
+test('what a device keeps for the World board stays when the player leaves a node on another one, and goes when the player starts over there', async ({ page, other }) => {
+  allowRefusals(page);
+  await start(page, { ram: 300, owned: ['servo1', 'port1'] });
+  await page.evaluate(() => (window as any).game.progress.reach(31));
+  const link = await createLink(page);
+  await start(other, {});
+  await join(other, link);
+  const receipts = () => other.evaluate(() => Object.keys(JSON.parse(localStorage['wafer-games.board-own']).receipts));
+  await other.evaluate(async () => {
+    const key = 'k'.repeat(22);
+    localStorage['wafer-games.board-own'] = JSON.stringify({ key, joined: false, receipts: { olympics: [{ receipt: 'x', entry: [60.5], at: Date.now(), unproven: false }] }, waiting: {}, handed: true });
+  });
+  /** Lets the other device hear of what was done here. */
+  const told = async (what: Record<string, unknown>) => {
+    await synced(page);
+    await hide(page, true);
+    await hide(page, false);
+    await expect.poll(async () => { await hide(other, false); return node(other); }).toMatchObject(what);
+  };
+  expect(await shrink(page)).toBe(true);
+  await told({ node: 1 });
+  expect(await receipts()).toEqual(['olympics']);
+  await page.evaluate(() => (window as any).game.progress.restart());
+  await told({ node: 0, again: true });
+  expect(await receipts()).toEqual(['olympics']);
+  await startOver(page);
+  await told({ node: 0, again: false });
+  expect(await receipts()).toEqual([]);
+});
+
 test('a device that joins a link on another node adds its records and its best robot, not its RAM', async ({ page, other }) => {
   await start(page, { ram: 300, owned: ['servo1', 'port1'], metres: 20 });
   await page.evaluate(() => { const { progress } = (window as any).game; progress.reach(31); progress.shrink(); progress.earn(8); });

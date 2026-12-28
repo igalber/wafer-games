@@ -2,12 +2,13 @@ import { expect, test } from '@playwright/test';
 import type { DatabaseSync } from 'node:sqlite';
 import { onRequestDelete, onRequestGet, onRequestPost } from '../../functions/api/board';
 import { onRequestGet as listPlayers, onRequestPost as moderate } from '../../functions/api/moderate';
+import { onRequestPost as askReceipt } from '../../functions/api/receipt';
 import { onRequestPost as askTicket } from '../../functions/api/ticket';
-import { DAY, makeTicket, SITE } from '../../functions/shared';
+import { DAY, makeReceipt, makeTicket, SITE } from '../../functions/shared';
 import { bossPlan, isBossWave, NODES, wavePlan } from '../../src/balance';
 import { acceptCountry, COUNTRIES, flagOf } from '../../src/countries';
 import { nameProblem } from '../../src/names';
-import { aliasOf, beats, boardId, type BoardMode, doubts, possible, quickest, RELEASE, weekOf } from '../../src/world';
+import { aliasOf, beats, boardId, type BoardMode, doubts, keepers, OLD_UNTIL, possible, quickest, RELEASE, TICKETS_SINCE, weekOf } from '../../src/world';
 import { database } from './d1';
 
 /* The World board: what it accepts, what it shows, and that everything can be taken off it again. */
@@ -269,7 +270,7 @@ test('the owner hides a player, who stays hidden, and nobody else can', async ()
   expect((await list({})).status).toBe(401);
   expect((await list({ Authorization: 'Bearer wrong' })).status).toBe(401);
   const { players: [{ id, ...rest }] } = await (await list(owner)).json();
-  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, nights: null, metres: 30, doubts: [] });
+  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, nights: null, metres: 30, doubts: [], results: [{ mode: 'olympics', value: 30, wave: 0, ever: 1, week: 1, unproven: 0, invalid: 0 }] });
   expect((await hide({ id, hidden: true }, { Origin: SITE })).status).toBe(401);
   expect((await hide({ id: "' OR 1=1", hidden: true })).status).toBe(400);
   expect((await hide({ id, hidden: true })).status).toBe(204);
@@ -344,7 +345,7 @@ test('the owner sees why a result looks forged, those players first, and nobody 
     ['Hidden', ['Olympics: farther than any known throw']],
     ['Real', []],
   ]);
-  expect((await list())[0]).toEqual({ id: expect.any(String), name: 'Rich', country: 'IL', hidden: 0, score: kills * 100, nights: null, metres: 94, doubts: expect.any(Array) });
+  expect((await list())[0]).toEqual({ id: expect.any(String), name: 'Rich', country: 'IL', hidden: 0, score: kills * 100, nights: null, metres: 94, doubts: expect.any(Array), results: expect.any(Array) });
   for (const row of (await read('all') as any).defense) expect(Object.keys(row).sort()).toEqual(['country', 'early', 'name', 'value', 'wave']);
 
   // The time goes along to a linked device, and with a better result it is that one's.
@@ -372,4 +373,222 @@ test('flags are the ones of the list, and all have an English name', () => {
   const names = new Intl.DisplayNames(['en'], { type: 'region' });
   for (const code of COUNTRIES) expect(names.of(code), code).not.toBe(code);
   expect([acceptCountry('FR'), acceptCountry('fr'), acceptCountry('ZZ'), acceptCountry(null)]).toEqual(['FR', '', '', '']);
+});
+
+/* ---------- Receipts ---------- */
+
+/** Asks for a receipt. No database: there is nothing that it could store. */
+const askFor = (body: object, headers: Record<string, string> = { Origin: SITE }, env: object = { TICKET_KEY }) =>
+  askReceipt({ env, request: new Request(`${SITE}/api/receipt`, { method: 'POST', headers, body: JSON.stringify(body) }) });
+const receiptFor = async (body: object) => {
+  const answer = await askFor(body);
+  return answer.ok ? (await answer.json()).receipt as string : answer.status;
+};
+/** The receipt of a result that was begun an hour ago. */
+const proven = async (mode: BoardMode, entry: number[], key = A) => await receiptFor({ key, mode, entry, ticket: await makeTicket(TICKET_KEY, mode, await boardId(key), Date.now() - HOUR) }) as string;
+/** The receipt of a result from before there were tickets for everyone. */
+const unproven = async (mode: BoardMode, entry: number[], at = TICKETS_SINCE - HOUR, key = A) => await receiptFor({ key, mode, entry, at }) as string;
+const hand = (receipt: unknown, key = A, name = 'Dana') => send({ key, name, country: 'IL', result: { receipt } });
+const rows = () => sqlite.prepare('SELECT mode, week, value, seconds, node, unproven, invalid FROM board ORDER BY mode, week').all().map((r) => ({ ...r }));
+/** The best of all time: metres, whether unproven, and what was struck out. */
+const best = () => rows().filter((r) => r.week === 0).map((r) => [r.value, r.unproven, r.invalid]);
+const metres = async (span = 'all') => (await read(span) as any).olympics.map((r: any) => r.value);
+/** Runs something as if it were this time. */
+async function at<T>(time: number, then: () => Promise<T>) {
+  const real = Date.now;
+  Date.now = () => time;
+  try { return await then(); } finally { Date.now = real; }
+}
+/** A time at which results from before are taken. */
+const THEN = TICKETS_SINCE + 1000;
+const OWNER = { Authorization: 'Bearer secret', Origin: SITE };
+const listed = async () => (await (await listPlayers({ env: { DB, STATS_KEY: 'secret' }, request: new Request(`${SITE}/api/moderate`, { headers: OWNER }) })).json()).players;
+/** Strikes out a result of a player, or restores it. */
+const strike = async (value: unknown, { invalid = true, key = A, mode = 'olympics', wave = 0, headers = OWNER }: { invalid?: unknown; key?: string; mode?: string; wave?: unknown; headers?: Record<string, string> } = {}) =>
+  (await moderate({ env: { DB, STATS_KEY: 'secret' }, request: new Request(`${SITE}/api/moderate`, { method: 'POST', headers, body: JSON.stringify({ id: await boardId(key), mode, value, wave, invalid }) }) })).status;
+const link = (key: string, into: string) => onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers: { Origin: SITE }, body: JSON.stringify({ key, into }) }) });
+
+test('a receipt brings a result to the board later, and nothing is stored before that', async () => {
+  const receipt = await proven('olympics', [30.25]);
+  expect(sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+  expect(receipt).not.toContain(A);
+  expect((await hand(receipt)).status).toBe(204);
+  expect(rows()).toMatchObject([{ week: 0 }, {}].map((r) => ({ mode: 'olympics', value: 30.25, seconds: 3600, node: 0, unproven: 0, invalid: 0, ...r })));
+  expect((await hand(receipt)).status).toBe(204); // The answer got lost, so it is sent again.
+  expect(await metres()).toEqual([30.25]);
+  for (const [mode, entry] of [['defense', [60, 1, 3]], ['night', [100, 40]]] as const) expect((await hand(await proven(mode, [...entry]))).status, mode).toBe(204);
+  expect(await read('all')).toMatchObject({ defense: [{ value: 60, wave: 1 }], night: [{ value: 100, wave: 40 }] });
+});
+
+test('the receipt of an earlier week counts only for all time', async () => {
+  const receipt = await proven('olympics', [30]);
+  await at(Date.now() + 8 * DAY, async () => {
+    expect((await hand(receipt)).status).toBe(204);
+    expect([await metres('week'), await metres()]).toEqual([[], [30]]);
+  });
+  expect(rows().map((r) => r.week)).toEqual([0]);
+});
+
+test('a receipt is good for a year, for one player, and only as it was given out', async () => {
+  const receipt = await proven('olympics', [30]), payload = receipt.slice(0, -65), signature = receipt.slice(-64), old = await at(THEN, () => unproven('olympics', [30]));
+  const accepted = { mode: 'olympics' as const, entry: [30], node: 0, began: Date.now() - HOUR, seconds: 60, unproven: false };
+  for (const [what, odd] of Object.entries({
+    none: null, number: 7, list: [receipt], empty: '', 'without signature': payload, 'another result': receipt.replace('[30]', '[80]'), 'another mode': receipt.replace('olympics', 'night'), 'another mark': old.replace('true', 'false'),
+    unsigned: `${payload}.${'0'.repeat(64)}`, 'signature of a ticket': `${payload}.${(await makeTicket(TICKET_KEY, 'olympics', await boardId(A), Date.now())).slice(-64)}`, 'not JSON': `[x].${signature}`,
+    'of another player': await proven('olympics', [30], B), 'of another key': await makeReceipt('other', await boardId(A), accepted), long: `[${'1'.repeat(210)}].${signature}`,
+  })) expect((await hand(odd)).status, what).toBe(400);
+  await at(Date.now() + 366 * DAY, async () => expect((await hand(receipt)).status).toBe(400));
+  expect(sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+  await at(Date.now() + 364 * DAY, async () => expect((await hand(receipt)).status).toBe(204));
+  // A ticket is no receipt, and a receipt is no ticket.
+  expect((await hand(await makeTicket(TICKET_KEY, 'olympics', await boardId(A), Date.now()))).status).toBe(400);
+  expect((await send({ key: A, name: 'Dana', country: 'IL', result: { mode: 'olympics', entry: [30], ticket: receipt } })).status).toBe(400);
+  expect((await send({ key: A, name: 'Dana', country: 'IL', result: { receipt } }, { Origin: SITE }, { DB })).status).toBe(503);
+});
+
+test('a receipt is only given for what a ticket is good for', async () => {
+  const id = await boardId(A), good = await makeTicket(TICKET_KEY, 'olympics', id, Date.now() - HOUR), body = { key: A, mode: 'olympics', entry: [30], ticket: good };
+  expect(await receiptFor(body)).toEqual(expect.any(String));
+  for (const part of [{ key: 'short' }, { key: 7 }, { key: B }, { mode: 'practice' }, { mode: 'night', entry: [100, 40] }, { entry: [96] }, { entry: null }, { entry: ['30'] }, { entry: [] }, { ticket: null }, { ticket: 7 }, { ticket: `${good}0` },
+    { ticket: await makeTicket(TICKET_KEY, 'olympics', id, Date.now() - 3 * DAY) }, { ticket: await makeTicket('other', 'olympics', id, Date.now() - HOUR) }]) expect(await receiptFor({ ...body, ...part }), JSON.stringify(part)).toBe(400);
+  const kills = bonkedBefore(20), entry = [kills * 20, 20, kills];
+  expect(await receiptFor({ key: A, mode: 'defense', entry, ticket: await makeTicket(TICKET_KEY, 'defense', id, Date.now() - Math.ceil(quickest('defense', entry) * 500)) }), 'too fast').toBe(400);
+  expect((await askFor({ ...body, more: 'x'.repeat(300) })).status).toBe(413);
+  expect([(await askFor(body, {})).status, (await askFor(body, { Origin: 'https://evil.example' })).status, (await askFor(body, undefined, {})).status]).toEqual([403, 403, 503]);
+  for (const odd of [null, 7, 'x', []]) expect((await askFor(odd as any)).status).toBe(400);
+});
+
+test('results from before the tickets are taken for 30 days, only with an earlier date, and marked', async () => {
+  await at(THEN, async () => {
+    for (const time of [TICKETS_SINCE, TICKETS_SINCE + 1, Date.now(), -1, 1.5, null, 'x', undefined, 1e300]) expect(await receiptFor({ key: A, mode: 'olympics', entry: [30], at: time }), String(time)).toBe(400);
+    expect(await receiptFor({ key: A, mode: 'olympics', entry: [96], at: 5 })).toBe(400);
+    expect((await hand(await unproven('olympics', [30], TICKETS_SINCE - 1))).status).toBe(204);
+    expect(rows()).toMatchObject([0, weekOf(TICKETS_SINCE - 1)].map((week) => ({ week, value: 30, seconds: null, unproven: 1 })));
+    expect((await hand(await unproven('night', [100, 40], 0))).status).toBe(204); // From before the date was kept.
+    expect([(await read() as any).night, (await read('all') as any).night]).toMatchObject([[], [{ value: 100 }]]);
+    // Players do not see the mark.
+    expect(Object.keys((await read('all') as any).olympics[0]).sort()).toEqual(['country', 'early', 'name', 'value', 'wave']);
+  });
+  const late = await at(OLD_UNTIL - 1, () => unproven('olympics', [40]));
+  expect(late).toEqual(expect.any(String));
+  await at(OLD_UNTIL, async () => {
+    expect(await receiptFor({ key: A, mode: 'olympics', entry: [30], at: 5 })).toBe(400);
+    expect((await hand(late)).status).toBe(204); // Handed in in time, so the player can still join with it.
+  });
+});
+
+test('the better result stays, with or without a ticket, and of the same one that with a ticket', () => at(THEN, async () => {
+  for (const [receipt, then] of [
+    [await proven('olympics', [30]), [30, 0, 0]], [await unproven('olympics', [20]), [30, 0, 0]], [await unproven('olympics', [30]), [30, 0, 0]],
+    [await unproven('olympics', [40]), [40, 1, 0]], [await proven('olympics', [35]), [40, 1, 0]], [await proven('olympics', [40]), [40, 0, 0]],
+  ] as const) {
+    await hand(receipt);
+    expect(best()).toEqual([then]);
+  }
+}));
+
+test('a result that the owner strikes out stays out, until any other one with a ticket takes its place', () => at(THEN, async () => {
+  const old = await unproven('olympics', [60]);
+  await hand(old);
+  await hand(await proven('defense', [60, 1, 3]));
+  expect(await strike(60)).toBe(204);
+  expect([await metres(), await metres('week')]).toEqual([[], []]);
+  expect((await read('all') as any).defense).toHaveLength(1); // Only the one result.
+  expect((await listed())[0].results).toContainEqual({ mode: 'olympics', value: 60, wave: 0, ever: 1, week: 1, unproven: 1, invalid: 1 });
+  await hand(old);
+  await hand(await unproven('olympics', [70])); // Nor anything else without a ticket.
+  expect(await metres()).toEqual([]);
+  expect(await strike(60, { invalid: false })).toBe(204);
+  expect([await metres(), await metres('week')]).toEqual([[60], [60]]);
+
+  await strike(60);
+  await hand(await proven('olympics', [12]));
+  expect([await metres(), await metres('week')]).toEqual([[12], [12]]);
+  await hand(old); // Still out, also now that a lower one is there.
+  expect(await metres()).toEqual([12]);
+  expect(await strike(60, { invalid: false })).toBe(404); // It is gone.
+  await hand(await proven('olympics', [11]));
+  await hand(await proven('olympics', [13]));
+  expect(await metres()).toEqual([13]);
+}));
+
+test('a struck out result with a ticket does not come back with the same ticket or receipt', async () => {
+  const receipt = await proven('olympics', [50]);
+  await hand(receipt);
+  await strike(50);
+  await hand(receipt);
+  await post({ entry: [50] });
+  expect(await metres()).toEqual([]);
+  await post({ entry: [20] });
+  await hand(receipt);
+  expect(await metres()).toEqual([20]);
+});
+
+test('only the owner strikes out results, one at a time', async () => {
+  await post({ entry: [30] });
+  await post({ key: B, name: 'Noa', entry: [30] });
+  expect(await strike(30, { headers: { Origin: SITE } })).toBe(401);
+  expect(await strike(30, { headers: { Authorization: 'Bearer secret' } })).toBe(403);
+  for (const odd of [{ mode: 'practice' }, { mode: "olympics' OR 1=1" }, { wave: null }, { wave: '0' }, { invalid: 1 }, { invalid: null }]) expect(await strike(30, odd), JSON.stringify(odd)).toBe(400);
+  for (const odd of [null, '30', [30]]) expect(await strike(odd), String(odd)).toBe(400);
+  expect(await strike(31)).toBe(404);
+  expect(await metres()).toEqual([30, 30]);
+  await strike(30, { key: B });
+  expect((await read('all') as any).olympics.map((r: any) => r.name)).toEqual(['Dana']);
+  // A result of this week that is not the best of all time is on the list as well.
+  sqlite.exec('UPDATE board SET value = 80 WHERE week = 0 AND invalid = 0');
+  expect((await listed()).find((p: any) => p.name === 'Dana').results).toEqual([expect.objectContaining({ value: 80, ever: 1, week: 0 }), expect.objectContaining({ value: 30, ever: 0, week: 1 })]);
+});
+
+test('marks and struck out results go along to a linked device', () => at(THEN, async () => {
+  // To a key with nothing there.
+  await hand(await unproven('olympics', [60]));
+  await strike(60);
+  await link(A, B);
+  expect(best()).toEqual([[60, 1, 60]]);
+  expect(await metres()).toEqual([]);
+  // What is valid takes the place of what was struck out, but not the other way round.
+  await hand(await proven('olympics', [20]));
+  await link(A, B);
+  expect(best()).toEqual([[20, 0, 60]]);
+  await link(B, A);
+  await hand(await unproven('olympics', [60], undefined, B), B);
+  await strike(60, { key: B });
+  await link(B, A);
+  expect(best()).toEqual([[20, 0, 60]]);
+  // Struck out on one device only: then the same one is out on the other too.
+  sqlite.exec('DELETE FROM board');
+  await hand(await unproven('olympics', [60]));
+  await hand(await unproven('olympics', [60], undefined, B), B);
+  await strike(60);
+  await link(A, B);
+  expect(await metres()).toEqual([]);
+  sqlite.exec('DELETE FROM board');
+  await hand(await unproven('olympics', [50]));
+  await link(A, B);
+  expect(best()).toEqual([[50, 1, 0]]);
+}));
+
+test('a board from before the marks gets their columns, and keeps its results', async () => {
+  await post({ entry: [30] });
+  const older = () => { for (const column of ['node', 'unproven', 'invalid']) sqlite.exec(`ALTER TABLE board DROP COLUMN ${column}`); };
+  older();
+  expect(await metres()).toEqual([30]);
+  older();
+  expect((await post({ entry: [31] })).status).toBe(204);
+  older();
+  expect((await listed())[0].results).toMatchObject([{ value: 31, unproven: 0, invalid: 0 }]);
+  older();
+  expect(await strike(31)).toBe(204);
+  expect(await metres()).toEqual([]);
+});
+
+test('of the results of a player the best of all time and of this week are kept', () => {
+  const now = Date.parse('2027-01-06T12:00Z'), r = (metres: number, days: number) => ({ entry: [metres], at: now - days * DAY });
+  const old = r(50, 20), week = r(30, 1), low = r(10, 0), top = r(60, 0);
+  expect(keepers('olympics', [], now)).toEqual([]);
+  expect(keepers('olympics', [old, week, low], now)).toEqual([old, week]);
+  expect(keepers('olympics', [old, week, low, top], now)).toEqual([top]);
+  expect(keepers('olympics', [old, r(50, 19)], now)).toEqual([old]);
+  expect(keepers('night', [{ entry: [100, 5], at: now }, { entry: [100, 9], at: now }], now)).toEqual([{ entry: [100, 9], at: now }]);
 });

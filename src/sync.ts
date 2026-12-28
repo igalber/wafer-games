@@ -1,5 +1,5 @@
 import { achievements, adoptAchievements } from './achievements';
-import { carryOver, whenChosen } from './board';
+import { carryOver, dropReceipts, whenChosen } from './board';
 import { foundOld } from './fresh';
 import { installed } from './install';
 import { acceptName } from './names';
@@ -99,7 +99,8 @@ export function takeOver() {
   put(all, afresh, afresh ? 0 : left ? all.era : progress.era, next);
   setLink(next); // Last: until then, what is saved without its own count of the others goes by the old one.
   adoptSettings(all.settings);
-  if (!afresh) carryOver(board); // Starting over erases the results instead.
+  if (afresh) dropReceipts(); // Starting over erases the results instead.
+  else carryOver(board);
   if (left) showBackup();
   return !same(before, collect(next));
 }

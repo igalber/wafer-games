@@ -266,7 +266,7 @@ test('deleting all data in one tab leaves nothing behind, whatever another tab d
   await loaded(tab);
   await putAway(tab);
   await expect(tab.locator('#menu-name')).toBeHidden();
-  expect(await names(page)).toEqual(['fresh-start', 'player', 'sync-hint']); // As for a new player.
+  expect(await names(page)).toEqual(['board-own', 'fresh-start', 'player', 'sync-hint']); // As for a new player.
   expect(await page.evaluate(() => localStorage['wafer-games.player'])).not.toBe(id);
   for (const secret of [id, 'k'.repeat(22), 'Dana']) expect(sent.join('\n')).not.toContain(secret);
 });

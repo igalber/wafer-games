@@ -47,7 +47,7 @@ test('all names are taken from the list', () => {
 
 test('no two items have the same name, and no name in the browsers of players has changed', () => {
   expect(new Set(NAMES).size).toBe(NAMES.length);
-  for (const name of ['progress-3', 'progress-2', 'night-told', 'achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2', 'cheat', 'backup', 'options', 'muted', 'sync-3', 'sync-2', 'sync-hint', 'fresh-start', 'board-2', 'player', 'no-stats', 'stats-key', 'progress', 'achievements', 'best-score', 'scores', 'sync', 'board']) {
+  for (const name of ['progress-3', 'progress-2', 'night-told', 'achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2', 'cheat', 'backup', 'options', 'muted', 'sync-3', 'sync-2', 'sync-hint', 'fresh-start', 'board-2', 'board-own', 'player', 'no-stats', 'stats-key', 'progress', 'achievements', 'best-score', 'scores', 'sync', 'board']) {
     expect(NAMES, `wafer-games.${name} is gone from the list in src/storage.ts, so what players have saved under it is lost, and Reset progress leaves it behind`).toContain(`wafer-games.${name}`);
   }
 });
