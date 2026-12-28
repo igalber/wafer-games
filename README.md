@@ -47,7 +47,7 @@ without the link nobody can read a save, and a lost link cannot be recovered. A 
 Before a link takes over, the game keeps a backup of the progress in that browser, and the options have a button to go back to it.
 
 **World board:** a tab of the high scores that shows the best score, longest Night Shift and longest throw of players to everyone, by week (from Monday, UTC) and of all time, with their name and flag.
-Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results.
+Entering a nickname joins it, which the options say next to it; a switch below it opts out and erases the results. The button **World board** in the menu leads to it. Under each result, whoever has not joined is invited, and can enter a nickname and join right there.
 It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
 The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
 Players who have not joined get tickets too: the server checks their best results and signs a receipt (`functions/api/receipt.ts`), which the browser keeps, and joining sends. Nothing is stored before that.
