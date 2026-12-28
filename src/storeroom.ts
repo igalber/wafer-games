@@ -23,7 +23,7 @@ const useOf = (id: StockId) => (id in SHOTS ? `${SHOTS[id as SupplyId]} ${USES[i
 
 /** The slider goes from none to the quota. Up to its handle: what there is, and what the button would add. It cannot go below the one, nor beyond what the RAM pays for. */
 function row(id: StockId) {
-  const { name, price } = STOCK[id], own = progress.stock(id), most = progress.quota(id), room = progress.fits(id, most);
+  const { name } = STOCK[id], price = progress.price(STOCK[id].price), own = progress.stock(id), most = progress.quota(id), room = progress.fits(id, most);
   const li = element('li'), text = element('div'), status = element('span', `${own} of ${most}`, 'owned');
   const slider = element('input') as HTMLInputElement, buy = element('button') as HTMLButtonElement;
   li.dataset.id = id;

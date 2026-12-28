@@ -117,6 +117,27 @@ test('on a later node some zombies take one more hit, and on the first one none 
   expect(health.some.filter((hp) => hp === 2).length).toBeLessThan(20);
 });
 
+test('whoever takes one more hit wears a hard hat, until that hit', async ({ page }) => {
+  await open(page);
+  await page.click('#play-defense');
+  const hats = await page.evaluate(() => {
+    const { zombies, weapons, eye } = (window as any).game;
+    return ['walker', 'frozen', 'saboteur'].map((kind) => {
+      zombies.clear();
+      zombies.spawn(0, kind, eye.clone().set(0, 0, -20), null, 1);
+      const [z] = zombies.walking, drawn = () => {
+        zombies.update(1 / 30);
+        return zombies.worn.reduce((n: number, w: any) => n + w.batch.m.count, 0) as number;
+      };
+      const before = [z.hatted, drawn()];
+      weapons.hit(z, 1, 'laser');
+      return [before[0], z.hatted, before[1] - drawn(), zombies.walking.length];
+    });
+  });
+  // Under the hat a plain one has one of its extras; the others lose a piece.
+  expect(hats).toEqual([[true, false, 0, 1], [true, false, 1, 1], [true, false, 1, 1]]);
+});
+
 test('zombies differ, and the hazard colours the suit but not the skin and teeth', async ({ page }) => {
   await open(page);
   await page.click('#play-defense');

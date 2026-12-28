@@ -336,6 +336,10 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #options #world-told:empty { display: none; }
 #options #erase-status { margin: 10px 0 0; font-weight: 700; }
 #options #erase-status:empty { display: none; }
+#options #back-status { margin: 0; font-weight: 700; }
+#options #back-status:empty { display: none; }
+#options #back { background: var(--dots), var(--yellow); color: var(--ink); -webkit-text-stroke: 0; }
+#options #reset-note { margin: 6px 0 0; font-size: 14px; }
 #options #code-status { min-height: 1.35em; margin: 6px 0 0; }
 #options .secondary { margin-top: 0; }
 #options .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -392,9 +396,6 @@ button { color: inherit; font: inherit; cursor: pointer; }
 button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink); -webkit-text-stroke: 0; animation: beckon 1.1s ease-in-out infinite; }
 @keyframes beckon { 0%, 100% { scale: 1; box-shadow: 4px 4px 0 var(--ink), 0 0 0 0 #fff; } 50% { scale: 1.04; box-shadow: 4px 4px 0 var(--ink), 0 0 0 7px #fff; } }
 @media (prefers-reduced-motion: reduce) { button.shrink-ready { animation: none; box-shadow: 4px 4px 0 var(--ink), 0 0 0 5px #fff; } }
-/* Narrow screens have no room for it beside the other buttons. */
-/* The margin keeps the pulse and its ring on the screen. */
-@media (max-width: 480px) { #go:has(.shrink-ready) { flex-wrap: wrap; & .shrink-ready { flex-basis: calc(100% - 20px); margin: 0 10px; } } }
 /* The move to the next node, over the whole page. */
 #shrink { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; outline: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
   &::backdrop { background: none; }
@@ -426,6 +427,19 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
 #world [aria-pressed=true] { outline: 5px solid #fff; box-shadow: 0 0 0 9px var(--ink); }
 #world .fresh { animation: grow 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
 #links .fresh line { animation: reach 0.4s ease-out backwards; }
+/* The technology node, once the player knows of them. */
+#tree-node { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: min(330px, 66vw); margin: 7px 0 0; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+#tree-node > * { padding: 2px 9px; border: 3px solid var(--ink); border-radius: 6px; background: #fff; }
+#tree-node :empty { display: none; }
+#tree-node #node-name { background: #2568ba; color: #fff; }
+#tree[data-node='1'] #tree-node #node-name { background: #6b42b5; }
+#move { width: min(520px, calc(100% - 24px)); }
+#move dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 14px 0 16px; line-height: 1.3; }
+#move dt { font-weight: 700; }
+#move dd { margin: 0; }
+#move .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#move .halves button { margin: 0; }
+@media (max-width: 480px) { #move dl { grid-template-columns: 1fr; gap: 2px; } #move dt:not(:first-child) { margin-top: 7px; } #move .halves button { padding-inline: 4px; font-size: 20px; } }
 #tree footer { display: grid; gap: 10px; width: min(560px, 100%); margin: 0 auto; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
 #offer { --focus: var(--ink); display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 10px 14px; border: 4px solid var(--ink); border-radius: 22px; background: #fff; color: var(--ink); }
 #detail { flex: 1; min-width: 0; }
@@ -488,7 +502,7 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
   #shelf #stock-list input::-webkit-slider-thumb { margin-top: -7px; border-width: 3px; }
 }
 /* See formula.ts. */
-:is(b, .shrink-ready) .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
+:is(b, h1, button) .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 .formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
 .pin { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
 .pin.cog { background: var(--yellow); color: var(--ink); }
@@ -631,6 +645,18 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
   #go button { flex: none; }
   #go:has(#night-run:not([hidden])) { flex-flow: row wrap; & #open-stock { flex-basis: 100%; min-height: 44px; } & .primary { flex: 1; padding: 3px; font-size: 18px; letter-spacing: 0; } }
   #buy { width: 100%; }
+}
+/* With the button to the next node there are up to four: that one and the storeroom above the ways in. Its margin leaves room for the pulse. */
+#go:has(#shrink-open.shrink-ready) { flex-flow: row wrap;
+  & :is(#open-stock, #shrink-open) { flex: 1 0 calc(50% - 13px); min-height: 48px; }
+  & #shrink-open { margin: 0 4px; }
+  & #open-stock[hidden] + #shrink-open { flex-basis: calc(100% - 8px); }
+  & .primary { flex: 1 0 calc(50% - 5px); }
+}
+#over .shrink-ready { width: calc(100% - 16px); margin: 14px 8px 14px; }
+@media (max-height: 520px) and (min-width: 600px) {
+  #go:has(#shrink-open.shrink-ready) :is(#open-stock, #shrink-open) { padding: 2px; font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+  #move { width: min(680px, calc(100% - 24px)); font-size: 15px; & h1 { font-size: 34px; } & dl { gap: 5px 14px; margin: 16px 0 12px; } }
 }
 /* The chosen cameras show more of the corridor at the top: the numbers get smaller, and the FOUP buttons go down the left edge. */
 .slim {

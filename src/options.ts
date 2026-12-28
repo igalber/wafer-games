@@ -1,14 +1,17 @@
+import { moved } from './achievements';
 import { setVolume, sfx } from './audio';
 import { chooseBoard, joinByName, onBoard, renewBoard, setBoard, updateBoard } from './board';
 import { EFFECTS, type Effect, effectOf } from './cheats';
 import { acceptCountry } from './countries';
+import { NODES } from './balance';
 import { chooseStats, eraseStats, forgetAll, statsChoice } from './diagnostics';
 import { flagPicker, whenNamed } from './joining';
 import { NAME_LENGTH, nameProblem, tidyName } from './names';
-import { progress, wipe } from './progress';
+import { write } from './formula';
+import { nodesKnown, progress, wipe } from './progress';
 import { type CameraId, CAMERAS, change, settings } from './settings';
 import { $ } from './dom';
-import { eraseLink, startOver } from './sync';
+import { eraseLink, startOver, sync } from './sync';
 
 /* The options in the menu: player name, volume, tips, camera, cheat codes, play statistics, starting over, and the build number. The sync has its part in sync.ts. */
 
@@ -71,6 +74,7 @@ function fillRest() {
 /** Shows in the open dialog what another tab or device has changed, but leaves alone a name that is being typed or corrected. */
 export function refillOptions() {
   if (!dialog.open) return;
+  askBack(!$('back-sure').hidden);
   if (document.activeElement === name || nameStatus.textContent) fillRest();
   else fillIn();
 }
@@ -82,19 +86,33 @@ function askErase(asking: boolean) {
   $('erase').hidden = asking;
   $('erase-sure').hidden = !asking;
 }
+/** Whether a run of Zombie attack is under way, though paused. */
+let busy = () => false;
+/** Going back to the first node: only for those who know of nodes and have something to leave, and neither in a run nor while cheating. */
+function askBack(asking: boolean) {
+  const { node, wave, lifetime, cheating } = progress, offered = nodesKnown() && (node > 0 || wave > 0 || lifetime > 0) && !cheating && !busy();
+  $('journey').hidden = !offered && !$('back-status').textContent;
+  $('reset-note').hidden = !nodesKnown();
+  write($('back'), nodesKnown() ? `Back to ${NODES[0].name}` : '');
+  $('back').hidden = !offered || asking;
+  $('back-sure').hidden = !offered || !asking;
+}
 function askReset(asking: boolean) {
   reset.hidden = asking;
   sure.hidden = !asking;
 }
 
-/** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when a cheat is turned on or off, which ends the game that is paused. */
-export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void }) {
+/** `heard` is called when the volume is changed, `reframe` for another camera, and `restart` when a cheat is turned on or off, which ends the game that is paused, as going back to the first node does; `busy` tells whether that is a run of Zombie attack. */
+export function optionsButton(button: HTMLElement, shell: { heard(): void; reframe(): void; restart(): void; busy(): boolean }) {
+  busy = shell.busy;
   button.addEventListener('click', () => {
     fillIn();
     $('world-told').textContent = '';
     codeStatus.textContent = '';
     code.value = '';
     showCheat();
+    $('back-status').textContent = '';
+    askBack(false);
     askReset(false);
     askErase(false);
     $('erase-status').textContent = '';
@@ -117,7 +135,17 @@ export function optionsButton(button: HTMLElement, shell: { heard(): void; refra
     progress.cheat(effect);
     shell.restart();
     showCheat();
+    askBack(false);
   };
+  $('back-yes').addEventListener('click', () => {
+    progress.restart();
+    moved(progress.node);
+    void sync();
+    shell.restart();
+    $('back-status').textContent = `You are back on ${NODES[0].name}.`;
+    askBack(false);
+    $('options-close').focus({ preventScroll: true });
+  });
   $('code-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const typed = code.value.trim(), effect = typed ? await effectOf(typed) : null;
@@ -167,6 +195,12 @@ stats.addEventListener('change', () => {
   chooseStats(stats.checked);
   showStats();
 });
+$('back').addEventListener('click', () => {
+  askBack(true);
+  $('back-sure').scrollIntoView({ block: 'nearest' });
+  $('back-no').focus();
+});
+$('back-no').addEventListener('click', () => askBack(false));
 reset.addEventListener('click', () => {
   askReset(true);
   sure.scrollIntoView({ block: 'nearest' });

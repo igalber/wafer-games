@@ -232,7 +232,7 @@ function show() {
   $('sync-paste').hidden = !!link || !installed;
   $('sync-ways').hidden = false;
   $('sync-sure').hidden = true;
-  $('reset-synced').hidden = $('erase-synced').hidden = !link;
+  for (const id of ['reset-synced', 'erase-synced', 'move-synced', 'back-synced']) $(id).hidden = !link;
   showBackup();
 }
 function showBackup(asking = false) {

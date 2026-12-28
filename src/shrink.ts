@@ -1,12 +1,13 @@
 import { sfx } from './audio';
+import { NODES } from './balance';
 
 /* The move to the next technology node: one shot, drawn on a canvas over the whole page. An endless plane of transistors, which get smaller and denser while the number counts down, then confetti. A tap or Escape skips it. It runs on its own clock, as the game's tweens are cancelled by `reset`. */
 
-// `far` is what the floor and everything on it average to from afar. Names and colours of the nodes, by their index. To be taken from `NODES` in balance.ts; the sky colours are those of `#tree` in style.css.
+// `far` is what the floor and everything on it average to from afar. In the order of NODES; the sky colours are those of `#tree` in style.css.
 const LOOK = [
-  { nm: 28, sky: ['#2b77cf', '#2568ba'], floor: '#1d549b', far: '#7f8378' },
-  { nm: 14, sky: ['#7a4fc9', '#6b42b5'], floor: '#553294', far: '#8a7c77' },
-];
+  { sky: ['#2b77cf', '#2568ba'], floor: '#1d549b', far: '#7f8378' },
+  { sky: ['#7a4fc9', '#6b42b5'], floor: '#553294', far: '#8a7c77' },
+].map((look, i) => ({ nm: parseInt(NODES[i].name), ...look }));
 type Look = typeof LOOK[number];
 
 const INK = '#10161c', YELLOW = '#ffc93a';
