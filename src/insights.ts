@@ -9,6 +9,8 @@ export type Stats = Record<string, Row[]>;
 export const ENOUGH = 5;
 /** Nobody gets this far. Anyone can send events, so a wave may be any number; the function takes none above this. */
 export const LAST_WAVE = 200;
+/** The technology nodes by the number that runs and nights are sent with; without one, it is the first. */
+export const NODE_NAMES = ['28 nm', '14 nm', '7 nm', '5 nm'];
 export const percent = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
 export interface Wave { wave: number; boss: boolean; ended: number; reached: number; /** Average length of the runs that ended there. */ seconds: number | null }

@@ -2,7 +2,7 @@
    Needs a D1 database bound as DB, and for reading the secret STATS_KEY. The tables create themselves. How much is stored and for how long is in upkeep.ts, the questions of the page in sums.ts.
    Neither the IP address nor the browser's name is stored. Anyone can call this address, so the numbers can be forged. */
 
-import { LAST_WAVE } from '../../src/insights';
+import { LAST_WAVE, NODE_NAMES } from '../../src/insights';
 import { RELEASE } from '../../src/world';
 import { type Database, DAY, fromGame, isOwner, readBody, reply, run, takePlace } from '../shared';
 import { MODES, sumUp } from '../sums';
@@ -37,9 +37,12 @@ function fitting<T>(values: T[], bytes: number) {
 const ids = (v: unknown) => JSON.stringify(fitting([...new Set(Array.isArray(v) ? v : [])].filter((s) => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s)).slice(0, 100), LIST));
 /** The only data that is text. */
 const TEXTS = ['way', 'message', 'stack'];
+/** Numbers that must be whole, and no higher than this. */
+const HIGHEST: Record<string, number> = { wave: LAST_WAVE, node: NODE_NAMES.length - 1 };
+const whole = (k: string, x: unknown) => !Object.hasOwn(HIGHEST, k) || (Number.isInteger(x) && (x as number) >= 0 && (x as number) <= HIGHEST[k]);
 /** Only numbers and known texts, so that nothing unexpected gets into the sums. */
 const plain = (v: unknown, bytes: number) => JSON.stringify(Object.fromEntries(fitting(Object.entries(Object(v)).slice(0, 20)
-  .filter(([k, x]) => typeof x === (TEXTS.includes(k) ? 'string' : 'number') && (k !== 'wave' || (Number.isInteger(x) && (x as number) >= 0 && (x as number) <= LAST_WAVE)))
+  .filter(([k, x]) => typeof x === (TEXTS.includes(k) ? 'string' : 'number') && whole(k, x))
   .map(([k, x]) => [k.slice(0, 24), typeof x === 'string' ? x.slice(0, 300) : number(x)]), bytes)));
 
 export async function onRequestPost(context: Context): Promise<Response> {
@@ -58,15 +61,17 @@ export async function onRequestPost(context: Context): Promise<Response> {
   const release = state?.release === RELEASE ? RELEASE : 0;
   const store = async () => {
     if (!await hasRoom(DB, now)) return reply(429, { error: 'full' });
-    const [known] = await run(DB, [DB.prepare('SELECT 1 FROM players WHERE id = ?').bind(player)]);
-    if ((!known.results.length && !await takePlace(DB, 'players', NEW)) || !await takePlace(DB, 'events', DAILY)) return reply(429, { error: 'daily limit' });
+    const [{ results: [known] }] = await run(DB, [DB.prepare('SELECT upgrades, release FROM players WHERE id = ?').bind(player)]);
+    if ((!known && !await takePlace(DB, 'players', NEW)) || !await takePlace(DB, 'events', DAILY)) return reply(429, { error: 'daily limit' });
+    // The page counts who has ever unlocked each upgrade, and they are gone after a move to another node. So within a release they add up.
+    const before: string[] = release && known?.release === release ? JSON.parse(known.upgrades as string ?? '[]') : [];
     await run(DB, [
       DB.prepare(`INSERT INTO players (id, first, last, country, touch, badges, upgrades, score, metres, streak, release) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET last = excluded.last, country = excluded.country, touch = excluded.touch,
           badges = COALESCE(excluded.badges, badges), upgrades = COALESCE(excluded.upgrades, upgrades),
           score = COALESCE(excluded.score, score), metres = COALESCE(excluded.metres, metres), streak = COALESCE(excluded.streak, streak), release = MAX(release, excluded.release)`)
         .bind(player, now, now, request.cf?.country ?? '', body.touch ? 1 : 0,
-          state && ids(state.badges), state && ids(state.upgrades), state && number(state.score), state && number(state.metres), state && number(state.streak), release),
+          state && ids(state.badges), state && ids([...(Array.isArray(state.upgrades) ? state.upgrades : []), ...before]), state && number(state.score), state && number(state.metres), state && number(state.streak), release),
       DB.prepare(`INSERT INTO events (rowid, at, player, name, mode, data) VALUES (${NEXT}, ?, ?, ?, ?, ?)`)
         .bind(now, player, name, MODES.includes(mode as string) ? mode : '', plain(release ? { release, ...Object(body.data) } : body.data, name === 'error' ? ERROR : DATA)),
     ]);
