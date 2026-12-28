@@ -1,6 +1,6 @@
 /* What the functions in api/ share. It handles no address itself, as it exports no onRequest. */
 
-import { type BoardMode, type Entry, possible, quickest, RELEASE } from '../src/world';
+import { type BoardMode, type Entry, isNode, possible, quickest, RELEASE } from '../src/world';
 
 /** The address of the game, as in `og:url`. Every deployment and preview stays online under an address of its own; those must not store or publish anything. */
 export const SITE = 'https://wafer-games.pages.dev';
@@ -55,20 +55,20 @@ export async function readTicket(secret: string, mode: string, player: string, t
   return await signed(secret, about(mode, player, Number(time)), signature) ? Number(time) : null;
 }
 
-/** A result that the server has accepted. began: when, in ms, or 0 if that is not known; seconds: how long after that it arrived, null without a ticket; unproven: from before there were tickets for everyone. */
+/** A result that the server has accepted. began: when, in ms, or 0 if that is not known; seconds: how long after that it arrived, null without a ticket; unproven: from before there were tickets for everyone; node: a place in NODES, always 0 in Olympics. */
 export interface Accepted { mode: BoardMode; entry: Entry; node: number; began: number; seconds: number | null; unproven: boolean }
 /** How long a ticket is good for, in ms: a long run with pauses, or a result that could not be sent at once. */
 const VALID = 2 * DAY;
 /** What a ticket may have been late, in ms, because of a slow connection. */
 const SLACK = 10_000;
-/** Checks a result that comes with a ticket; returns why it is refused, if it is. */
-export async function acceptResult(secret: string, player: string, { mode, entry, ticket }: { mode: BoardMode; entry: unknown; ticket: unknown }): Promise<Accepted | string> {
+/** Checks a result that comes with a ticket; returns why it is refused, if it is. The version from before there were nodes sends none, which is the first. */
+export async function acceptResult(secret: string, player: string, { mode, entry, ticket, node = 0 }: { mode: BoardMode; entry: unknown; ticket: unknown; node?: unknown }): Promise<Accepted | string> {
   const now = Date.now();
-  if (!possible(mode, entry)) return 'not possible';
+  if (!isNode(node) || !possible(mode, entry, node)) return 'not possible';
   const began = await readTicket(secret, mode, player, ticket);
   if (began === null || now - began > VALID) return 'ticket';
   if (now - began + SLACK < quickest(mode, entry) * 1000) return 'too fast';
-  return { mode, entry, node: 0, began, seconds: Math.max(0, Math.round((now - began) / 1000)), unproven: false };
+  return { mode, entry, node: mode === 'olympics' ? 0 : node, began, seconds: Math.max(0, Math.round((now - began) / 1000)), unproven: false };
 }
 
 /** How long a receipt is good for, in ms. */
@@ -115,7 +115,7 @@ const SCHEMA = [
   // The World board; see api/board.ts. day is when the player last sent something, hidden is set by the owner, early is 1 or 2 for those who had come far in the first release.
   'CREATE TABLE IF NOT EXISTS board_players (id TEXT PRIMARY KEY, name TEXT, country TEXT, hidden INTEGER, day INTEGER, early INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
   // mode as `stored` in src/world.ts gives it. The best of a player in a week, and with week 0 the best of all time. value is the score, the seconds of a night, or the metres; wave the wave of a score, and the zombies bonked in a night. seconds is how long after its ticket it arrived, null for those without one or from before that was kept.
-  // node is the technology node it was reached on, by its place in the list; so far there is only 0. unproven is 1 for a result from before there were tickets for everyone.
+  // node is the technology node it was reached on, by its place in `NODES` of src/balance.ts, and always 0 in Olympics. unproven is 1 for a result from before there were tickets for everyone.
   // invalid is a value that the owner has struck out, or 0: the row is not shown while it holds that value, and what has replaced it still remembers it, so that it cannot come back.
   'CREATE TABLE IF NOT EXISTS board (player TEXT, mode TEXT, week INTEGER, value REAL, wave INTEGER, at INTEGER, seconds INTEGER, node INTEGER NOT NULL DEFAULT 0, unproven INTEGER NOT NULL DEFAULT 0, invalid REAL NOT NULL DEFAULT 0, PRIMARY KEY (player, mode, week)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS board_order ON board (mode, week, value DESC)',

@@ -143,13 +143,14 @@ export const nightOpen = () => progress.unlocked || settings.night || achievemen
 const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }), clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 const day = (at: number) => (at ? when.format(at) : 'Earlier');
 
-/** The technology node of a result, in the colour of its upgrades; nothing for players who do not know of nodes yet, or of a node that only a later version knows. */
-function chip(node: number) {
-  if (!nodesKnown() || !NODES[node]) return [];
+/** The node of a result, on the World board and in the player's own lists. It has the colour that the upgrades have there. */
+export function chip(node: number) {
   const c = element('span', NODES[node].name, 'node');
   c.dataset.node = String(node);
-  return [c];
+  return c;
 }
+/** For the player's own lists: nothing for those who do not know of nodes yet, or of a node that only a later version knows. */
+const chips = (node: number) => (nodesKnown() && NODES[node] ? [chip(node)] : []);
 type Cell = string | (string | Node)[];
 
 function table(label: string, head: string[], rows: Cell[][]) {
@@ -182,18 +183,18 @@ function bestPerNode() {
   if (!nodesKnown() || !runs.some((r) => runNode(r))) return [];
   const rows = NODES.flatMap((_, node) => {
     const best = runs.filter((r) => runNode(r) === node && r.score > 0).sort((a, b) => b.score - a.score)[0];
-    return best ? [[chip(node), String(best.score), best.wave ? String(best.wave) : '–']] : [];
+    return best ? [[chips(node), String(best.score), best.wave ? String(best.wave) : '–']] : [];
   });
   return [element('h2', 'Best on each node'), table('Best on each node', ['Node', 'Score', 'Wave'], rows)];
 }
 function drawBest() {
   const best = runs.filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP);
   $('scores-best').replaceChildren(
-    ...section('Zombie attack', ['Score', 'Wave', 'Date'], best.map((r) => [[...chip(runNode(r)), String(r.score)], r.wave ? String(r.wave) : '–', day(r.at)]), 'No finished run yet.'),
+    ...section('Zombie attack', ['Score', 'Wave', 'Date'], best.map((r) => [[...chips(runNode(r)), String(r.score)], r.wave ? String(r.wave) : '–', day(r.at)]), 'No finished run yet.'),
     ...bestPerNode(),
     ...(nights.length || nightOpen() ? section('Night Shift', ['Time', 'Bonked', 'Date'], nights.map(([at, seconds, packed]) => {
       const { node, count } = nodeAndCount('night', packed);
-      return [[...chip(node), clockText(seconds)], String(count), day(at)];
+      return [[...chips(node), clockText(seconds)], String(count), day(at)];
     }), 'No finished Night Shift yet.') : []),
     ...section('Olympics', ['Distance', 'Date'], throws.map((m) => [`${m.value.toFixed(1)} m`, day(m.at)]), 'No throw yet.'),
     ...section('Practice', ['Hits in a row', 'Date'], streaks.map((m) => [String(m.value), day(m.at)]), 'No streak yet.'),
@@ -204,7 +205,7 @@ function drawRuns() {
   $('scores-runs').replaceChildren(...(finished.length ? [
     element('p', `${finished.length} finished ${finished.length === 1 ? 'run' : 'runs'}, newest first`),
     table('Finished zombie runs', ['Date', 'Wave', 'Bonked', 'RAM', 'Score'], finished.map((r) => [`${when.format(r.at)}\n${clock.format(r.at)}`, // Two lines on phones; elsewhere the line break shows as a space.
-      String(r.wave), String(r.kills), gb(r.ram), [...chip(runNode(r)), String(r.score)]])),
+      String(r.wave), String(r.kills), gb(r.ram), [...chips(runNode(r)), String(r.score)]])),
   ] : [element('p', 'No finished run yet. A run is finished when a zombie reaches the robot.')]));
 }
 
@@ -219,14 +220,15 @@ function show(tab: HTMLElement) {
   dialog.scrollTop = 0;
 }
 for (const t of tabs) t.addEventListener('click', () => show(t));
-$('open-scores').addEventListener('click', () => {
+export function openScores(tab = tabs[0]) {
   load();
   loadNights();
   drawBest();
   drawRuns();
   dialog.showModal();
-  show(tabs[0]);
-});
+  tab.click();
+}
+$('open-scores').addEventListener('click', () => openScores());
 $('scores-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); }); // The backdrop.
 dialog.addEventListener('keydown', (e) => e.stopPropagation()); // Escape closes the dialog, and must not open the menu too.

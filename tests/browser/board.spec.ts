@@ -63,7 +63,7 @@ const own = (page: Page) => page.evaluate(() => JSON.parse(localStorage['wafer-g
 /** Whether the player has joined with a click on the World tab. */
 async function join(page: Page) {
   await openWorld(page);
-  await page.click('#world-join');
+  await page.click('#world-out [type=submit]');
   await expect(page.locator('#world-status')).toContainText('Your best results so far are included');
 }
 /** Scores with no ticket, though they are from after the release with tickets for everyone. */
@@ -105,8 +105,7 @@ test('entering a name joins the board, with the flag, and leaving erases the res
   await page.click('#pause');
   await openWorld(page);
   await expect(page.locator('#world-lists')).toContainText('Nobody yet');
-  await expect(page.locator('#world-preview')).toHaveText('a made-up nickname');
-  await expect(page.locator('#world-out')).toContainText('Everyone on the internet');
+  await expect(page.locator('#world-out')).toContainText('Public, so not your full name.');
   expect(sent).toEqual([]);
   await page.click('#scores-close');
 
@@ -179,7 +178,7 @@ test('opting out before entering a name, and a name from before the board, put n
   await Promise.all([open(page), open(other)]);
   await expect(other.locator('#menu-name')).toHaveText('Dana');
   await openWorld(other);
-  await expect(other.locator('#world-join')).toBeVisible();
+  await expect(other.locator('#world-out')).toBeVisible();
   expect(sent).toEqual([]);
 
   await page.click('#open-options');
@@ -275,7 +274,7 @@ test('a run and a lot from before joining are on the board after it, for this we
   await expect.poll(async () => Object.keys((await own(page)).receipts).sort()).toEqual(['defense', 'olympics']);
   expect(asked.map((a) => a.mode)).toEqual(['defense', 'olympics']); // Once for each, when it was over.
   expect(sent).toEqual([]);
-  expect(db.sqlite.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+  for (const table of ['board', 'board_players']) expect(db.sqlite.prepare(`SELECT * FROM ${table}`).all()).toEqual([]);
   await page.click('#pause');
 
   const { key, receipts } = await own(page);
@@ -439,6 +438,9 @@ test.describe('results from before there were tickets for everyone', () => {
     await expect(throwOf).toContainText('40.0 m');
     await expect(throwOf).toContainText('Before tickets');
     await expect(all.filter({ hasText: 'Noa' })).not.toContainText('Before tickets');
+    // The owner always sees the node, but Olympics has none.
+    await expect(all.filter({ hasNotText: 'Noa' }).locator('.node')).toHaveText(['28 nm', '28 nm', '28 nm']);
+    await expect(throwOf.locator('.node')).toHaveCount(0);
     await other.check('#world-old');
     await expect(all.filter({ hasText: 'Noa' })).toBeHidden();
     await expect(throwOf).toBeVisible();
@@ -761,4 +763,299 @@ test('whoever has left the board is told before a sync link brings them back, an
   await follow();
   await other.click('#join-yes');
   expect(await board()).toBe('k'.repeat(22));
+});
+
+/* ---------- The way to the board ---------- */
+
+const UNBEATEN = { defense: 900_000, night: 3000, olympics: 94 };
+/** So many others on the board of this week, all with a result that nobody beats. */
+async function rivals(count: number, mode: BoardMode) {
+  await onRequestGet({ env: { DB: db.DB }, request: new Request(`${SITE}/api/board?span=week`) } as any); // Makes the tables.
+  db.sqlite.exec('DELETE FROM board; DELETE FROM board_players');
+  for (let i = 0; i < count; i++) {
+    const id = `rival${i}`;
+    db.sqlite.prepare("INSERT INTO board_players (id, name, country, hidden, day) VALUES (?, 'WWWWWWWWWWWWWWWW', 'IL', 0, ?)").run(id, Math.floor(Date.now() / 86_400_000));
+    db.sqlite.prepare('INSERT INTO board (player, mode, week, value, wave, at) VALUES (?, ?, ?, ?, 9, 1)').run(id, mode === 'defense' ? 'defense-2' : mode, weekOf(Date.now()), UNBEATEN[mode]);
+  }
+}
+const words = (page: Page, panel = '#lot') => page.locator(`${panel}-invite > p`);
+async function lot(page: Page) {
+  await play(page, 'olympics', '#lot', 600);
+  await expect(page.locator('#lot')).toBeVisible();
+}
+/** Has these options, and a best throw that no lot beats. */
+const veteran = (page: Page, options: object = {}) => page.addInitScript((options) => {
+  localStorage['wafer-games.best'] ??= '95';
+  localStorage['wafer-games.options'] ??= options;
+}, JSON.stringify(options));
+/** The list was asked for, and what follows from it is on the page. */
+async function listed(page: Page, then: () => Promise<unknown>) {
+  const answer = page.waitForResponse('**/api/board?span=week');
+  await then();
+  await (await answer).finished();
+}
+
+test('one click on the menu leads to the World board of this week', async ({ page }) => {
+  await connect(page);
+  await rivals(1, 'olympics');
+  const lists: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('api/board')) lists.push(r.url()); });
+  await open(page);
+  expect(lists).toEqual([]);
+  await page.click('#open-world');
+  await expect(page.locator('#tab-world')).toHaveAttribute('aria-selected', 'true');
+  await expect(shown(page)).toHaveCount(1);
+  await page.locator('[name=span][value=all]').check();
+  await expect(shown(page)).toHaveCount(0);
+  await page.click('#scores-close');
+
+  await page.click('#open-scores');
+  await expect(page.locator('#scores-best')).toBeVisible();
+  await expect(page.locator('#scores-world')).toBeHidden();
+  await page.click('#scores-close');
+  await page.focus('#open-world');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[name=span][value=week]')).toBeChecked();
+  await expect(shown(page)).toHaveCount(1);
+});
+
+test('after a run the player hears of the place in the world, and joins right there', async ({ page }) => {
+  await connect(page);
+  await rivals(3, 'defense');
+  await open(page);
+  await page.click('#play-defense');
+  await play(page, 'game', '#over', 900);
+  await expect(page.locator('#over')).toBeVisible();
+  await expect(words(page, '#over')).toHaveText('You are 4th in the world this week! Show the world your result.');
+  expect(sent).toEqual([]);
+
+  // All with the keyboard. Escape closes the form, not the game.
+  const invite = page.locator('#over-invite'), name = invite.getByLabel('Nickname');
+  await invite.getByRole('button', { name: 'Show the world' }).press('Enter');
+  await expect(name).toBeFocused();
+  await expect(invite.locator('a')).toHaveAttribute('href', 'privacy.html');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(invite.locator('form')).toBeHidden();
+  await expect(invite.getByRole('button', { name: 'Show the world' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Shit');
+  await page.keyboard.press('Enter');
+  await expect(invite).toContainText('did not pass inspection');
+  await expect(name).toBeFocused();
+  expect(sent).toEqual([]);
+  await name.fill('  Dana ');
+  await invite.getByLabel('Country flag').selectOption('IL');
+  await name.press('Enter');
+  await expect(words(page, '#over')).toHaveText('You are on the board: 4th this week.');
+  await expect(words(page, '#over')).toBeFocused();
+  await expect(invite.locator('form')).toBeHidden();
+  expect(players()).toContainEqual({ name: 'Dana', country: 'IL' });
+  await expect(page.locator('#again')).toBeInViewport();
+
+  await page.click('#again');
+  await page.click('#pause');
+  await expect(page.locator('#menu-name')).toHaveText('Dana');
+  await page.click('#open-options');
+  await expect(page.locator('#name')).toHaveValue('Dana');
+  await expect(page.locator('#on-world')).toBeChecked();
+});
+
+test('after a night an empty nickname gives a made-up one, and who has joined is not asked again', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => { localStorage['wafer-games.achievements-2'] ??= '{"done":["owner"],"bonks":0}'; localStorage['wafer-games.night-told'] ??= '1'; });
+  await open(page, { ram: 5, owned: ['servo1'] });
+  await page.click('#play-defense');
+  await page.click('#night-run');
+  await play(page, 'game', '#over', 900);
+  await expect(words(page, '#over')).toHaveText('You are 1st in the world this week! Show the world your result.');
+  await page.locator('#over-invite > button').click();
+  await page.locator('#over-invite [type=submit]').click();
+  await expect(words(page, '#over')).toHaveText('You are on the board: 1st this week.');
+  expect(players()).toEqual([{ name: expect.stringMatching(/^[A-Z][a-z]+-\d{4}$/), country: '' }]);
+
+  await page.click('#again');
+  await page.click('#night-run');
+  await play(page, 'game', '#over', 900);
+  await expect(page.locator('#over')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage['wafer-games.board-2']).waiting)).toEqual({});
+  await expect(page.locator('#over-invite')).toBeHidden();
+});
+
+test('behind the first 20 a best throw is praised, and any other gets one line', async ({ page, other }) => {
+  await rivals(20, 'olympics');
+  for (const p of [page, other]) await connect(p);
+  await veteran(other);
+  for (const [p, text] of [[page, 'Your farthest throw yet! Show the world your result.'], [other, 'Show the world your result.']] as const) {
+    await open(p);
+    await p.click('#play-olympics');
+    await listed(p, () => lot(p));
+    await expect(words(p)).toHaveText(text);
+  }
+  // Joining there gives no place that the list does not show.
+  await page.locator('#lot-invite > button').click();
+  await page.locator('#lot-invite [type=submit]').click();
+  await expect(words(page)).toHaveText('You are on the board.');
+});
+
+test('whoever has opted out is asked only for a place among the first 20, and can join there', async ({ page }) => {
+  await connect(page);
+  await rivals(20, 'olympics');
+  await veteran(page, { board: '', name: 'Dana', times: { board: 5, name: 5 } });
+  await open(page);
+  await page.click('#play-olympics');
+  await listed(page, () => lot(page));
+  await expect(page.locator('#lot-invite')).toBeHidden();
+  await rivals(19, 'olympics');
+  await page.click('#next-lot');
+  await lot(page);
+  await expect(words(page)).toHaveText('You are 20th in the world this week! Show the world your result.');
+  expect(sent).toEqual([]);
+  await page.locator('#lot-invite > button').click();
+  await expect(page.locator('#lot-invite').getByLabel('Nickname')).toHaveValue('Dana');
+  await page.locator('#lot-invite [type=submit]').click();
+  await expect(words(page)).toHaveText('You are on the board: 20th this week.');
+});
+
+test('nobody is asked while cheating', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => { localStorage['wafer-games.cheat'] = 'upgrades'; });
+  await open(page);
+  await page.click('#play-olympics');
+  await lot(page);
+  await page.waitForTimeout(500);
+  await expect(page.locator('#lot-invite')).toBeHidden();
+  expect(asked).toEqual([]);
+});
+
+test('without a receipt or a list no place is promised, and offline the player hears that joining is not sent yet', async ({ page }) => {
+  page.removeAllListeners('console'); // It logs the failures.
+  await connect(page);
+  let tickets = false, lists = 0;
+  await page.route('**/api/ticket', (route) => (tickets ? route.fallback() : route.abort()));
+  await page.route('**/api/board*', (route) => { lists++; return route.abort(); });
+  await open(page);
+  await page.click('#play-olympics');
+  await lot(page);
+  await expect(page.locator('#lot-board')).toContainText('cannot count there if you join');
+  await expect(words(page)).toHaveText('Show the world your results.');
+  expect(lists).toBe(0);
+
+  tickets = true;
+  await page.evaluate(() => localStorage.setItem('wafer-games.best', '0.1'));
+  await page.click('#next-lot');
+  await lot(page);
+  await expect.poll(() => lists).toBe(1);
+  await expect(page.locator('#lot-board')).toBeEmpty();
+  await expect(words(page)).toContainText('Show the world your result.');
+  await expect(words(page)).not.toContainText('in the world');
+  await page.locator('#lot-invite > button').click();
+  await page.locator('#lot-invite [type=submit]').click();
+  await expect(words(page)).toHaveText('Not sent yet. The game tries again after your next run.');
+});
+
+for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) test(`the invitation leaves the next lot within reach at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await connect(page);
+  await rivals(17, 'olympics');
+  await veteran(page, { name: 'WWWWWWWWWWWWWWWW', country: 'IL', times: { name: 5, country: 5 } });
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/api/board?*', async (route) => { await held; await route.fallback(); });
+  await open(page);
+  await page.click('#play-olympics');
+  await lot(page);
+  await expect(words(page)).toHaveText('Show the world your result.');
+  const next = async () => (await page.locator('#next-lot').boundingBox())!, before = await next();
+  answer();
+  await expect(words(page)).toContainText('You are 18th');
+  // A tap that was aimed at its middle still hits it.
+  expect(Math.abs((await next()).y - before.y)).toBeLessThan(before.height / 2);
+  const over = () => page.evaluate(() => { const p = document.getElementById('lot')!; return [p.scrollWidth - p.clientWidth, p.scrollHeight - p.clientHeight]; });
+  expect(await over()).toEqual([0, 0]);
+  await page.locator('#lot-invite > button').click();
+  expect((await over())[0]).toBe(0);
+  await expect(page.locator('#next-lot')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#lot-invite [type=submit]')).toBeInViewport({ ratio: 1 });
+});
+
+/* ---------- Technology nodes ---------- */
+
+/** Two results of others in each mode, the better one from the next node. */
+async function mixed() {
+  await rivals(0, 'olympics');
+  for (const [i, node] of [[0, 1], [1, 0]]) {
+    db.sqlite.prepare("INSERT INTO board_players (id, name, country, hidden, day) VALUES (?, 'WWWWWWWWWWWWWWWW', 'IL', 0, ?)").run(`other${i}`, Math.floor(Date.now() / 86_400_000));
+    for (const [mode, value, wave] of [['defense-2', 148_200 - i, 45], ['night', 3599 - i, 9999], ['olympics', 89.3 - i, 0]] as const) for (const week of [0, weekOf(Date.now())]) {
+      db.sqlite.prepare('INSERT INTO board (player, mode, week, value, wave, at, node) VALUES (?, ?, ?, ?, ?, 1, ?)').run(`other${i}`, mode, week, value, wave, mode === 'olympics' ? 0 : node);
+    }
+  }
+}
+/** Has got so far on the first node. */
+const reached = (page: Page, wave: number) => page.addInitScript((wave) => { localStorage['wafer-games.progress-3'] ??= JSON.stringify({ ram: 5, owned: ['servo1'], stock: {}, wave }); }, wave);
+
+test('the World board shows no node to those who do not know them yet', async ({ page }) => {
+  await connect(page);
+  await mixed();
+  await reached(page, 20);
+  await open(page);
+  await page.click('#open-world');
+  await expect(shown(page)).toHaveCount(6);
+  await expect(page.locator('#world-lists .node')).toHaveCount(0);
+  await expect(page.locator('#scores')).not.toContainText(/\bnm\b/);
+});
+
+for (const [width, height] of [[1280, 720], [390, 844], [360, 640], [844, 390]]) test(`the World board shows the node of each result at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await connect(page);
+  await mixed();
+  await reached(page, 21);
+  await open(page);
+  await page.click('#open-world');
+  const chips = (list: string) => page.getByRole('table', { name: `${list}, world` }).locator('.node');
+  await expect(chips('Zombie attack')).toHaveText(['14 nm', '28 nm']);
+  await expect(chips('Night Shift')).toHaveText(['14 nm', '28 nm']);
+  await expect(chips('Olympics')).toHaveCount(0);
+  expect(await page.evaluate(() => { const d = document.getElementById('scores')!; return d.scrollWidth - d.clientWidth; })).toBe(0);
+  for (const cell of await page.locator('#world-lists tbody td:nth-child(2)').all()) expect((await cell.boundingBox())!.width, 'room for the name').toBeGreaterThan(90);
+  // White on the colour of the node, as easy to read as small text has to be.
+  const colours = await chips('Night Shift').evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  expect(colours).toEqual(['rgb(122, 79, 201)', 'rgb(43, 119, 207)']);
+  for (const colour of colours) {
+    const [r, g, b] = colour.match(/\d+/g)!.map((n) => { const c = Number(n) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    expect(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05), colour).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('a night keeps the node on which it was played, also when the player joins later from another one', async ({ page }) => {
+  await connect(page);
+  await page.addInitScript(() => {
+    localStorage['wafer-games.achievements-2'] ??= '{"done":["owner"],"bonks":0}';
+    localStorage['wafer-games.night-told'] ??= '1';
+    localStorage['wafer-games.progress-3'] ??= JSON.stringify({ ram: 5, owned: ['n1-port1', 'n1-servo1'], stock: {} });
+  });
+  await open(page);
+  await page.click('#play-defense');
+  await page.click('#night-run');
+  await play(page, 'game', '#over', 900);
+  await expect.poll(async () => Object.keys((await own(page)).receipts)).toEqual(['night']);
+  expect(asked.map((a) => [a.mode, a.node])).toEqual([['night', 1]]);
+  await page.click('#again');
+  await page.click('#pause');
+  await page.evaluate(() => (window as any).game.progress.restart());
+  expect(await page.evaluate(() => (window as any).game.progress.node)).toBe(0);
+  await join(page);
+  await expect(shown(page)).toHaveCount(1);
+  await expect(page.locator('#world-lists .node')).toHaveText('14 nm');
+  expect(db.sqlite.prepare('SELECT DISTINCT mode, node FROM board').all().map((r) => ({ ...r }))).toEqual([{ mode: 'night', node: 1 }]);
+
+  // On the board already, the node goes along with the ticket.
+  await page.click('#scores-close');
+  await page.click('#resume');
+  await page.click('#night-run');
+  // One is bonked before the clock is moved on, as a night without any does not count.
+  await expect.poll(async () => { await play(page, 'game', '#over', 1); return (await state(page)).kills; }, { intervals: [0] }).toBeGreaterThan(0);
+  await page.evaluate(() => { (window as any).game.lasted = 100; });
+  await play(page, 'game', '#over', 900);
+  await expect.poll(() => sent.at(-1)!.body.result?.node).toBe(0);
 });

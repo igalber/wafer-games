@@ -22,9 +22,9 @@ const TICKET_KEY = 'signs tickets', HOUR = 3_600_000;
 const send = (body: object, headers: Record<string, string> = { Origin: SITE }, env: object = { DB, TICKET_KEY }) =>
   onRequestPost({ env, request: new Request(`${SITE}/api/board`, { method: 'POST', headers, body: JSON.stringify(body) }) });
 /** A result that was begun an hour ago, unless `began` says otherwise. */
-async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; key?: string; name?: string; country?: string; early?: unknown } = {}, headers?: Record<string, string>, env?: object) {
+async function post({ mode = 'olympics', entry = [30], began = Date.now() - HOUR, node, ...part }: { mode?: BoardMode; entry?: unknown; began?: number; node?: unknown; key?: string; name?: string; country?: string; early?: unknown } = {}, headers?: Record<string, string>, env?: object) {
   const ticket = await makeTicket(TICKET_KEY, mode, await boardId(part.key ?? A), began);
-  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket, release: RELEASE }, ...part }, headers, env);
+  return send({ key: A, name: 'Dana', country: 'IL', result: { mode, entry, ticket, node, release: RELEASE }, ...part }, headers, env);
 }
 const leave = (key: unknown, headers: Record<string, string> = { Origin: SITE }) => onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers, body: JSON.stringify({ key }) }) });
 const read = async (span = 'week') => (await onRequestGet({ env: { DB }, request: new Request(`${SITE}/api/board?span=${span}`) })).json();
@@ -105,7 +105,7 @@ test('the best of a player is shown, by week and of all time, with no id or key'
   await post({ mode: 'defense', entry: [60, 1, 3] });
   const alias = aliasOf(await boardId(B));
   expect(nameProblem(alias)).toBe('');
-  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0 }], night: [], olympics: [{ name: alias, country: '', value: 40.5, wave: 0, early: 0 }, { name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0 }] };
+  const all = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0, node: 0 }], night: [], olympics: [{ name: alias, country: '', value: 40.5, wave: 0, early: 0, node: 0 }, { name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0, node: 0 }] };
   expect(await read('all')).toEqual(all);
   expect((await send({ key: A, name: 'Dana K', country: 'FR', result: null })).status).toBe(204); // A new name counts for all of the player's results.
   expect((await read('all') as any).defense[0]).toMatchObject({ name: 'Dana K', country: 'FR' });
@@ -198,10 +198,10 @@ test('the zombies of the first release are not shown, and an old version cannot 
 test('a board from before the badge gets its column, and keeps its players', async () => {
   await post();
   sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
-  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0 }]);
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 30, wave: 0, early: 0, node: 0 }]);
   sqlite.exec('ALTER TABLE board_players DROP COLUMN early');
   expect((await post({ entry: [31], early: 1 })).status).toBe(204);
-  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 31, wave: 0, early: 1 }]);
+  expect((await read('all') as any).olympics).toEqual([{ name: 'Dana', country: 'IL', value: 31, wave: 0, early: 1, node: 0 }]);
 });
 
 test('leaving erases everything of that player and of nobody else', async () => {
@@ -209,7 +209,7 @@ test('leaving erases everything of that player and of nobody else', async () => 
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa' });
   expect((await leave(A)).status).toBe(204);
-  expect(await read('all')).toEqual({ defense: [], night: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0, early: 0 }] });
+  expect(await read('all')).toEqual({ defense: [], night: [], olympics: [{ name: 'Noa', country: 'IL', value: 30, wave: 0, early: 0, node: 0 }] });
   expect([count('board_players'), count('board')]).toEqual([1, 2]);
   expect((await leave(A)).status).toBe(204); // Another synced device says so too.
 });
@@ -220,7 +220,7 @@ test('the results of a linked device go to the key it takes over, the better one
   await post({ entry: [30] });
   await post({ mode: 'defense', entry: [60, 1, 3] });
   await post({ key: B, name: 'Noa', entry: [50] });
-  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0 }], night: [], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0, early: 0 }] };
+  const both = { defense: [{ name: 'Dana', country: 'IL', value: 60, wave: 1, early: 0, node: 0 }], night: [], olympics: [{ name: 'Dana', country: 'IL', value: 50, wave: 0, early: 0, node: 0 }] };
   expect((await move(B, A)).status).toBe(204);
   for (const span of ['week', 'all']) expect(await read(span)).toEqual(both);
   expect((await move(B, A)).status).toBe(204); // The answer got lost, so it is asked again.
@@ -270,7 +270,7 @@ test('the owner hides a player, who stays hidden, and nobody else can', async ()
   expect((await list({})).status).toBe(401);
   expect((await list({ Authorization: 'Bearer wrong' })).status).toBe(401);
   const { players: [{ id, ...rest }] } = await (await list(owner)).json();
-  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, nights: null, metres: 30, doubts: [], results: [{ mode: 'olympics', value: 30, wave: 0, ever: 1, week: 1, unproven: 0, invalid: 0 }] });
+  expect(rest).toEqual({ name: 'Dana', country: 'IL', hidden: 0, score: null, nights: null, metres: 30, doubts: [], results: [{ mode: 'olympics', value: 30, wave: 0, node: 0, ever: 1, week: 1, unproven: 0, invalid: 0 }] });
   expect((await hide({ id, hidden: true }, { Origin: SITE })).status).toBe(401);
   expect((await hide({ id: "' OR 1=1", hidden: true })).status).toBe(400);
   expect((await hide({ id, hidden: true })).status).toBe(204);
@@ -346,7 +346,7 @@ test('the owner sees why a result looks forged, those players first, and nobody 
     ['Real', []],
   ]);
   expect((await list())[0]).toEqual({ id: expect.any(String), name: 'Rich', country: 'IL', hidden: 0, score: kills * 100, nights: null, metres: 94, doubts: expect.any(Array), results: expect.any(Array) });
-  for (const row of (await read('all') as any).defense) expect(Object.keys(row).sort()).toEqual(['country', 'early', 'name', 'value', 'wave']);
+  for (const row of (await read('all') as any).defense) expect(Object.keys(row).sort()).toEqual(['country', 'early', 'name', 'node', 'value', 'wave']);
 
   // The time goes along to a linked device, and with a better result it is that one's.
   await onRequestDelete({ env: { DB }, request: new Request(`${SITE}/api/board`, { method: 'DELETE', headers: { Origin: SITE }, body: JSON.stringify({ key: B, into: key('e') }) }) });
@@ -385,7 +385,7 @@ const receiptFor = async (body: object) => {
   return answer.ok ? (await answer.json()).receipt as string : answer.status;
 };
 /** The receipt of a result that was begun an hour ago. */
-const proven = async (mode: BoardMode, entry: number[], key = A) => await receiptFor({ key, mode, entry, ticket: await makeTicket(TICKET_KEY, mode, await boardId(key), Date.now() - HOUR) }) as string;
+const proven = async (mode: BoardMode, entry: number[], key = A, node?: unknown) => await receiptFor({ key, mode, entry, node, ticket: await makeTicket(TICKET_KEY, mode, await boardId(key), Date.now() - HOUR) }) as string;
 /** The receipt of a result from before there were tickets for everyone. */
 const unproven = async (mode: BoardMode, entry: number[], at = TICKETS_SINCE - HOUR, key = A) => await receiptFor({ key, mode, entry, at }) as string;
 const hand = (receipt: unknown, key = A, name = 'Dana') => send({ key, name, country: 'IL', result: { receipt } });
@@ -467,7 +467,7 @@ test('results from before the tickets are taken for 30 days, only with an earlie
     expect((await hand(await unproven('night', [100, 40], 0))).status).toBe(204); // From before the date was kept.
     expect([(await read() as any).night, (await read('all') as any).night]).toMatchObject([[], [{ value: 100 }]]);
     // Players do not see the mark.
-    expect(Object.keys((await read('all') as any).olympics[0]).sort()).toEqual(['country', 'early', 'name', 'value', 'wave']);
+    expect(Object.keys((await read('all') as any).olympics[0]).sort()).toEqual(['country', 'early', 'name', 'node', 'value', 'wave']);
   });
   const late = await at(OLD_UNTIL - 1, () => unproven('olympics', [40]));
   expect(late).toEqual(expect.any(String));
@@ -494,7 +494,7 @@ test('a result that the owner strikes out stays out, until any other one with a 
   expect(await strike(60)).toBe(204);
   expect([await metres(), await metres('week')]).toEqual([[], []]);
   expect((await read('all') as any).defense).toHaveLength(1); // Only the one result.
-  expect((await listed())[0].results).toContainEqual({ mode: 'olympics', value: 60, wave: 0, ever: 1, week: 1, unproven: 1, invalid: 1 });
+  expect((await listed())[0].results).toContainEqual({ mode: 'olympics', value: 60, wave: 0, node: 0, ever: 1, week: 1, unproven: 1, invalid: 1 });
   await hand(old);
   await hand(await unproven('olympics', [70])); // Nor anything else without a ticket.
   expect(await metres()).toEqual([]);
@@ -581,6 +581,82 @@ test('a board from before the marks gets their columns, and keeps its results', 
   older();
   expect(await strike(31)).toBe(204);
   expect(await metres()).toEqual([]);
+});
+
+/* ---------- Technology nodes ---------- */
+
+/** A score just beyond what the first node can give, but not the next one, where every zombie counts twice. */
+const KILLS = bonkedBefore(12), LATER = [1 + KILLS * Array.from({ length: 9999 }, (_, i) => i).findLastIndex((points) => possible('defense', [KILLS * points, 12, KILLS])) + KILLS, 12, KILLS];
+/** What the board holds of all time: value and node. */
+const nodesOf = () => rows().filter((r) => r.week === 0).map((r) => [r.mode, r.value, r.node]);
+
+test('a result is stored and shown with its node, by ticket and by receipt', async () => {
+  expect([possible('defense', LATER, 1), possible('defense', LATER)]).toEqual([true, false]);
+  expect((await post({ mode: 'defense', entry: LATER, node: 1 })).status).toBe(204);
+  expect((await hand(await proven('night', [100, 40], A, 1))).status).toBe(204);
+  expect((await post({ key: B, name: 'Noa', mode: 'defense', entry: [60, 1, 3] })).status).toBe(204); // As the version before the nodes sends it.
+  for (const span of ['week', 'all']) expect(await read(span)).toMatchObject({ defense: [{ value: LATER[0], node: 1 }, { value: 60, node: 0 }], night: [{ value: 100, node: 1 }] });
+  // Olympics is the same on every node.
+  await post({ entry: [30], node: 1 });
+  await hand(await proven('olympics', [31], A, 1));
+  expect((await read('all') as any).olympics).toMatchObject([{ value: 31, node: 0 }]);
+});
+
+test('a node that does not exist, or on which the result is not possible, is refused', async () => {
+  const before = { DB: { batch: () => { throw new Error('asked the database'); } }, TICKET_KEY };
+  for (const node of ['1', 'x', '', 2, NODES.length, -1, 0.5, 1e300, true, null, [1], {}]) for (const [mode, entry] of [['defense', [60, 1, 3]], ['night', [100, 40]], ['olympics', [30]]] as const) {
+    expect((await post({ mode, entry: [...entry], node }, undefined, before)).status, `${mode} ${JSON.stringify(node)}`).toBe(400);
+    expect(await proven(mode, [...entry], A, node), `${mode} ${JSON.stringify(node)}`).toBe(400);
+  }
+  for (const node of [0, undefined]) {
+    expect((await post({ mode: 'defense', entry: LATER, node }, undefined, before)).status).toBe(400);
+    expect(await proven('defense', LATER, A, node)).toBe(400);
+  }
+  // Too few points for what each zombie gives there.
+  expect((await post({ mode: 'defense', entry: [30, 1, 3], node: 1 })).status).toBe(400);
+  // The node in a receipt is signed too.
+  const receipt = await proven('defense', LATER, A, 1);
+  expect((await hand(receipt.replace('],1,', '],0,'))).status).toBe(400);
+  expect((await hand(receipt)).status).toBe(204);
+  expect(await at(THEN, () => receiptFor({ key: A, mode: 'defense', entry: LATER, node: 1, at: 0 })), 'from before the tickets').toBe(400);
+  await at(THEN, async () => { await hand(await receiptFor({ key: B, mode: 'defense', entry: [60, 1, 3], node: 1, at: 0 }) as string, B); });
+  expect(rows().filter((r) => r.unproven).map((r) => r.node)).toEqual([0]);
+});
+
+test('the node goes along with the better result, and does not count in the ranking', async () => {
+  const entry = [KILLS * 60, 12, KILLS];
+  await post({ mode: 'defense', entry });
+  await post({ mode: 'defense', entry, node: 1 });
+  expect(nodesOf()).toEqual([['defense-2', entry[0], 0]]); // The same, so the first one stays, as `beats` says.
+  expect(beats('defense', entry, entry)).toBe(false);
+  await post({ mode: 'defense', entry: LATER, node: 1 });
+  await post({ mode: 'defense', entry: [entry[0] + 1, 12, KILLS] });
+  expect(nodesOf()).toEqual([['defense-2', LATER[0], 1]]);
+  await post({ mode: 'defense', entry: [LATER[0] + 1, 13, bonkedBefore(13)], node: 1 });
+  await post({ mode: 'defense', key: B, name: 'Noa', entry: [LATER[0] + 1, 26, bonkedBefore(26)] });
+  expect((await read('all') as any).defense.map((r: any) => [r.name, r.node])).toEqual([['Dana', 1], ['Noa', 0]]); // By time, not by node.
+});
+
+test('the node moves with the result between two linked keys', async () => {
+  await post({ mode: 'defense', entry: LATER, node: 1 });
+  await post({ mode: 'night', entry: [100, 40] });
+  await post({ mode: 'defense', key: B, name: 'Noa', entry: [60, 1, 3] });
+  await post({ mode: 'night', key: B, name: 'Noa', entry: [120, 40], node: 1 });
+  const best = [['defense-2', LATER[0], 1], ['night', 120, 1]];
+  await link(A, B);
+  expect(nodesOf()).toEqual(best);
+  await link(B, A);
+  expect(nodesOf()).toEqual(best);
+});
+
+test('the owner sees the node of each result, and the doubts go by it', async () => {
+  const kills = bonkedBefore(25), entry = [kills * 100, 25, kills];
+  await post({ mode: 'defense', entry, node: 1 });
+  await post({ key: B, name: 'Noa', mode: 'defense', entry });
+  const all = await listed();
+  expect(all.map((p: any) => [p.name, p.doubts, p.results.map((r: any) => r.node)])).toEqual([['Noa', ['Zombie attack: too many points for its wave'], [0]], ['Dana', [], [1]]]);
+  expect(await strike(entry[0], { mode: 'defense', wave: 25 })).toBe(204);
+  expect((await read('all') as any).defense.map((r: any) => r.name)).toEqual(['Noa']);
 });
 
 test('of the results of a player the best of all time and of this week are kept', () => {

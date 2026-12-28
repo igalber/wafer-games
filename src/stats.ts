@@ -2,7 +2,7 @@ import { BADGES } from './badges';
 import { TRACKS } from './balance';
 import { type Series, drawChart, drawGrid, forget } from './charts';
 import { STATS_KEY } from './diagnostics';
-import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, loadOf, LOADS, loadsOf, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
+import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, loadOf, LOADS, loadsOf, NODE_NAMES, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
 import { nodes } from './progress';
 import { type BoardMode, BOARDS, clockText } from './world';
 
@@ -48,6 +48,23 @@ function section(title: string, about: string, lines: Line[], chart?: () => HTML
     box.append(chart(), fold);
   } else box.append(rows);
   if (wide) box.className = 'wide';
+  return box;
+}
+/** The runs of each node next to each other, one node in a line. */
+function nodeTable(found: Row[]) {
+  const box = element('section'), rows = element('div'), table = element('table');
+  const line = (cells: string[], head: boolean) => {
+    const tr = element('tr');
+    tr.append(...cells.map((text, i) => element(head || !i ? 'th' : 'td', text)));
+    return tr;
+  };
+  table.append(line(['Node', 'Players', 'Runs', 'Average wave', 'Best wave', 'Median length', 'Best score'], true),
+    ...found.map((n) => line([NODE_NAMES[n.node] ?? String(n.node), whole(n.players), whole(n.runs), Number(n.wave ?? 0).toFixed(1), whole(n.best), span(n.seconds), whole(n.score)], false)));
+  table.className = 'nodes';
+  rows.className = 'rows';
+  rows.append(table);
+  box.className = 'full';
+  box.append(element('h3', 'Technology nodes'), element('p', 'Every finished run of the period by its node, also of those who went back to 28 nm. Scores count twice on 14 nm. Where it is too hard, and Time and progression, count only 28 nm the first time through'), rows);
   return box;
 }
 const BLUE = '--one', ORANGE = '--two', GREEN = '--three';
@@ -109,6 +126,8 @@ function draw(s: Stats, period: number) {
   const week = weekOf(s.hours, shift);
   const throws = s.throws.length ? Array.from({ length: s.throws[s.throws.length - 1].metres / 5 + 1 }, (_, i) => Number(s.throws.find((t) => t.metres === i * 5)?.lots ?? 0)) : [];
 
+  // Missing while every run is on 28 nm.
+  const perNode = s.nodes ?? [];
   const notes = element('ul'), found = insights(s, shift, abilities), worth = element('section');
   notes.append(...(found.length ? found : ['Not enough has been played in this period to tell.']).map((text) => element('li', text)));
   worth.className = 'full';
@@ -118,6 +137,7 @@ function draw(s: Stats, period: number) {
   stats.replaceChildren(tiles, worth,
     // This group and the upgrades count only what was played since the fresh start; see SINCE in the function.
     element('h2', 'Zombie attack since the fresh start'),
+    ...(perNode.length ? [nodeTable(perNode)] : []),
     element('h3', 'Where it is too hard'),
     section('Where runs end', `${whole(runs.runs)} runs, on average ${span(runs.seconds)} and ${whole(runs.kills)} zombies. In the table: runs that ended there, and their average time`, s.waves.map((w) => [`Wave ${w.wave}`, w.runs, `${whole(w.runs)} · ${span(w.seconds)}`]),
       () => drawChart({ kind: 'stacked', about: 'Runs that ended in each wave', labels: waves.map((w) => String(w.wave)), names: waves.map((w) => `Wave ${w.wave}`), series: [{ name: 'runs ended', color: BLUE, values: waves.map((w) => w.ended) }], text: whole, more: (i) => `${share(waves[i].reached, waves[0].reached)} of all runs got there` })),
@@ -194,7 +214,7 @@ function draw(s: Stats, period: number) {
 }
 
 /** A result on the World board; see `RESULTS` in functions/api/moderate.ts. */
-interface Result { mode: BoardMode; value: number; wave: number; ever: number; week: number; unproven: number; invalid: number }
+interface Result { mode: BoardMode; value: number; wave: number; node: number; ever: number; week: number; unproven: number; invalid: number }
 const VALUE: Record<BoardMode, (n: number) => string> = { defense: whole, night: clockText, olympics: (n) => `${n.toFixed(1)} m` };
 const onlyOld = $('world-old') as HTMLInputElement;
 /** Shows only the players with a result from before the tickets, if that is chosen. */
@@ -224,9 +244,15 @@ async function loadWorld(saved: string) {
     });
     return button;
   };
-  const resultOf = (p: Row, { mode, value, wave, ever, unproven, invalid }: Result) => {
+  const resultOf = (p: Row, { mode, value, wave, node, ever, unproven, invalid }: Result) => {
     const div = element('div'), text = VALUE[mode](value);
     div.className = invalid ? 'out' : '';
+    if (mode !== 'olympics') {
+      const chip = element('b', NODE_NAMES[node] ?? String(node));
+      chip.className = 'node';
+      chip.dataset.node = String(node);
+      div.append(chip);
+    }
     div.append(element('span', text), act(invalid ? 'Restore' : 'Invalidate', `${invalid ? 'Restore' : 'Invalidate'} ${text} of ${p.name}`, { id: p.id, mode, value, wave, invalid: !invalid }, `${text} of ${p.name} is ${invalid ? 'on the board again' : 'off the board'}.`),
       ...[...(ever ? [] : ['This week']), ...(unproven ? ['Before tickets'] : []), ...(invalid ? ['Invalid'] : [])].map((mark) => element('small', mark)));
     return div;

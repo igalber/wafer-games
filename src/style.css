@@ -148,6 +148,34 @@ button { color: inherit; font: inherit; cursor: pointer; }
 :is(#badges, #options, #scores, #stock) header { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 14px 20px; background: var(--yellow); border-bottom: 5px solid var(--ink); }
 .board-note { font-weight: 700; }
 .board-note:empty { display: none; }
+/* Asks for the World board, under the button that goes on, which so stays within reach. */
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; padding: 8px 12px; border: 4px solid var(--ink); border-radius: 6px; background: #fff;
+  & p { flex: 1 1 150px; margin: 0; font-size: 16px; line-height: 1.25; }
+  & b { display: block; font: 400 23px/1.05 var(--shout); letter-spacing: 0.03em; color: #b8121c; text-wrap: balance; }
+  & b:empty { display: none; }
+  & .secondary { flex: none; width: auto; min-height: 46px; margin: 0; padding: 0 12px; font-size: 21px; background: var(--yellow); }
+}
+.joining { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%;
+  & .entry { margin: 0; }
+  & input { flex: 1; width: 0; min-height: 48px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 17px; font-weight: 700; user-select: text; -webkit-user-select: text; }
+  & .primary { width: auto; min-height: 48px; padding: 0 14px; font-size: 22px; box-shadow: none; }
+  & :is(p, small) { grid-column: 1 / -1; }
+  & small { font-size: 14px; }
+}
+.panel .joining p { margin: 0; font-size: 15px; font-weight: 700; color: #a30f18; }
+.joining p:empty { display: none; }
+[aria-busy=true] .primary { opacity: 0.6; }
+@media (max-width: 480px) { .joining { grid-template-columns: minmax(0, 1fr); } }
+/* The results, on a phone on its side. */
+@media (max-height: 520px) and (min-width: 600px) {
+  :is(#over, #lot) { width: min(600px, calc(100% - 24px)); padding: 14px 18px;
+    & h1 { font-size: 38px; }
+    & > p { margin: 8px 0; font-size: 16px; }
+    & > .primary { min-height: 50px; }
+    & > .secondary { min-height: 46px; }
+  }
+  #over #over-ram { font-size: 20px; }
+}
 #over-ram { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 #menu > header { align-items: flex-start; }
@@ -176,6 +204,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .choices b { align-self: end; white-space: nowrap; font: 400 27px/1 var(--shout); letter-spacing: 0.03em; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .choices em { position: absolute; top: -9px; right: -9px; padding: 3px 8px; border: 3px solid var(--ink); background: #fff; font-style: normal; font-size: 14px; font-weight: 700; white-space: nowrap; rotate: 3deg; }
 .choices span { align-self: start; font-size: 16px; line-height: 1.2; }
+#open-world { margin: 0 0 10px; }
 .pair { display: flex; gap: 10px; }
 .pair .secondary { flex: 1 1 auto; width: auto; margin-top: 0; white-space: nowrap; }
 #badge-count { margin-left: 6px; font-style: normal; font-variant-numeric: tabular-nums; color: #b8121c; }
@@ -232,6 +261,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 @media (max-width: 480px) { #scores .node { display: block; width: fit-content; margin: 0 0 3px auto; } }
 #world-out { padding-bottom: 18px; border-bottom: 4px solid var(--ink); }
 #world-in { margin-top: 18px; border-top: 4px solid var(--ink); }
+#scores .joining p { margin: 0; }
 #scores #world-status { font-weight: 700; }
 #scores #world-status:empty { display: none; }
 .flag { margin-right: 6px; font-family: Flags, sans-serif; font-size: 1.25em; line-height: 1; }
@@ -293,7 +323,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
 .entry { display: flex; gap: 8px; margin-top: 6px; }
 .entry .corner { flex: none; }
 #options :is(#code, #name, #sync-link) { flex: 1; width: 0; min-height: 44px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; }
-:is(#name, #sync-link)::placeholder { color: #5b6872; font-weight: 500; }
+:is(#name, #sync-link, .joining input)::placeholder { color: #5b6872; font-weight: 500; }
 /* The list lies unseen over the flag, as no system shows a flag in the closed list alike. */
 .country { position: relative; flex: none; width: 62px; border: 4px solid var(--ink); border-radius: 5px; background: #fff; }
 .country span { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 15px; font-weight: 700; }
@@ -501,6 +531,11 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
 }
 /* Three in a row, with the number of achievements on a line of its own. */
 @media (max-width: 480px) {
+  #menu { padding-block: 16px 14px; }
+  #menu .share, #menu footer { margin-top: 10px; }
+  .choices { gap: 12px; margin: 14px 0 12px; }
+  .choices button { padding-block: 9px; }
+  #menu > .secondary, .pair .secondary { min-height: 46px; }
   .pair { gap: 8px; }
   .pair .secondary { padding: 0 3px; font-size: 19px; line-height: 1; }
   #badge-count { display: block; margin: 2px 0 0; font-size: 16px; }
@@ -574,7 +609,9 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
   #menu-title { width: auto; }
   #menu > header div { display: flex; flex-direction: row-reverse; align-items: center; }
   #menu-name { font-size: 14px; }
-  .choices button { padding-block: 10px; }
+  .choices { gap: 11px; margin: 14px 0 12px; }
+  .choices button { padding-block: 5px; }
+  #menu > .secondary, .pair .secondary { min-height: 46px; }
   #spread span { flex-basis: auto; align-self: center; margin-right: 6px; }
 }
 @media (min-width: 701px) and (max-height: 700px) {
