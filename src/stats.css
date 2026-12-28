@@ -35,6 +35,8 @@ main.old { opacity: 0.5; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 5px 8px 5px 0; text-align: left; font-weight: 400; vertical-align: top; overflow-wrap: anywhere; }
 td { width: 1%; padding-right: 4px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nodes th, .nodes td { white-space: nowrap; }
+.nodes th + th { width: 1%; text-align: right; }
 th i { display: block; height: 6px; margin-top: 3px; border-radius: 0 3px 3px 0; background: var(--bar); }
 
 /* ---------- Charts ---------- */
