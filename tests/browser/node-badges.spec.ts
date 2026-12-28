@@ -170,8 +170,14 @@ test('the buttons that move and go back award them', async ({ page }) => {
   await page.click('#shrink-open', { force: true }); // It pulses.
   await page.click('#move-yes');
   await expect.poll(() => nodeBadges(page)).toEqual(['n14']);
+  await page.setViewportSize({ width: 390, height: 844 }); // There the toast covers the numbers of the upgrade screen.
   await expect(page.locator('#shrink')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator('#toasts')).toContainText('Die Shrink');
+  expect(await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#tree header')!.style.pointerEvents = 'auto'; // Or it would not be found.
+    const { left, top } = document.getElementById('tree-ram')!.getBoundingClientRect();
+    return !!document.elementFromPoint(left + 20, top + 15)?.closest('.toast');
+  })).toBe(true);
   await page.keyboard.press('Escape');
   await page.click('#open-options');
   await page.click('#back');
