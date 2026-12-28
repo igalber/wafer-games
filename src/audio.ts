@@ -24,7 +24,7 @@ export function setVolume(v: number) {
   if (ctx) master.gain.value = gain();
 }
 
-function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0, out: AudioNode = master) {
   if (!ctx) return;
   const t = ctx.currentTime + delay;
   const o = ctx.createOscillator();
@@ -34,7 +34,7 @@ function tone(type: OscillatorType, f0: number, f1: number, dur: number, vol: nu
   o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out);
   o.start(t);
   o.stop(t + dur);
 }
@@ -131,6 +131,18 @@ export const sfx = {
   /** A tile of the floor or the ceiling flips open. */
   hatch: () => { noise(1300, 0.12, 0.8); tone('square', 210, 95, 0.16, 0.12); tone('triangle', 640, 380, 0.12, 0.12, 0.1); },
   bounce: () => tone('sine', 1500, 2700, 0.16, 0.25),
+  /** The move to the next node: a rising run of ticks while everything shrinks, then a fanfare after `at` seconds. Returns what silences it. */
+  shrink: (at: number) => {
+    if (!ctx) return () => {};
+    const bus = ctx.createGain();
+    bus.connect(master);
+    // Faster and higher, like what is on screen.
+    for (let t = 0; t < at - 0.1; t += 0.24 - 0.17 * (t / at)) tone('square', 220 * 6 ** (t / at), 180 * 6 ** (t / at), 0.06, 0.06, t, bus);
+    tone('sine', 110, 880, at, 0.08, 0, bus);
+    tone('sine', 150, 50, 0.3, 0.8, at, bus);
+    [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 3 ? 0.9 : 0.2, 0.18, at + 0.08 + i * 0.1, bus));
+    return () => bus.disconnect();
+  },
   buy: () => { tone('sine', 1046, 1046, 0.12, 0.18); tone('sine', 1568, 1568, 0.35, 0.18, 0.09); },
   /** An achievement. */
   award: () => [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.4, 0.16, i * 0.09)),

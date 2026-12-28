@@ -1,6 +1,7 @@
 import { tellFresh } from './fresh'; // First: the others read what it leaves.
 import { achievements, award, countPause } from './achievements';
 import { setMuted, unlockAudio } from './audio';
+import './shrink'; // For scripts, until the upgrades call it.
 import { defense, runText, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
