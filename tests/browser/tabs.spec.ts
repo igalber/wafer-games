@@ -60,7 +60,7 @@ const finish = (page: Page, score: number) => page.evaluate(async (score) => {
 }, score);
 
 test('what is earned and bought in two tabs adds up', async ({ page, tab }) => {
-  await start(page, { 'progress-2': { ram: 1000, owned: ['servo1', 'laser1'], stock: {} } });
+  await start(page, { 'progress-3': { ram: 1000, owned: ['servo1', 'laser1'], stock: {} } });
   await join(tab);
   await earn(page, 5);
   await expect.poll(async () => (await progress(tab)).ram).toBe(1005);
@@ -70,7 +70,7 @@ test('what is earned and bought in two tabs adds up', async ({ page, tab }) => {
   await expect.poll(async () => (await progress(tab)).ram).toBe(988);
   await earn(tab, 4);
   expect(await tab.evaluate(() => (window as any).game.progress.restock('laser', 2))).toBe(2); // For 140 GB.
-  await expect.poll(() => read(page, 'progress-2')).toEqual({ ram: 852, owned: expect.arrayContaining(['laser1', 'port1', 'servo1']), stock: { laser: 2 } });
+  await expect.poll(() => read(page, 'progress-3')).toEqual({ ram: 852, owned: expect.arrayContaining(['laser1', 'port1', 'servo1']), stock: { laser: 2 } });
   await earn(page, 1);
   for (const p of [page, tab]) {
     await p.reload();
@@ -81,7 +81,7 @@ test('what is earned and bought in two tabs adds up', async ({ page, tab }) => {
 });
 
 test('the same RAM is not spent in two tabs, and the open web shows what is left', async ({ page, tab }) => {
-  await start(page, { 'progress-2': { ram: 30, owned: ['servo1'], stock: {} } });
+  await start(page, { 'progress-3': { ram: 30, owned: ['servo1'], stock: {} } });
   await join(tab);
   for (const p of [page, tab]) await p.click('#play-defense');
   await expect(tab.locator('#tree-ram')).toHaveText('30 GB');
@@ -93,7 +93,7 @@ test('the same RAM is not spent in two tabs, and the open web shows what is left
   expect(await buy(tab, 'port1')).toBe(false);
   expect(await buy(tab, 'wafer1')).toBe(false); // It could be paid with what there was.
   expect(await progress(tab)).toEqual({ ram: 6, owned: ['port1', 'servo1'] });
-  expect(await read(page, 'progress-2')).toMatchObject({ ram: 6, owned: ['servo1', 'port1'] });
+  expect(await read(page, 'progress-3')).toMatchObject({ ram: 6, owned: ['servo1', 'port1'] });
 });
 
 test('achievements and zombies bonked in two tabs are all kept', async ({ page, tab }) => {
@@ -182,7 +182,7 @@ test('open options show what is changed in another tab, but leave alone a name t
 });
 
 const FULL = {
-  'progress-2': { ram: 100, owned: ['servo1', 'port1'], stock: {} }, 'achievements-2': { done: ['first'], bonks: 40 }, 'best-score-2': 900, best: 20, 'best-streak': 5,
+  'progress-3': { ram: 100, owned: ['servo1', 'port1'], stock: {} }, 'achievements-2': { done: ['first'], bonks: 40 }, 'best-score-2': 900, best: 20, 'best-streak': 5,
   'scores-2': { runs: [{ at: 5, score: 900, wave: 6, kills: 40, ram: 30, upgrades: 2 }], throws: [], streaks: [] }, options: { volume: 0.4, times: { volume: 5 } },
 };
 for (const playing of [false, true]) {
@@ -199,7 +199,7 @@ for (const playing of [false, true]) {
     await loaded(tab);
     await earn(tab, 3);
     await putAway(tab);
-    await expect.poll(() => read(page, 'progress-2')).toEqual({ ram: 3, owned: [], stock: {} });
+    await expect.poll(() => read(page, 'progress-3')).toEqual({ ram: 3, owned: [], stock: {} });
     for (const key of ['achievements-2', 'best-score-2', 'best', 'best-streak', 'scores-2']) expect(await read(page, key), key).toBeNull();
     expect((await read(page, 'options')).volume).toBe(0.4);
   });
@@ -224,7 +224,7 @@ test('a page that the browser has kept aside catches up when it is shown again',
   expect(await tab.evaluate(() => (window as any).game.progress.level('wafer'))).toBe(1);
   await press(page, 'pause');
   await erase(page, 'reset');
-  await expect.poll(() => read(tab, 'progress-2')).toBeNull();
+  await expect.poll(() => read(tab, 'progress-3')).toBeNull();
   await shownAgain().catch(() => {}); // The page may be loaded again at once.
   await expect(tab.locator('#menu-score')).toHaveText('Best 0');
 });
@@ -235,13 +235,13 @@ test('what one tab erases is not stored again by another that has not heard of i
   await join(tab);
   await tab.evaluate(() => { (window as any).before = true; });
   await erase(page, 'reset');
-  await expect.poll(() => read(tab, 'progress-2')).toBeNull();
+  await expect.poll(() => read(tab, 'progress-3')).toBeNull();
   expect(await tab.evaluate(() => (window as any).before)).toBe(true);
   const again = tab.waitForEvent('load', { timeout: 20_000 });
   await tab.evaluate(() => { const { progress, scores } = (window as any).game; progress.earn(3); scores.addThrow(4); }).catch(() => {}); // The page may be loaded again at once.
   await again;
   await loaded(tab);
-  for (const key of ['progress-2', 'achievements-2', 'scores-2']) expect(await read(page, key), key).toBeNull();
+  for (const key of ['progress-3', 'achievements-2', 'scores-2']) expect(await read(page, key), key).toBeNull();
 });
 
 test('deleting all data in one tab leaves nothing behind, whatever another tab does', async ({ page, tab }) => {
@@ -272,7 +272,7 @@ test('deleting all data in one tab leaves nothing behind, whatever another tab d
 });
 
 test('upgrades bought in another tab wait for the end of the run', async ({ page, tab }) => {
-  await start(page, { 'progress-2': { ram: 1000, owned: ['servo1'], stock: {} } });
+  await start(page, { 'progress-3': { ram: 1000, owned: ['servo1'], stock: {} } });
   await join(tab);
   await tab.click('#play-defense');
   await tab.click('#run');
@@ -283,14 +283,14 @@ test('upgrades bought in another tab wait for the end of the run', async ({ page
   expect(await level(tab)).toEqual([0, 1]); // but it does not count yet.
   await earn(tab, 2);
   expect(await level(tab)).toEqual([0, 1]);
-  await expect.poll(() => read(page, 'progress-2')).toMatchObject({ ram: 978, owned: expect.arrayContaining(['port1', 'servo1']) });
+  await expect.poll(() => read(page, 'progress-3')).toMatchObject({ ram: 978, owned: expect.arrayContaining(['port1', 'servo1']) });
   await finish(tab, 10);
   await tab.evaluate(() => (window as any).game.startRun());
   expect(await level(tab)).toEqual([1, 2]);
 });
 
 test('with a cheat in one tab the other goes on as before', async ({ page, tab }) => {
-  await start(page, { 'progress-2': { ram: 100, owned: ['servo1'], stock: {} } });
+  await start(page, { 'progress-3': { ram: 100, owned: ['servo1'], stock: {} } });
   await join(tab);
   await page.click('#open-options');
   await page.fill('#code', 'test upgrades');
@@ -298,7 +298,7 @@ test('with a cheat in one tab the other goes on as before', async ({ page, tab }
   await expect(page.locator('#cheat')).toBeVisible();
   await earn(page, 50);
   await earn(tab, 5);
-  await expect.poll(() => read(page, 'progress-2')).toMatchObject({ ram: 105, owned: ['servo1'] });
+  await expect.poll(() => read(page, 'progress-3')).toMatchObject({ ram: 105, owned: ['servo1'] });
   expect(await tab.evaluate(() => (window as any).game.progress.cheating)).toBe(false);
   await page.click('#cheat-off');
   await earn(page, 1);
@@ -306,11 +306,11 @@ test('with a cheat in one tab the other goes on as before', async ({ page, tab }
 });
 
 test('what a later version has saved stays when this one adds to it', async ({ page, tab }) => {
-  await start(page, { 'progress-2': { ram: 100, owned: ['servo1'], stock: {} }, 'achievements-2': { done: ['fly'], bonks: 1 } });
+  await start(page, { 'progress-3': { ram: 100, owned: ['servo1'], stock: {} }, 'achievements-2': { done: ['fly'], bonks: 1 } });
   await join(tab);
   // As by a tab with a later version.
   await tab.evaluate(() => {
-    localStorage['wafer-games.progress-2'] = JSON.stringify({ ram: 40, owned: ['servo1', 'later1'], stock: { later: 2 }, pets: 3 });
+    localStorage['wafer-games.progress-3'] = JSON.stringify({ ram: 40, owned: ['servo1', 'later1'], stock: { later: 2 }, pets: 3 });
     localStorage['wafer-games.achievements-2'] = JSON.stringify({ done: ['fly', 'later'], bonks: 2 });
     localStorage['wafer-games.options'] = JSON.stringify({ volume: 0.4, later: 7, times: { volume: 5, later: 6 } });
   });
@@ -319,7 +319,7 @@ test('what a later version has saved stays when this one adds to it', async ({ p
   await achieve(page, 'fly', 1);
   await page.click('#open-options');
   await page.click('#hide-tips');
-  expect(await read(page, 'progress-2')).toEqual({ ram: 45, owned: expect.arrayContaining(['servo1', 'later1']), stock: { later: 2 }, pets: 3 });
+  expect(await read(page, 'progress-3')).toEqual({ ram: 45, owned: expect.arrayContaining(['servo1', 'later1']), stock: { later: 2 }, pets: 3 });
   expect(await read(page, 'achievements-2')).toEqual({ done: expect.arrayContaining(['fly', 'later', 'first']), bonks: 3 });
   expect(await read(page, 'options')).toMatchObject({ volume: 0.4, hideTips: true, later: 7, times: { later: 6 } });
 });

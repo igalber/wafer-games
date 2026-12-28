@@ -27,7 +27,7 @@ const dialogs = new Dialogs();
 const oht = new Carriers(7.2, -7.2);
 const aimLine = makeAimLine();
 /** Only dummy wafers, and no weapons. */
-const cell = new Cell(root, { supply: practiceLot, onThrown: (wafer, v) => flights.push({ wafer, v }) });
+const cell = new Cell(root, { supply: practiceLot, onThrown: (wafer, v) => flights.push({ wafer, v }), best: true });
 const { robot } = cell;
 root.add(dialogs.root, oht.root, aimLine);
 
@@ -100,7 +100,7 @@ function headingTo(d: Dialog, power: number) {
 }
 /** The same nudge as in Zombie attack, onto a message that is nearly in line. */
 function assist(yaw: number, power: number) {
-  let off = ASSIST[progress.level('align')];
+  let off = ASSIST[progress.best('align')];
   let result = yaw;
   for (const d of dialogs.open) {
     const by = headingTo(d, power) - yaw;

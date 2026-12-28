@@ -5,7 +5,7 @@ import { onRequestGet as listPlayers, onRequestPost as moderate } from '../../fu
 import { onRequestPost as askReceipt } from '../../functions/api/receipt';
 import { onRequestPost as askTicket } from '../../functions/api/ticket';
 import { DAY, makeReceipt, makeTicket, SITE } from '../../functions/shared';
-import { isBossWave, wavePlan } from '../../src/balance';
+import { bossPlan, isBossWave, NODES, wavePlan } from '../../src/balance';
 import { acceptCountry, COUNTRIES, flagOf } from '../../src/countries';
 import { nameProblem } from '../../src/names';
 import { aliasOf, beats, boardId, type BoardMode, doubts, keepers, OLD_UNTIL, possible, quickest, RELEASE, TICKETS_SINCE, weekOf } from '../../src/world';
@@ -291,6 +291,41 @@ test('what scripted players reached does not look forged, and what is just withi
   expect(doubts('defense', [40000, 32, 1], 3000)).toEqual(['past wave 31']);
   for (const seconds of [6, 60, null]) expect(doubts('olympics', [87.4], seconds)).toEqual([]);
   expect(doubts('olympics', [94.9], 3)).toEqual(['farther than any known throw', 'unusually fast']);
+});
+
+test('a result from a later node is judged by the zombies and the points of that node', () => {
+  const [, { score: times }] = NODES;
+  /** Everyone of all waves up to this one, with those whom the bosses call in. */
+  const all = (wave: number, node: number) => Array.from({ length: wave }, (_, i) => i + 1).reduce((sum, n) => sum + wavePlan(n, false, node).count + (isBossWave(n) ? 1 + 2 * bossPlan(n).calls : 0), 0);
+  // Real and scripted runs of the first node, with twice the points on the next.
+  for (const [score, wave, seconds] of [[83, 2, 26], [4178, 9, 248], [31817, 25, 1054]]) {
+    const kills = bonkedBefore(wave) + 1;
+    expect(possible('defense', [score * times, wave, kills], 1), `wave ${wave}`).toBe(true);
+    expect(doubts('defense', [score * times, wave, kills], seconds, 1), `wave ${wave}`).toEqual([]);
+  }
+  for (const wave of [10, 31, 45]) {
+    const kills = all(wave, 1);
+    expect(kills).toBeGreaterThan(all(wave, 0));
+    expect(possible('defense', [kills * 50 * times, wave, kills], 1), `wave ${wave}`).toBe(true);
+    expect(possible('defense', [kills * 50, wave, kills]), 'more zombies than the first node has').toBe(false);
+    expect(possible('defense', [(kills + 1) * 50 * times, wave, kills + 1], 1), 'more than there are').toBe(false);
+    expect(possible('defense', [kills * 9 * times, wave, kills], 1), 'less than each zombie gives there').toBe(false);
+    // With the same zombies, twice the points are as good there as the points are here.
+    const same = all(wave, 0), both = [0, 1].map((node) => Array.from({ length: 400 }, (_, i) => possible('defense', [(i + 1) * same * NODES[node].score, wave, same], node)));
+    expect(both[1]).toEqual(both[0]);
+    expect(new Set(both[0]).size).toBe(2);
+  }
+  expect(doubts('defense', [31817 * 3 * times, 25, 1], 1054, 1)).toEqual(['too many points for its wave']);
+  // At night one more in ten can come, and no more must have been dropped than on the first node.
+  expect(possible('night', [600, 1300], 1)).toBe(true);
+  const most = (node: number) => Array.from({ length: 9000 }, (_, i) => i).findLast((kills) => possible('night', [600, kills], node))!;
+  expect(most(1)).toBeGreaterThan(most(0));
+  expect(most(1)).toBeLessThan(most(0) * 1.11);
+  for (const kills of [20, 200, 400]) expect(possible('night', [600, kills], 1)).toBe(possible('night', [600, kills]));
+  expect(doubts('night', [600, 827], null, 1)).toEqual([]);
+  // Olympics is the same everywhere, and a node that does not exist gives nothing.
+  expect(possible('olympics', [89.3], 1)).toBe(true);
+  for (const odd of [-1, 0.5, NODES.length, NaN, Infinity, '1', null, {}]) expect(possible('olympics', [30], odd), String(odd)).toBe(false);
 });
 
 test('the owner sees why a result looks forged, those players first, and nobody else does', async () => {

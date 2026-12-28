@@ -1,4 +1,4 @@
-import { bossPlan, HEADSHOT, isBossWave, KINDS, NIGHT, nightBoss, nightPlan, PAUSE, reward, SPREAD, wavePlan } from './balance';
+import { bossPlan, HEADSHOT, isBossWave, KINDS, NIGHT, nightBoss, nightPlan, NODES, PAUSE, reward, SPREAD, wavePlan } from './balance';
 
 /* The rules of the World board, for both sides: board.ts in the game and functions/api/board.ts. Touches neither the page nor the network. */
 
@@ -45,12 +45,12 @@ const FLOOR = 70;
 const FAR = 120;
 const RICHEST = reward(FAR) * HEADSHOT * Math.max(...Object.entries(KINDS).map(([kind, k]) => (kind === 'boss' ? 0 : k.score)));
 
-/** The zombies up to and with this wave: how many dropped at least, as every earlier wave was cleared to the last one, how many there can be, and how many of them are bosses. */
-function crowd(wave: number) {
+/** The zombies up to and with this wave: how many dropped at least, as every earlier wave was cleared to the last one, how many there can be on this node, and how many of them are bosses. */
+function crowd(wave: number, node: number) {
   let least = 0, most = 0, bosses = 0;
   for (let n = 1; n <= wave; n++) {
-    // The first waves are smaller for new players. A boss is one more, and calls others twice at most.
-    const boss = isBossWave(n) ? 1 : 0, count = wavePlan(n).count + boss;
+    // The first waves are smaller for new players, and the first node has the smallest. A boss is one more, and calls others twice at most.
+    const boss = isBossWave(n) ? 1 : 0, count = wavePlan(n, false, node).count + boss;
     if (n < wave) least += wavePlan(n, true).count + boss;
     most += count + boss * 2 * bossPlan(n).calls;
     bosses += boss;
@@ -61,35 +61,39 @@ function crowd(wave: number) {
 /** Seconds of a night that nobody can last. */
 const LAST_NIGHT = 3600;
 /** The zombies of a night of so many seconds: how many can have come in, and how many must have dropped. */
-function nightCrowd(seconds: number) {
+function nightCrowd(seconds: number, node: number) {
   const { first, every } = NIGHT.boss;
   let come = 0;
   for (let t = 0; t <= seconds; t++) come += 1 / nightPlan(t).interval;
-  let most = come / SPREAD[0] + 2;
+  let most = come * NODES[node].count / SPREAD[0] + 2;
   for (let n = 0; first + n * every <= seconds; n++) most += 1 + 2 * bossPlan(nightBoss(n)).calls;
   // At most so many are on the floor at once. When it is full, fewer come in than otherwise, but whoever stands before a full floor has not much longer.
   return { least: Math.max(1, come / SPREAD[1] * 0.6 - FLOOR), most };
 }
 
-/** Whether the game can give such a result at all. A forged one can still be within these limits: the game runs on the player's device, so nothing here proves that it was played. */
-export function possible(mode: BoardMode, entry: unknown): entry is Entry {
+/** Whether it is a place in NODES. */
+export const isNode = (node: unknown): node is number => typeof node === 'number' && Number.isInteger(node) && node >= 0 && node < NODES.length;
+/** Whether the game can give such a result at all. A forged one can still be within these limits: the game runs on the player's device, so nothing here proves that it was played.
+    node: where it was played, a place in NODES; Olympics is the same on all of them. */
+export function possible(mode: BoardMode, entry: unknown, node: unknown = 0): entry is Entry {
+  if (!isNode(node)) return false;
   if (!Array.isArray(entry) || !entry.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)) return false;
   if (mode === 'olympics') return entry.length === 1 && entry[0] <= FARTHEST;
   if (mode === 'night') {
     const [seconds, kills] = entry;
     if (entry.length !== 2 || !entry.every(Number.isInteger) || seconds > LAST_NIGHT) return false;
-    const { least, most } = nightCrowd(seconds);
+    const { least, most } = nightCrowd(seconds, node);
     return kills >= least && kills <= most;
   }
-  const [score, wave, kills] = entry;
+  const [value, wave, kills] = entry, score = value / NODES[node].score;
   if (entry.length !== 3 || !entry.every(Number.isInteger) || wave > LAST_WAVE) return false;
-  const { least, most, bosses } = crowd(wave);
+  const { least, most, bosses } = crowd(wave, node);
   return kills >= least && kills <= most && score >= kills * reward(0) && score <= kills * RICHEST + bosses * reward(FAR) * KINDS.boss.score * HEADSHOT;
 }
 
 /** The farthest a boosted throw gets in a second, in metres. */
 const FASTEST = 25;
-/** The least seconds a player needs for a result. Zombies of a wave come one after another however fast they drop, and the game never runs faster than the clock; a slow device only takes longer. */
+/** The least seconds a player needs for a result. Zombies of a wave come one after another however fast they drop, and the game never runs faster than the clock; a slow device only takes longer, and so does a later node, with more zombies. */
 export function quickest(mode: BoardMode, [value, wave]: Entry) {
   if (mode === 'olympics') return value / FASTEST;
   if (mode === 'night') return value;
@@ -107,8 +111,8 @@ export function quickest(mode: BoardMode, [value, wave]: Entry) {
     Their longest night is 13 minutes, with 0.6 of the zombies that can come at most. */
 const ODD = { points: 75, pace: 1.5, wave: 31, metres: 90, seconds: 5, night: 900, crowd: 0.8 };
 /** Why a result that was accepted looks forged, for the owner at /stats. Nothing is refused for it: a very good player can look the same, and with a slow connection at the start a run seems shorter than it was.
-    seconds: from the beginning of the run or lot until the result arrived; null for results from before that was kept. */
-export function doubts(mode: BoardMode, [value, wave]: Entry, seconds: number | null) {
+    seconds: from the beginning of the run or lot until the result arrived; null for results from before that was kept. node: as for `possible`. */
+export function doubts(mode: BoardMode, [value, wave]: Entry, seconds: number | null, node = 0) {
   const found: string[] = [];
   if (mode === 'olympics') {
     if (value > ODD.metres) found.push('farther than any known throw');
@@ -117,10 +121,10 @@ export function doubts(mode: BoardMode, [value, wave]: Entry, seconds: number | 
   }
   if (mode === 'night') {
     if (value > ODD.night) found.push(`longer than ${ODD.night / 60} minutes`);
-    if (wave > 40 && wave > nightCrowd(value).most * ODD.crowd) found.push('too many zombies for its time');
+    if (wave > 40 && wave > nightCrowd(value, node).most * ODD.crowd) found.push('too many zombies for its time');
     return found;
   }
-  if (value > crowd(wave).most * ODD.points) found.push('too many points for its wave');
+  if (value / NODES[node].score > crowd(wave, node).most * ODD.points) found.push('too many points for its wave');
   if (seconds !== null && seconds < quickest(mode, [value, wave]) * ODD.pace) found.push('unusually fast');
   if (wave > ODD.wave) found.push(`past wave ${ODD.wave}`);
   return found;

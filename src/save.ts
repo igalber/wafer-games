@@ -1,4 +1,5 @@
 import { TAKEN_BACK } from './badges';
+import { ROBOT, TRACKS } from './balance';
 
 /* What is synced between the devices of a player, how two copies of it are put together, and how it is encrypted.
    Touches neither the page nor the network; those are in sync.ts. */
@@ -11,16 +12,16 @@ export type MarkRow = [at: number, value: number];
 export type NightRow = [at: number, seconds: number, kills: number];
 /** A later version may add a field, or a setting: `clean` and `merge` keep those that they do not know, within limits (see `foreign`). Whatever is added inside another field gets lost on a device that does not know it. */
 export interface Save {
-  /** Goes up when the player starts over, so that no other device brings back what was erased. */
+  /** Goes up when the player starts over, so that no other device brings back what was erased; and when the player leaves a node, for the next one or the first, so that no other device brings back RAM or upgrades. */
   era: number;
-  /** The first era whose achievements still count: a fresh start keeps them, starting over does not. */
+  /** The first era whose records and achievements still count: leaving a node keeps them, as the fresh start kept the achievements; starting over does not. */
   since: number;
   /** Each device counts apart, and only up. So no device's part is lost or counted twice, whatever the order of the saves. */
   devices: Record<string, Share>;
-  /** Ids of the unlocked nodes and of the earned achievements. */
+  /** Ids of the unlocked upgrades, which also say on which technology node they are (`upgradeId`), and of the earned achievements. */
   owned: string[];
   done: string[];
-  /** What was bought for the storeroom, on top of the free first ones. */
+  /** What was bought for the storeroom, on top of the free first ones, by `stockId`. */
   stock: Record<string, number>;
   score: number;
   metres: number;
@@ -31,6 +32,9 @@ export interface Save {
   streaks: MarkRow[];
   /** The longest Night Shifts, the best first. Missing while there are none, so that such a save is the same as before there were any. */
   nights?: NightRow[];
+  /** The last wave that the player got to on this technology node; and from the first time on that the player has left one, the best level ever of each upgrade in ROBOT.
+      Missing while neither is known. Before that the wave is only there once nodes are shown, as it follows from the runs. */
+  path?: number[];
   /** Each with the time it was changed; the later one counts. */
   settings: Record<string, [value: string | number | boolean, at: number]>;
 }
@@ -64,6 +68,39 @@ function pick(all: RunRow[], most: number) {
   return all.filter((r) => kept.has(r));
 }
 
+/* ---------- Technology nodes ---------- */
+
+/* All upgrades of a save are of one node, and the others in it do not count. They come from a version without nodes, which keeps the ids that it does not know, but sells its own at the prices of the first node.
+   So the node needs no field of its own, which such a version could drop: on every node but the first a player owns KEPT from the start. */
+
+/** How an upgrade is saved: as ever on the first node, then `n1-servo1` and so on. */
+export const upgradeId = (id: string, node: number) => (node ? `n${node}-${id}` : id);
+/** The same for the storeroom, where only letters are allowed: `nalaser`, `nblaser`. */
+export const stockId = (id: string, node: number) => (node ? `n${String.fromCharCode(96 + node)}${id}` : id);
+/** The node of these upgrades. */
+export const nodeOf = (owned: string[]) => Math.max(0, ...owned.map((id) => Number(/^n(\d)-/.exec(id)?.[1] ?? 0)));
+/** Those that count, as they are called on the first node. */
+export function upgradesOf(owned: string[]) {
+  const start = upgradeId('', nodeOf(owned));
+  return owned.filter((id) => (start ? id.startsWith(start) : !id.includes('-'))).map((id) => id.slice(start.length));
+}
+/** The levels of the upgrades in ROBOT that these make. By the highest number, not by how many there are: so it does not matter whether two saves are put together before or after. */
+export const levelsOf = (owned: string[]) => {
+  const all = upgradesOf(owned);
+  return ROBOT.map((track) => Math.max(0, ...all.map((id) => (id.replace(/\d+$/, '') === track ? Number(id.slice(track.length)) : 0))));
+};
+/** The larger one in each place. */
+export const most = (a: readonly number[], b: readonly number[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => Math.max(a[i] ?? 0, b[i] ?? 0));
+/** Of what the devices have added, only the zombies, which stay when the player leaves a node. */
+export const withoutRam = (devices: Save['devices']): Save['devices'] => Object.fromEntries(Object.entries(devices).map(([id, [, bonks]]) => [id, [0, bonks]]));
+/** The era after this one. It is a time, so two devices that begin one without knowing of each other do not get the same, and the later one counts. */
+export const nextEra = (era: number) => Math.max(era + 1, Date.now());
+const LAST = 999;
+function pathOf(v: unknown) {
+  const [wave = 0, ...levels] = (Array.isArray(v) ? v : []).map(whole), all = levels.length ? ROBOT.map((track, i) => Math.min(levels[i] ?? 0, TRACKS[track].gives.length)) : [];
+  return wave || all.length ? [Math.min(wave, LAST), ...all] : [];
+}
+
 /* A save must always fit, so the more there is in it, the fewer runs go along; each device keeps its own anyway. All devices must leave out the same ones, whatever the order in which
    they put the saves together, or they would send them to each other for ever. So the room for runs only ever shrinks when something is added: it depends neither on the runs that are
    there nor on the unknown fields. Of the nights only their number counts, which never goes down. And what can also get shorter, such as a name, counts as much as the game can make of it. (More than that must have been put there by hand. It still
@@ -75,6 +112,8 @@ const SEALED = 5_000, ROOM = SEALED * 6 / 8 - 28;
 const RUN = 46;
 /** The same for a night: 12 digits after its time, which is far more than anyone can last. */
 const NIGHT_ROW = 27, NIGHTS = ',"nights":[]'.length;
+/** The most that `path` takes, counted whole as soon as it is there. */
+const PATH = `,"path":${JSON.stringify([LAST, ...ROBOT.map(() => 9)])}`.length;
 /** The most that the game puts into the fields that can also get shorter, with a little to spare for another setting. A test checks it with every setting there is. */
 export const REST = 1_010;
 /** The most that an unknown field may take, with its name. */
@@ -134,10 +173,10 @@ export function clean(v: unknown, every = false): Save {
       return fits ? [[key, [value, whole(at)]]] : [];
     })),
   };
-  const { devices, owned, done, stock, ...rest } = known, nights = rows<NightRow>(s.nights, 3, NIGHT_ROW).filter((n) => n[1]).sort(byNight).slice(0, TOP);
-  const room = ROOM - bytes({ devices, owned, done, stock }) - Math.max(REST, bytes(rest)) - (nights.length && NIGHTS + nights.length * (NIGHT_ROW + 1));
+  const { devices, owned, done, stock, ...rest } = known, nights = rows<NightRow>(s.nights, 3, NIGHT_ROW).filter((n) => n[1]).sort(byNight).slice(0, TOP), path = pathOf(s.path);
+  const room = ROOM - bytes({ devices, owned, done, stock }) - Math.max(REST, bytes(rest)) - (nights.length && NIGHTS + nights.length * (NIGHT_ROW + 1)) - (path.length && PATH);
   known.runs = every ? rows(s.runs, 6) : pick(rows(s.runs, 6, RUN - 3), Math.min(TOP + NEWEST, Math.max(0, Math.floor(room / RUN))));
-  return { ...known, ...(nights.length && { nights }), ...foreign(s, { ...known, nights }, room - (TOP + NEWEST) * RUN) }; // Never in the place of a run, so what is known does not depend on what is not.
+  return { ...known, ...(nights.length && { nights }), ...(path.length && { path }), ...foreign(s, { ...known, nights, path }, room - (TOP + NEWEST) * RUN) }; // Never in the place of a run, so what is known does not depend on what is not.
 }
 
 /** All devices together. */
@@ -148,6 +187,11 @@ function union<T>(a: Record<string, T>, b: Record<string, T>, better: (x: T, y: 
   for (const [k, v] of Object.entries(b)) all[k] = Object.hasOwn(a, k) ? better(a[k], v) : v;
   return all;
 }
+/** What a player keeps on every node. */
+const records = (a: Save, b: Save) => ({
+  done: [...a.done, ...b.done], score: Math.max(a.score, b.score), metres: Math.max(a.metres, b.metres), streak: Math.max(a.streak, b.streak),
+  runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks], nights: [...a.nights ?? [], ...b.nights ?? []],
+});
 /** The same whichever comes first and however often, so devices end up level in the end. */
 export function merge(a: Save, b: Save): Save {
   const settings = union(a.settings, b.settings, (x, y) => {
@@ -156,6 +200,12 @@ export function merge(a: Save, b: Save): Save {
   });
   if (a.era !== b.era) {
     const [last, before] = a.era > b.era ? [a, b] : [b, a];
+    // The player has left a node: what belongs to it is only in the later one, and all else goes on. Before FRESH_ERA, and in the first release after it, only the achievements did.
+    if (last.era > FRESH_ERA && before.era >= last.since) return clean({
+      ...last, ...records(a, b), settings,
+      devices: union<Share>(withoutRam(before.devices), last.devices, (x, y) => [y[0], Math.max(x[1], y[1])]),
+      path: most([last.path?.[0] ?? 0, ...levelsOf(before.owned)], most([0, ...before.path?.slice(1) ?? []], last.path ?? [])),
+    });
     return clean({ ...last, done: before.era >= last.since ? [...last.done, ...before.done] : last.done, settings });
   }
   return clean({
@@ -163,10 +213,8 @@ export function merge(a: Save, b: Save): Save {
     ...union<unknown>({ ...a }, { ...b }, (x, y) => (bytes(x) - bytes(y) || (JSON.stringify(x) > JSON.stringify(y) ? 1 : -1)) > 0 ? x : y),
     era: a.era, since: Math.min(a.since, b.since),
     devices: union(a.devices, b.devices, (x, y) => x.map((n, i) => Math.max(n, y[i])) as Share),
-    owned: [...a.owned, ...b.owned], done: [...a.done, ...b.done], stock: union(a.stock, b.stock, Math.max),
-    score: Math.max(a.score, b.score), metres: Math.max(a.metres, b.metres), streak: Math.max(a.streak, b.streak),
-    runs: [...a.runs, ...b.runs], throws: [...a.throws, ...b.throws], streaks: [...a.streaks, ...b.streaks], nights: [...a.nights ?? [], ...b.nights ?? []],
-    settings,
+    owned: [...a.owned, ...b.owned], stock: union(a.stock, b.stock, Math.max), path: most(a.path ?? [], b.path ?? []),
+    ...records(a, b), settings,
   });
 }
 /** How much was reached in all three modes, roughly: tells the richer of two saves. 0 when nothing was. */

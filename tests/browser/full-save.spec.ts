@@ -39,7 +39,7 @@ async function join(page: Page, ram: number, runs: number) {
     await route.fulfill({ status: answer.status, body: await answer.text() });
   });
   await page.addInitScript((items) => { for (const [name, value] of Object.entries(items)) localStorage[`wafer-games.${name}`] ??= value; }, {
-    'progress-2': JSON.stringify({ ram, owned: [], stock: {} }), 'scores-2': JSON.stringify({ runs: Array.from({ length: runs }, (_, i) => run(T - 1e9 * runs + i, 500 + i)), throws: [], streaks: [] }),
+    'progress-3': JSON.stringify({ ram, owned: [], stock: {} }), 'scores-2': JSON.stringify({ runs: Array.from({ length: runs }, (_, i) => run(T - 1e9 * runs + i, 500 + i)), throws: [], streaks: [] }),
   });
   await page.goto(`/#sync=${key}`);
   await loaded(page);

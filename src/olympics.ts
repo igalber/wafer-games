@@ -37,7 +37,7 @@ let crew: Crew | null = null;
 /** Height of a throw. */
 const THROW_Z = 2.6;
 /** Patterned wafers only, and no weapons. */
-const cell = new Cell(root, { supply: showLot, onHeld: held, onThrown: thrown, tempo: 0.6, height: THROW_Z });
+const cell = new Cell(root, { supply: showLot, onHeld: held, onThrown: thrown, tempo: 0.6, height: THROW_Z, best: true });
 const { robot } = cell;
 
 /* ---------- State ---------- */
@@ -200,7 +200,7 @@ function atCarrier(power: number, loft: number, yaw: number) {
 /** The aligner: the smallest change of heading, within its reach, that hurts nobody. It leaves a throw at a carrier alone. */
 function assist(power: number, loft: number, yaw: number) {
   if (atCarrier(power, loft, yaw)) return yaw;
-  for (let by = 0; by <= SWERVE[progress.level('align')]; by += 0.01) {
+  for (let by = 0; by <= SWERVE[progress.best('align')]; by += 0.01) {
     for (const to of [yaw - by, yaw + by]) if (clean(power, loft, to)) return to;
   }
   return yaw;

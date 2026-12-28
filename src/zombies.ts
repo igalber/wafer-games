@@ -648,10 +648,10 @@ export class Zombies {
     this.root.add(this.halos);
   }
 
-  /** Returns null when the floor is full; try again later. */
-  spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3, way: Way | null = null) {
+  /** Returns null when the floor is full; try again later. tough: the chance that it takes one more hit; see NODES. */
+  spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3, way: Way | null = null, tough = 0) {
     if (this.walking.length >= CAP - MAX_BODIES) return null;
-    const z = new Zombie(speed, kind, undefined, way);
+    const z = new Zombie(speed, kind, KINDS[kind].hp + (tough && Math.random() < tough ? 1 : 0), way);
     if (at) z.position.copy(at);
     if (way) this.hatches.add(z);
     this.walking.push(z);

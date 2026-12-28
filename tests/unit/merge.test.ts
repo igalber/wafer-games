@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BADGES } from '../../src/badges';
-import { STOCK_IDS, WEB } from '../../src/balance';
-import { clean, keysOf, merge, newKey, renew, REST, type NightRow, type RunRow, same, type Save, seal, type Share, total } from '../../src/save';
+import { KEPT, ROBOT, STOCK_IDS, WEB } from '../../src/balance';
+import { clean, keysOf, levelsOf, merge, most, newKey, nextEra, nodeOf, renew, REST, type NightRow, type RunRow, same, type Save, seal, type Share, stockId, total, upgradeId, upgradesOf, withoutRam } from '../../src/save';
 import { CAMERAS, settingsNow } from '../../src/settings';
 import { NAME_LENGTH } from '../../src/names';
 import * as released from './released';
@@ -36,17 +36,21 @@ const run = (i: number): RunRow => { const d = dice(i); return [T + i * 86_400_1
 const night = (i: number): NightRow => { const d = dice(i + 7); return [T + i, 1 + d.upTo(d.one([5, 3599])), 1 + d.upTo(9999)]; };
 const NAMES = ['', 'Dana', 'Mr. Wafer-Man 42', 'W'.repeat(64)];
 
+/** For each era since when the records count: in some of them the player has started over, in the others left a node. The same for all saves of one player. */
+type History = Record<number, number>;
+const RESETS: History = { 1001: 1001, 1002: 1002 }, HISTORIES: History[] = [RESETS, { 1001: 1000, 1002: 1000 }, { 1001: 1001, 1002: 1001 }];
 /** A save as the game writes it, of up to so many devices. */
-function played(d: Dice, devices = d.one([1, 3, 10, 30, 50])): Save {
+function played(d: Dice, devices = d.one([1, 3, 10, 30, 50]), history = RESETS): Save {
   const era = d.one([1000, 1000, 1000, 1001, 1002]), much = d.one([0.1, 0.5, 1]), at = () => T + d.upTo(3);
-  const count = () => d.upTo(d.one([0, 9, 999, 999_999]));
+  const count = () => d.upTo(d.one([0, 9, 999, 999_999])), node = era === 1001 && history !== RESETS ? 1 : 0;
   return clean({
-    era, since: era === 1000 ? d.one([0, 7, 1000]) : era,
+    era, since: era === 1000 ? d.one([0, 7, 1000]) : history[era],
     devices: Object.fromEntries(d.some(d.list(devices, (i) => i), much).map((i) => [device(i), [count(), count()]])),
-    owned: d.some(OWNED, much), done: d.some(DONE, much), stock: Object.fromEntries(d.some(STOCK_IDS, much).map((id) => [id, 1 + d.upTo(28)])),
+    owned: d.some(OWNED, much).map((id) => upgradeId(id, node)), done: d.some(DONE, much), stock: Object.fromEntries(d.some(STOCK_IDS, much).map((id) => [stockId(id, node), 1 + d.upTo(28)])),
     score: count(), metres: d.next() * 89, streak: count(),
     runs: d.some(d.list(60, run), much), throws: d.some(d.list(14, (i) => [T + i, dice(i).next() * d.one([1, 89])]), much), streaks: d.some(d.list(14, (i) => [T + i, d.upTo(9999)]), much),
     nights: d.next() < 0.5 ? d.some(d.list(14, night), much) : [],
+    ...(history !== RESETS && { path: era === 1000 ? [d.one([0, 25])] : [d.upTo(50), ...ROBOT.map(() => d.upTo(5))] }),
     settings: Object.fromEntries(d.some([
       ['volume', [d.upTo(100) / 100, at()]], ['hideTips', [d.one([true, false]), at()]], ['camera', [d.one(['auto', 'overview']), at()]], ['name', [d.one(NAMES), at()]],
       ['country', [d.one(['', 'IL']), at()]], ['board', [d.one(['', 'x'.repeat(22)]), at()]], ['freshTold', [d.one([true, false]), at()]],
@@ -97,6 +101,24 @@ test('saves that the game writes are put together the same in any order, with fi
   expect(Math.min(short, dropped), `${short}, ${dropped}`).toBeGreaterThan(20); // Or it tries too little.
 });
 
+test('also when the player has left nodes in between, but for the runs that find no room', () => {
+  const d = dice(8);
+  let left = 0;
+  for (let i = 0; i < 500; i++) {
+    const history = d.one(HISTORIES), [a, b, c] = d.list(3, () => played(d, d.one([1, 3, 10, 30]), history)), all = merge(merge(a, b), c);
+    const eras = new Set([a, b, c].map((s) => s.era)).size;
+    // A save of an earlier era has taken room with what is not in the later one.
+    const told = (s: Save) => text(eras > 1 ? { ...s, runs: [] } : s);
+    if (eras > 1 && history !== RESETS) left++;
+    expect(text(merge(b, a)), `${i}`).toBe(text(merge(a, b)));
+    expect(told(merge(a, merge(b, c))), `${i}`).toBe(told(all));
+    expect(told(merge(c, merge(b, a))), `${i}`).toBe(told(all));
+    for (const s of [a, b, c, merge(a, b), all]) expect(told(merge(all, s)), `${i}`).toBe(told(all));
+    expect(size(all)).toBeLessThanOrEqual(ROOM);
+  }
+  expect(left).toBeGreaterThan(100);
+});
+
 test('forged saves too are cleaned once and for all, and put together the same whichever comes first', () => {
   const d = dice(2);
   for (let i = 0; i < 500; i++) {
@@ -125,7 +147,7 @@ test('only the oldest runs that are not among the best are left out for want of 
 test('saves of up to nine devices, without a night, are read and put together as the released version does', () => {
   const d = dice(4), real = (s: Save) => ({ ...s, devices: Object.fromEntries(Object.entries(s.devices).filter(([, n]) => n[0] || n[1])) });
   for (let i = 0; i < 500; i++) {
-    const [a, b] = d.list(2, () => ({ ...played(d, 9), nights: [], done: d.some(EARLIER), era: d.one([0, 1, 999, 1000, 1001]), since: d.one([0, 1, 1000, undefined]), devices: Object.fromEntries(d.some(d.list(9, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
+    const [a, b] = d.list(2, () => ({ ...played(d, 9), nights: [], done: d.some(EARLIER), ...d.one([{ era: 0 }, { era: 1 }, { era: 999 }, { era: 1000 }, { era: 1000, since: 0 }, { era: 1000, since: 1 }, { era: 999, since: 1 }, { era: 1001, since: 1001 }]), devices: Object.fromEntries(d.some(d.list(9, (j) => [device(j), [d.upTo(3) * 123_456, d.upTo(3) * 12_345]]))) }) as Save);
     expect(text(clean(a)), `${i}`).toBe(text(real(released.clean(a))));
     expect(text(merge(clean(a), clean(b))), `${i}`).toBe(text(real(released.merge(released.clean(a), released.clean(b)))));
   }
@@ -189,8 +211,9 @@ class Device {
   takeOver() {
     const all = this.version.merge(this.collect(), this.known!);
     [this.ram, this.bonks] = total(all.devices);
-    const own = all.era === this.all.era ? this.all.runs.filter((r: RunRow) => !all.runs.some((o) => o[0] === r[0])) : [];
-    this.all = { ...this.all, ...all, runs: [...own, ...all.runs] };
+    const goesOn = all.era === this.all.era || (this.version !== released && all.since <= this.all.since);
+    const own = goesOn ? this.all.runs.filter((r: RunRow) => !all.runs.some((o) => o[0] === r[0])) : [];
+    this.all = { ...this.all, path: undefined, ...all, runs: [...own, ...all.runs] };
     const { [this.id]: _, ...others } = all.devices;
     this.others = others;
   }
@@ -212,13 +235,26 @@ class Device {
     this.known = next;
     return true;
   }
+  /** What `leave` in progress.ts does; the player moves to this node. */
+  leave(node: number, era: number) {
+    this.ram = 0;
+    this.others = withoutRam(this.others);
+    const { owned = [], path = [] } = this.all;
+    this.all = { ...this.all, era, owned: node ? [upgradeId(KEPT, node)] : [], stock: {}, path: [0, ...most(path.slice(1), levelsOf(owned))] };
+  }
+  /** What `startOver` in sync.ts does, after `wipe`. */
+  reset(era: number) {
+    this.ram = this.bonks = 0;
+    this.others = {};
+    this.all = { era, since: era, runs: [] };
+  }
   /** Something is reached here. */
   play(d: Dice, at: number) {
     this.ram += d.upTo(90);
     this.bonks += d.upTo(9);
     const { all } = this;
     all.runs = [...all.runs, run(at)];
-    all.owned = [...new Set([...all.owned ?? [], d.one(OWNED)])];
+    all.owned = [...new Set([...all.owned ?? [], this.version === released ? d.one(OWNED) : upgradeId(d.one(OWNED), nodeOf(all.owned ?? []))])];
     all.done = [...new Set([...all.done ?? [], d.one(DONE)])];
     all.throws = [...all.throws ?? [], [T + at, d.next() * 89]].sort((a, b) => b[1] - a[1]).slice(0, 10);
     if (this.version !== released) all.nights = [...all.nights ?? [], night(at)];
@@ -255,6 +291,136 @@ test('devices of the released, this and a later version become level, and then s
     // The released version leaves them out of what it sends, and the others put them back.
     expect(saved.nights).toHaveLength(10);
     expect(b.known!.nights).toEqual(c.known!.nights);
+    expect(devices.some((x) => x.sync(server))).toBe(false);
+  }
+});
+
+/* ---------- Leaving a node ---------- */
+
+/** Two devices on a link, on which much was reached on the first node. */
+function pair(second: Version = current) {
+  const server = new Server(), pc = new Device(current, device(0)), phone = new Device(second, device(1));
+  pc.ram = 500;
+  pc.bonks = 50;
+  Object.assign(pc.all, { owned: ['servo1', 'port1', 'port2', 'align1', 'laser1'], done: ['first'], stock: { laser: 3 }, score: 900, metres: 40, runs: [run(1)], path: [31] });
+  server.put(0, text(pc.collect()));
+  phone.join(server, device(1));
+  phone.ram += 30;
+  phone.bonks += 3;
+  phone.sync(server);
+  pc.sync(server);
+  expect([pc.ram, phone.ram]).toEqual([530, 530]);
+  return { server, pc, phone };
+}
+const [PORT, ALIGN] = ['port', 'align'].map((track) => (ROBOT as readonly string[]).indexOf(track) + 1);
+const level = (server: Server, ...devices: Device[]) => settle(dice(1), server, devices);
+
+for (const [what, node] of [['the next node', 1], ['the first node again', 0]] as const) {
+  test(`a device that was offline while the player moved to ${what} brings its records, and neither RAM nor upgrades`, () => {
+    for (const first of [0, 1]) {
+      const { server, pc, phone } = pair();
+      if (!node) { pc.leave(1, 2000); level(server, pc, phone); phone.ram += 9; phone.all.owned.push('n1-hoist1'); phone.all.stock = { nalaser: 2 }; }
+      else { phone.ram += 9; phone.all.owned.push('hoist1'); phone.all.stock = { laser: 5 }; }
+      Object.assign(phone.all, { score: 5000, metres: 60, runs: [...phone.all.runs, run(2)], done: ['first', 'edge'], nights: [night(1)] });
+      phone.bonks += 7;
+      pc.leave(node, 3000);
+      pc.ram += 4;
+      level(server, ...(first ? [phone, pc] : [pc, phone]));
+      for (const x of [pc, phone]) {
+        expect(x.all).toMatchObject({ era: 3000, since: 1000, owned: node ? ['n1-port1'] : [], stock: {}, score: 5000, metres: 60, runs: [run(1), run(2)], done: ['edge', 'first'], nights: [night(1)] });
+        expect([x.ram, x.bonks]).toEqual([4, 60]);
+        expect(x.all.path[PORT]).toBe(2);
+        expect(x.all.path[ALIGN]).toBe(1);
+        expect(x.all.path[1 + (ROBOT as readonly string[]).indexOf('hoist')]).toBe(1); // What the other one had bought counts for the best robot.
+      }
+    }
+  });
+}
+
+test('of two devices that leave the node offline, the later one counts, and they do not mix', () => {
+  for (const [a, b, node] of [[2000, 3000, 0], [3000, 2000, 1]] as const) {
+    const { server, pc, phone } = pair();
+    pc.leave(1, a);
+    pc.ram += 11;
+    pc.all.owned.push('n1-servo1');
+    phone.leave(0, b);
+    phone.ram += 6;
+    phone.all.owned.push('servo1');
+    level(server, pc, phone);
+    for (const x of [pc, phone]) expect([x.ram, x.bonks, x.all.era, nodeOf(x.all.owned), x.all.owned.length]).toEqual([node ? 11 : 6, 53, 3000, node, node ? 2 : 1]);
+  }
+  expect(nextEra(1000)).toBeGreaterThan(1.7e12); // A time, so two devices do not get the same.
+  expect(nextEra(8e13)).toBe(8e13 + 1); // Whatever the clock says.
+});
+
+test('a device with the released version keeps the node, and what it buys there does not count', () => {
+  const { server, pc, phone } = pair(released);
+  pc.leave(1, 2000);
+  level(server, pc, phone);
+  expect([phone.ram, phone.all.owned]).toEqual([0, ['n1-port1']]);
+  // It sells the upgrades of the first node, at their prices.
+  phone.all.owned = [...phone.all.owned, 'servo1', 'laser1'];
+  phone.all.stock = { laser: 4 };
+  phone.ram += 5;
+  level(server, pc, phone);
+  expect(nodeOf(pc.all.owned)).toBe(1);
+  expect(upgradesOf(pc.all.owned)).toEqual(['port1']);
+  expect(Object.keys(pc.all.stock)).not.toContain('nalaser');
+  expect(pc.all.path[PORT]).toBe(2);
+  expect(pc.ram).toBe(5);
+  // The same if it was offline, with more RAM and upgrades of before.
+  const other = pair(released);
+  other.phone.ram += 1000;
+  other.phone.all.owned = [...other.phone.all.owned, 'hoist1'];
+  other.pc.leave(1, 2000);
+  level(other.server, other.phone, other.pc);
+  expect([other.pc.ram, other.phone.ram]).toEqual([0, 0]);
+  expect(upgradesOf(other.pc.all.owned)).toEqual(['port1']);
+});
+
+test('starting over after leaving a node takes everything, on all devices', () => {
+  for (const known of [true, false]) {
+    const { server, pc, phone } = pair();
+    pc.leave(1, 2000);
+    if (known) level(server, pc, phone);
+    pc.reset(3000);
+    phone.ram += 40;
+    phone.all.score = 9999;
+    level(server, phone, pc);
+    for (const x of [pc, phone]) {
+      expect([x.ram, x.bonks, x.all.era, x.all.since, x.all.score]).toEqual([0, 0, 3000, 3000, 0]);
+      expect(x.known).not.toHaveProperty('path');
+      expect([x.known!.owned, x.known!.runs]).toEqual([[], []]);
+    }
+  }
+});
+
+test('whatever the devices do and in whatever order they sync, they end on one node, with no RAM but what was earned there', () => {
+  const d = dice(9);
+  for (let i = 0; i < 150; i++) {
+    const server = new Server(), old = d.next() < 0.4, devices = [current, current, old ? released : current].map((v, j) => new Device(v, device(j)));
+    let era = 1001, at = 0;
+    const earned: Record<number, number> = {};
+    for (const x of devices) x.bonks++; // The released version lists itself again and again as long as it has added nothing.
+    server.put(0, text(devices[0].collect()));
+    for (const x of devices) x.sync(server);
+    for (let step = 0; step < 30; step++) {
+      const x = d.one(devices), before = x.ram;
+      if (d.next() < 0.15 && x.version !== released) x.leave(d.upTo(1), ++era);
+      else {
+        x.play(d, at++);
+        earned[x.all.era] = (earned[x.all.era] ?? 0) + x.ram - before;
+      }
+      if (d.next() < 0.5) x.sync(server);
+    }
+    settle(d, server, devices);
+    const [a, b] = devices;
+    a.load(server);
+    b.load(server);
+    expect(only(b.known!, NEVER_LEFT_OUT)).toEqual(only(a.known!, NEVER_LEFT_OUT));
+    expect(b.known!.path).toEqual(a.known!.path);
+    expect(new Set(devices.map((x) => x.all.era)).size).toBe(1);
+    for (const x of devices) expect(x.ram, `${i}`).toBe(earned[a.all.era] ?? 0);
     expect(devices.some((x) => x.sync(server))).toBe(false);
   }
 });
@@ -342,12 +508,12 @@ test('a device that has added nothing takes no room, and loses nothing however l
 
 test('what can also get shorter never takes more than what is kept free for it, whatever is set', () => {
   const longest: Record<string, string | number | boolean> = {
-    volume: 0.30000000000000004, hideTips: false, camera: [...CAMERAS].sort((a, b) => b.length - a.length)[0], name: 'W'.repeat(NAME_LENGTH), country: 'IL', board: 'k'.repeat(22), freshTold: false,
+    volume: 0.30000000000000004, hideTips: false, camera: [...CAMERAS].sort((a, b) => b.length - a.length)[0], name: 'W'.repeat(NAME_LENGTH), country: 'IL', board: 'k'.repeat(22), freshTold: false, night: true,
   };
   // A new setting counts with the longest text that a save takes, until it is listed above.
-  const settings = Object.fromEntries(Object.keys(settingsNow()).map((key) => [key, [longest[key] ?? 'W'.repeat(64), T] as [string | number | boolean, number]]));
+  const settings = Object.fromEntries(Object.keys(settingsNow()).map((key) => [key, [longest[key] ?? 'W'.repeat(64), key === 'night' ? 1 : T] as [string | number | boolean, number]]));
   const marks = (value: number) => Array.from({ length: 10 }, (_, i) => [T + i, value + i] as [number, number]);
-  const { devices, owned, done, stock, ...rest } = clean({ era: 1002, since: 1001, score: 99_999_999, metres: 150.12345678901234, streak: 99_999, throws: marks(100.12345678901234), streaks: marks(99_000), settings });
+  const { devices, owned, done, stock, ...rest } = clean({ era: T, since: T, score: 99_999_999, metres: 150.12345678901234, streak: 99_999, throws: marks(100.12345678901234), streaks: marks(99_000), settings });
   expect(Object.keys(rest.settings)).toEqual(Object.keys(settings).sort());
   expect(rest.throws).toHaveLength(10);
   expect(new TextEncoder().encode(JSON.stringify(rest)).length).toBeLessThanOrEqual(REST);
@@ -364,6 +530,14 @@ test('with everything reached, fifty devices fit', async () => {
   expect(full(9).runs.length).toBeGreaterThanOrEqual(15);
   for (let n = 1; n <= 42; n++) expect((await seal(keys, full(n))).length, `${n}`).toBeLessThanOrEqual(5_000);
   await expect(sealed(70)).rejects.toThrow(RangeError);
+  // On a later node, where the ids are longer, and with the best levels; the Night Shift is open.
+  const later = (n: number) => clean({
+    ...everything(n), era: T, since: T, nights, path: [99, ...ROBOT.map(() => 5)], owned: OWNED.map((id) => upgradeId(id, 1)), stock: Object.fromEntries(STOCK_IDS.map((id) => [stockId(id, 1), 29])),
+    settings: { ...everything(n).settings, night: [true, 1] },
+  });
+  expect(later(2).runs.length).toBeGreaterThanOrEqual(12);
+  expect(later(5).runs.length).toBeGreaterThanOrEqual(10);
+  for (let n = 1; n <= 20; n++) expect((await seal(keys, later(n))).length, `${n}`).toBeLessThanOrEqual(5_000);
   // The backup of a device has no limit.
   expect(clean(everything(70), true).runs).toHaveLength(60);
 });

@@ -22,6 +22,8 @@ export const settings = {
   board: '',
   /** Whether the player has been told of the fresh start; see fresh.ts. Here, so that it is told on one of the synced devices only. */
   freshTold: false,
+  /** Whether the Night Shift has been opened, which only Delete all my data takes back. Here, as the options outlast a reset, on all synced devices. */
+  night: false,
 };
 type Settings = typeof settings;
 const DEFAULTS = { ...settings };
@@ -33,10 +35,11 @@ let rest: Record<string, any> = {};
 
 /** Takes over what is valid, and leaves the rest as it is. */
 function take(saved: Record<string, unknown>) {
-  const { volume, hideTips, camera, name, country, board, freshTold } = saved;
+  const { volume, hideTips, camera, name, country, board, freshTold, night } = saved;
   if (typeof volume === 'number') settings.volume = Math.min(1, Math.max(0, volume));
   if (typeof hideTips === 'boolean') settings.hideTips = hideTips;
   if (typeof freshTold === 'boolean') settings.freshTold = freshTold;
+  if (night === true) settings.night = true;
   if (CAMERAS.includes(camera as CameraId)) settings.camera = camera as CameraId;
   if (typeof name === 'string') settings.name = acceptName(name);
   if (typeof country === 'string') settings.country = acceptCountry(country);
@@ -72,6 +75,16 @@ export function adoptSettings(from: Record<string, [unknown, number]>) {
   refreshSettings();
   take(Object.fromEntries(Object.entries(from).map(([k, [value]]) => [k, value])));
   times = Object.fromEntries(KEYS.map((k) => [k, from[k]?.[1] ?? 0]));
+  if (settings.night) times.night = OPENED;
+  save();
+}
+/** Always the same time, as it never changes back: a short one, since a save has hardly any room left. */
+const OPENED = 1;
+export function openNight() {
+  refreshSettings();
+  if (settings.night) return;
+  settings.night = true;
+  times.night = OPENED;
   save();
 }
 

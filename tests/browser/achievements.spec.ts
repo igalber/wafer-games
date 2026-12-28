@@ -259,7 +259,7 @@ test('wave 5 with one upgrade, but not with two', async ({ page }) => {
   await page.click('#buy');
   await face(page, 5, 0);
   expect(await earned(page)).not.toContain('legacy');
-  await page.evaluate(() => localStorage.setItem('wafer-games.progress-2', '{"ram":0,"owned":["servo1"]}'));
+  await page.evaluate(() => localStorage.setItem('wafer-games.progress-3', '{"ram":0,"owned":["servo1"]}'));
   await page.reload();
   await loaded(page);
   await face(page, 5, 0);
