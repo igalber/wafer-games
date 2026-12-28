@@ -1,7 +1,6 @@
 import { tellFresh } from './fresh'; // First: the others read what it leaves.
 import { achievements, award, countPause } from './achievements';
 import { setMuted, unlockAudio } from './audio';
-import './shrink'; // For scripts, until the upgrades call it.
 import { defense, runText, strollers } from './defense';
 import { clock, describe, type ModeName, reportTime, track } from './diagnostics';
 import { olympics } from './olympics';
@@ -127,7 +126,7 @@ function silence(m: boolean) {
 }
 showMuted();
 mute.addEventListener('click', () => silence(!muted()));
-optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart });
+optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart, busy: () => playing && !defense.between!() });
 
 /* ---------- Input ---------- */
 // Browsers only allow sound after a gesture, whatever it lands on.

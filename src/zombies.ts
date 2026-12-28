@@ -208,6 +208,13 @@ const GEAR: { kind: ZombieKind; looks?: number[]; on: 'head' | 'torso' | 'hand';
     ...[0xd01830, 0x2f7fd0, 0x5dff9b].map((color, i) => part(new THREE.BoxGeometry(0.13, 0.12, 0.05), color, -0.5 + i * 0.15, 3.3, 0.42)),
   ]) },
 ];
+/** What those who take one more hit wear until that hit: a white hard hat with a red band, so nobody takes it for that of a boss. */
+const TOUGH = mergeGeometries([
+  ...hardHat(0xffffff, 0xe8262f),
+  part(new THREE.CylinderGeometry(0.775, 0.785, 0.13, 26, 1, true), 0xe8262f, 0, 1.08, -0.05),
+]);
+/** The same for a saboteur, small, on top of the traffic cone. */
+const TOUGH_ON_CONE = TOUGH.clone().scale(0.6, 0.6, 0.6).translate(0, 1.75, 0);
 /** What the plain ones have on or in their heads; each wears one of these. */
 const EXTRAS = [
   // Face mask torn from one ear.
@@ -306,6 +313,8 @@ export class Zombie {
   hp: number;
   /** Full health. */
   readonly most: number;
+  /** Has the hard hat that takes its first hit; see `tough` in NODES. */
+  get hatted() { return this.kind !== 'boss' && this.hp > KINDS[this.kind].hp; }
   /** Seconds left of being slowed by cold. */
   chill = 0;
   /** Seconds left of standing still, after an EMO. */
@@ -631,7 +640,8 @@ export class Zombies {
       const has = (z: Zombie) => z.face === i;
       return [{ has, on: 'head', plain: true, batch: makeBatch(this.root, eyes, dyedLit, CAP, false) }, { has, on: 'head', plain: false, batch: makeBatch(this.root, lids, dyedToon, CAP, true, false) }];
     }),
-    ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i, on: 'head', plain: false, batch: makeBatch(this.root, geo, dyedToon, CAP, true, false) })),
+    ...EXTRAS.map((geo, i) => ({ has: (z: Zombie) => z.kind === 'walker' && z.extra === i && !z.hatted, on: 'head', plain: false, batch: makeBatch(this.root, geo, dyedToon, CAP, true, false) })),
+    ...[TOUGH, TOUGH_ON_CONE].map((geo, i) => ({ has: (z: Zombie) => z.hatted && (z.kind === 'saboteur') === !!i, on: 'head', plain: true, batch: makeBatch(this.root, geo, dyedToon, CAP, true) })),
     ...GEAR.map(({ kind, looks, on, geo, glows }) => ({ has: (z: Zombie) => z.kind === kind && (!looks || looks.includes(z.look)), on, plain: true, batch: makeBatch(this.root, geo, glows ? dyedLit : dyedToon, kind === 'boss' ? 4 : CAP, !glows) })),
   ];
   private halos: THREE.InstancedMesh;
@@ -648,7 +658,7 @@ export class Zombies {
     this.root.add(this.halos);
   }
 
-  /** Returns null when the floor is full; try again later. tough: the chance that it takes one more hit; see NODES. */
+  /** Returns null when the floor is full; try again later. tough: the chance that it takes one more hit, and wears a hard hat; see NODES. */
   spawn(speed: number, kind: ZombieKind, at?: THREE.Vector3, way: Way | null = null, tough = 0) {
     if (this.walking.length >= CAP - MAX_BODIES) return null;
     const z = new Zombie(speed, kind, KINDS[kind].hp + (tough && Math.random() < tough ? 1 : 0), way);

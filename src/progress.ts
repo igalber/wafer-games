@@ -222,6 +222,8 @@ export const progress = {
     save();
     return true;
   },
+  /** What something costs on this node; `gb` is what it costs on the first one. */
+  price: (gb: number) => price(gb, node),
   /** How many of these can be owned by now. */
   quota: (id: StockId) => STOCK[id].most[progress.level(STOCK[id].quota)],
   /** How many there are at the start of a run: the free one and what was bought. With all upgrades the storeroom is full. */
