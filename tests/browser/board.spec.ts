@@ -1053,6 +1053,8 @@ test('a night keeps the node on which it was played, also when the player joins 
   await page.click('#scores-close');
   await page.click('#resume');
   await page.click('#night-run');
+  // One is bonked before the clock is moved on, as a night without any does not count.
+  await expect.poll(async () => { await play(page, 'game', '#over', 1); return (await state(page)).kills; }, { intervals: [0] }).toBeGreaterThan(0);
   await page.evaluate(() => { (window as any).game.lasted = 100; });
   await play(page, 'game', '#over', 900);
   await expect.poll(() => sent.at(-1)!.body.result?.node).toBe(0);
