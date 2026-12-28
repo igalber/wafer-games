@@ -4,7 +4,7 @@ import { type Series, drawChart, drawGrid, forget } from './charts';
 import { STATS_KEY } from './diagnostics';
 import { abilitiesOf, change, clockOf, daysOf, ENOUGH, feltOf, insights, loadOf, LOADS, loadsOf, percent, type Row, type Stats, wavesOf, WEEKDAYS, weekOf } from './insights';
 import { nodes } from './progress';
-import { clockText } from './world';
+import { type BoardMode, BOARDS, clockText } from './world';
 
 /* The owner's page with the play statistics, at /stats. The numbers come from functions/api/diagnostics.ts, which asks for the key.
    Texts from there may have been sent by anyone, so they only ever go into textContent. */
@@ -193,35 +193,63 @@ function draw(s: Stats, period: number) {
   );
 }
 
-/** The players on the World board, each with a button to hide it. */
+/** A result on the World board; see `RESULTS` in functions/api/moderate.ts. */
+interface Result { mode: BoardMode; value: number; wave: number; ever: number; week: number; unproven: number; invalid: number }
+const VALUE: Record<BoardMode, (n: number) => string> = { defense: whole, night: clockText, olympics: (n) => `${n.toFixed(1)} m` };
+const onlyOld = $('world-old') as HTMLInputElement;
+/** Shows only the players with a result from before the tickets, if that is chosen. */
+function filterWorld() {
+  for (const tr of $('world').querySelectorAll('tr')) tr.hidden = onlyOld.checked && !tr.dataset.old;
+}
+onlyOld.addEventListener('change', filterWorld);
+
+/** The players on the World board, each with a button to hide it, and one for each result to strike it out. */
 async function loadWorld(saved: string) {
   const headers = { Authorization: `Bearer ${saved}` }, say = (text: string) => { $('world-message').textContent = text; };
-  const answer = await fetch('api/moderate', { headers });
-  if (!answer.ok) throw new Error(`The World board answered ${answer.status}.`);
-  const { players } = await answer.json() as { players: Row[] };
-  $('world').hidden = false;
-  $('world').querySelector('table')!.replaceChildren(...players.map((p) => {
-    const tr = element('tr'), cell = element('td'), button = element('button', p.hidden ? 'Show' : 'Hide') as HTMLButtonElement;
-    tr.className = p.hidden ? 'off' : '';
-    button.setAttribute('aria-label', `${button.textContent} ${p.name}`);
+  /** A button that tells the server `what`, and says `done` once the new list is there. */
+  const act = (text: string, label: string, what: object, done: string) => {
+    const button = element('button', text) as HTMLButtonElement;
+    button.setAttribute('aria-label', label);
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
-        const done = await fetch('api/moderate', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, hidden: !p.hidden }) });
-        if (!done.ok) throw new Error();
-        say(`${p.name} is ${p.hidden ? 'shown again' : 'hidden'}.`);
+        const answer = await fetch('api/moderate', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(what) });
+        if (!answer.ok) throw new Error();
+        say(done);
         await loadWorld(saved);
       } catch {
         say('That did not work. Please try again.');
         button.disabled = false;
       }
     });
-    cell.append(button);
+    return button;
+  };
+  const resultOf = (p: Row, { mode, value, wave, ever, unproven, invalid }: Result) => {
+    const div = element('div'), text = VALUE[mode](value);
+    div.className = invalid ? 'out' : '';
+    div.append(element('span', text), act(invalid ? 'Restore' : 'Invalidate', `${invalid ? 'Restore' : 'Invalidate'} ${text} of ${p.name}`, { id: p.id, mode, value, wave, invalid: !invalid }, `${text} of ${p.name} is ${invalid ? 'on the board again' : 'off the board'}.`),
+      ...[...(ever ? [] : ['This week']), ...(unproven ? ['Before tickets'] : []), ...(invalid ? ['Invalid'] : [])].map((mark) => element('small', mark)));
+    return div;
+  };
+  const answer = await fetch('api/moderate', { headers });
+  if (!answer.ok) throw new Error(`The World board answered ${answer.status}.`);
+  const { players } = await answer.json() as { players: Row[] };
+  $('world').hidden = false;
+  $('world').querySelector('table')!.replaceChildren(...players.map((p) => {
+    const tr = element('tr'), cell = element('td'), results: Result[] = p.results, action = p.hidden ? 'Show' : 'Hide';
+    tr.className = p.hidden ? 'off' : '';
+    if (results.some((r) => r.unproven)) tr.dataset.old = 'yes';
+    cell.append(act(action, `${action} ${p.name}`, { id: p.id, hidden: !p.hidden }, `${p.name} is ${p.hidden ? 'shown again' : 'hidden'}.`));
     const who = element('th', `${p.name}${p.country ? ` (${p.country})` : ''}`);
     who.append(...(p.doubts ?? []).map((why: string) => element('small', why)));
-    tr.append(who, element('td', p.score === null ? '–' : whole(p.score)), element('td', typeof p.nights === 'number' ? clockText(p.nights) : '–'), element('td', p.metres === null ? '–' : `${Number(p.metres).toFixed(1)} m`), cell);
+    tr.append(who, ...BOARDS.map((mode) => {
+      const mine = results.filter((r) => r.mode === mode), td = element('td', mine.length ? '' : '–');
+      td.append(...mine.map((r) => resultOf(p, r)));
+      return td;
+    }), cell);
     return tr;
   }));
+  filterWorld();
 }
 /** How much of the room for events is taken, and whether these are the numbers of an earlier look; see upkeep.ts and diagnostics.ts in functions/. */
 function storageOf({ storage, before }: Stats) {
