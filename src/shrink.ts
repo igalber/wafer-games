@@ -2,14 +2,15 @@ import { sfx } from './audio';
 
 /* The move to the next technology node: one shot, drawn on a canvas over the whole page. An endless plane of transistors, which get smaller and denser while the number counts down, then confetti. A tap or Escape skips it. It runs on its own clock, as the game's tweens are cancelled by `reset`. */
 
-// Names and colours of the nodes, by their index. To be taken from `NODES` in balance.ts; the sky colours are those of `#tree` in style.css.
+// `far` is what the floor and everything on it average to from afar. Names and colours of the nodes, by their index. To be taken from `NODES` in balance.ts; the sky colours are those of `#tree` in style.css.
 const LOOK = [
-  { nm: 28, sky: ['#2b77cf', '#2568ba'], floor: '#1d549b' },
-  { nm: 14, sky: ['#7a4fc9', '#6b42b5'], floor: '#553294' },
+  { nm: 28, sky: ['#2b77cf', '#2568ba'], floor: '#1d549b', far: '#7f8378' },
+  { nm: 14, sky: ['#7a4fc9', '#6b42b5'], floor: '#553294', far: '#8a7c77' },
 ];
 type Look = typeof LOOK[number];
 
 const INK = '#10161c', YELLOW = '#ffc93a';
+const SHOUT = "Bangers, 'Arial Black', sans-serif", PLAIN = 'Rubik, sans-serif';
 /** Seconds: the shrinking, the new colour, confetti with the last number, the fade, the end. */
 const SHRUNK = 3.8, SPREAD = 2.7, PARTY = 3.7, FADE = 5.4, END = 6;
 /** With reduced motion: a short fade to the new colour and number. */
@@ -96,11 +97,47 @@ function show(from: number, to: number) {
     next = sky(b, width, height, ratio, cy);
   }
 
-  function ground(look: Look, rays: HTMLCanvasElement) {
+  /**
+   * The floor, and on it the pattern beyond the last rows of blocks: its columns run on to the horizon, where they melt into what they average to.
+   * `p` is the spacing, and `edge` how far below the horizon the farthest rows are.
+   */
+  function ground(look: Look, rays: HTMLCanvasElement, p = 0, edge = 0) {
     c.drawImage(rays, 0, 0, width, height);
     if (calm) return;
     c.fillStyle = look.floor;
     c.fillRect(0, horizon, width, height - horizon);
+    // Down to where the rows of blocks cover everything.
+    const low = edge * 1.6, pitch = (p * edge) / EYE, mid = width / 2;
+    // Enough of them to reach the sides of the screen well up toward the horizon, where the haze takes over.
+    const n = Math.ceil(mid / (pitch * 0.45));
+    const down = (colour: string, from: number, to: number) => {
+      const g = c.createLinearGradient(0, horizon + from, 0, horizon + to);
+      g.addColorStop(0, colour);
+      g.addColorStop(1, `${colour}00`);
+      return g;
+    };
+    const columns = (colour: string, spans: number[][]) => {
+      c.fillStyle = down(colour, edge, low);
+      for (let i = -n; i <= n; i++) for (const [x0, x1] of spans) {
+        c.beginPath();
+        c.moveTo(mid, horizon);
+        c.lineTo(mid + (i + x0) * pitch * 1.6, horizon + low);
+        c.lineTo(mid + (i + x1) * pitch * 1.6, horizon + low);
+        c.fill();
+      }
+    };
+    columns(YELLOW, [[-PAD_OUT, -PAD_IN], [PAD_IN, PAD_OUT]]);
+    columns('#e6edf2', [[GATE.x0, GATE.x1]]);
+    // Haze, thickest at the horizon.
+    c.fillStyle = down(look.far, 0, low);
+    c.fillRect(0, horizon, width, low);
+    // The gaps between the rows out there, closer and fainter toward the horizon.
+    c.fillStyle = look.floor;
+    for (let y = edge; y > 4; y *= 0.84) {
+      c.globalAlpha = 0.45 * clamp(y / edge);
+      c.fillRect(0, horizon + y, width, Math.max(1, y * 0.035));
+    }
+    c.globalAlpha = 1;
   }
 
   /** The faces of one kind of block in a row, gathered by colour: they do not overlap, so each colour is one path. */
@@ -138,8 +175,8 @@ function show(from: number, to: number) {
     });
   }
 
-  function plane(p: number) {
-    const far = Math.sqrt((F * EYE * p) / THIN), last = Math.floor(far / p);
+  function plane(p: number, far: number) {
+    const last = Math.floor(far / p);
     c.lineJoin = 'round';
     c.strokeStyle = INK;
     for (let j = last; j >= 0; j--) {
@@ -171,15 +208,24 @@ function show(from: number, to: number) {
     c.translate(width / 2, y);
     c.rotate(-0.035);
     c.scale(scale, scale);
-    c.font = `${size}px Bangers, 'Arial Black', sans-serif`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
+    c.textAlign = 'left';
     c.lineJoin = 'round';
     c.lineWidth = size * 0.17;
     c.strokeStyle = INK;
-    c.strokeText(`${nm} nm`, 0, 0);
     c.fillStyle = YELLOW;
-    c.fillText(`${nm} nm`, 0, 0);
+    // Bangers has only capitals, so the unit is in Rubik, as `write` puts it in titles.
+    const parts = [[`${nm} `, `${size}px ${SHOUT}`], ['nm', `700 ${size * 0.84}px ${PLAIN}`]];
+    const widths = parts.map(([text, font]) => {
+      c.font = font;
+      return c.measureText(text).width;
+    });
+    let x = -(widths[0] + widths[1]) / 2;
+    parts.forEach(([text, font], i) => {
+      c.font = font;
+      c.strokeText(text, x, size * 0.34);
+      c.fillText(text, x, size * 0.34);
+      x += widths[i];
+    });
     c.restore();
   }
 
@@ -220,7 +266,8 @@ function show(from: number, to: number) {
     }
     canvas.style.opacity = String(Math.min(clamp(t / 0.25), clamp((END - t) / (END - FADE))));
     const k = smooth(t / SHRUNK), p = WIDE * (DENSE / WIDE) ** k;
-    ground(a, old);
+    const far = Math.sqrt((F * EYE * p) / THIN), edge = (s * F * EYE) / far;
+    ground(a, old, p, edge);
     // The new colour, a circle that grows from the middle of the horizon.
     const spread = smooth((t - SPREAD) / (SHRUNK - SPREAD));
     if (spread > 0) {
@@ -229,7 +276,7 @@ function show(from: number, to: number) {
       c.beginPath();
       c.arc(width / 2, horizon, r, 0, Math.PI * 2);
       c.clip();
-      ground(b, next);
+      ground(b, next, p, edge);
       c.restore();
       if (spread < 1) {
         c.beginPath();
@@ -239,7 +286,7 @@ function show(from: number, to: number) {
         c.stroke();
       }
     }
-    plane(p);
+    plane(p, far);
     const size = Math.min(horizon * 0.62, width * 0.25);
     // It pops: past its size, and back to a little more than before.
     const u = t - PARTY, pop = u < 0 ? 1 : 1 + 0.25 * clamp(u / 0.12) + 0.35 * Math.sin(Math.PI * clamp(u / 0.45));

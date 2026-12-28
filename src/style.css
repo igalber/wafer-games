@@ -358,7 +358,8 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
 @keyframes beckon { 0%, 100% { scale: 1; box-shadow: 4px 4px 0 var(--ink), 0 0 0 0 #fff; } 50% { scale: 1.04; box-shadow: 4px 4px 0 var(--ink), 0 0 0 7px #fff; } }
 @media (prefers-reduced-motion: reduce) { button.shrink-ready { animation: none; box-shadow: 4px 4px 0 var(--ink), 0 0 0 5px #fff; } }
 /* Narrow screens have no room for it beside the other buttons. */
-@media (max-width: 480px) { #go:has(.shrink-ready) { flex-wrap: wrap; & .shrink-ready { flex-basis: 100%; } } }
+/* The margin keeps the pulse and its ring on the screen. */
+@media (max-width: 480px) { #go:has(.shrink-ready) { flex-wrap: wrap; & .shrink-ready { flex-basis: calc(100% - 20px); margin: 0 10px; } } }
 /* The move to the next node, over the whole page. */
 #shrink { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; outline: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
   &::backdrop { background: none; }
@@ -452,7 +453,7 @@ button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink);
   #shelf #stock-list input::-webkit-slider-thumb { margin-top: -7px; border-width: 3px; }
 }
 /* See formula.ts. */
-b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
+:is(b, .shrink-ready) .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 .formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
 .pin { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
 .pin.cog { background: var(--yellow); color: var(--ink); }

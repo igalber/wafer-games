@@ -44,6 +44,33 @@ test('a tap or Escape skips the move, without opening the menu', async ({ page }
   await expect(page.locator('#menu')).toBeVisible();
 });
 
+test('the highlighted button keeps the unit small, and pulses within a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.click('#play-defense');
+  const found = await page.evaluate(async () => {
+    const at = '/src/formula.ts';
+    const { write } = await import(/* @vite-ignore */ at);
+    document.querySelector<HTMLElement>('#tree')!.hidden = false;
+    const button = document.createElement('button');
+    button.className = 'primary shrink-ready';
+    document.querySelector('#go')!.prepend(write(button, 'Move to 14 nm'));
+    // At the largest moment of the pulse, with the ring around it.
+    const [beckon] = button.getAnimations();
+    beckon.pause();
+    beckon.currentTime = Number(beckon.effect!.getTiming().duration) / 2;
+    const box = button.getBoundingClientRect(), style = getComputedStyle(button);
+    const ring = Math.max(...[...style.boxShadow.matchAll(/0px 0px 0px ([\d.]+)px/g)].map((m) => Number(m[1]))) * Number(style.scale);
+    const unit = button.querySelector('.formula')!;
+    return { left: box.left - ring, right: box.right + ring, ring, font: getComputedStyle(unit).fontFamily, unit: unit.textContent };
+  });
+  expect(found.unit).toBe('14 nm');
+  expect(found.font).toContain('Rubik');
+  expect(found.ring).toBeGreaterThan(5);
+  expect(found.left).toBeGreaterThanOrEqual(0);
+  expect(found.right).toBeLessThanOrEqual(390);
+});
+
 test('with reduced motion the move is a short fade', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);
