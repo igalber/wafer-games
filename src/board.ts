@@ -1,7 +1,7 @@
 import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
 import { flagOf } from './countries';
-import { newKey } from './save';
+import { newKey, nodeAndCount } from './save';
 import { progress } from './progress';
 import { scores } from './scores';
 import { boardChosen, change, refreshSettings, settings } from './settings';
@@ -191,7 +191,7 @@ async function handIn() {
     const { runs, nights, throws } = scores.rows, { key } = own(), { sent } = told();
     const all: Record<BoardMode, Dated[]> = {
       defense: runs.map(([at, score, wave, kills]) => ({ at, entry: [score, wave, kills] })),
-      night: (nights ?? []).map(([at, ...entry]) => ({ at, entry })),
+      night: (nights ?? []).map(([at, seconds, kills]) => ({ at, entry: [seconds, nodeAndCount('night', kills).count] })),
       olympics: throws.map(([at, metres]) => ({ at, entry: [metres] })),
     };
     for (const mode of BOARDS) {

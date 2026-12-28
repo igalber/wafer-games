@@ -1,7 +1,7 @@
 import { achievements, award, element } from './achievements';
-import { NIGHT } from './balance';
-import { gb, progress } from './progress';
-import { byNight, type MarkRow, type NightRow, type RunRow, type Save, TOP } from './save';
+import { NIGHT, NODES, SHRINK_FROM } from './balance';
+import { gb, nodes, nodesKnown, progress } from './progress';
+import { byNight, type MarkRow, nodeAndCount, type NightRow, type RunRow, type Save, TOP, withNode } from './save';
 import { settings } from './settings';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
@@ -11,7 +11,7 @@ import { clockText } from './world';
 
 const KEY = SAVED.scores.name, NIGHTS = SAVED.nights.name;
 
-/** at: when it was, in ms since 1970, and different for each; 0 for a best that was reached before there was a list. upgrades: how many nodes were unlocked. */
+/** at: when it was, in ms since 1970, and different for each; 0 for a best that was reached before there was a list. upgrades: how many nodes were unlocked, with the technology node; see `withNode`. */
 export type Run = { at: number; score: number; wave: number; kills: number; ram: number; upgrades: number };
 type Mark = { at: number; value: number };
 
@@ -66,17 +66,18 @@ const now = () => (last = Math.max(Date.now(), last + 1));
 
 /** Nothing is added while cheating. */
 export const scores = {
-  addRun(run: Omit<Run, 'at'>) {
+  /** node: the one on which the run began. */
+  addRun({ node, ...run }: Omit<Run, 'at'> & { node: number }) {
     if (progress.cheating) return;
     load();
-    runs.push({ at: now(), ...run });
+    runs.push({ at: now(), ...run, upgrades: withNode('run', node, run.upgrades) });
     save();
     progress.reach(run.wave);
   },
-  addNight(seconds: number, kills: number) {
+  addNight(seconds: number, kills: number, node: number) {
     if (seconds <= 0 || progress.cheating) return;
     loadNights();
-    nights = [...nights, [now(), seconds, kills] as NightRow].sort(byNight).slice(0, TOP);
+    nights = [...nights, [now(), seconds, withNode('night', node, kills)] as NightRow].sort(byNight).slice(0, TOP);
     saveNights();
   },
   /** Seconds of the longest one. */
@@ -120,6 +121,7 @@ export const scores = {
     addEarlier();
     save();
     openNight();
+    breakThrough();
     progress.reachBefore(scores.deepest);
   },
 };
@@ -127,6 +129,11 @@ export const scores = {
 /** Whoever has got past the first boss before there was an achievement for it, or on a device with a version that does not know it, gets it now. */
 const openNight = () => { if (scores.deepest > NIGHT.opens) award('owner', true); };
 openNight();
+/** The list says of each run how many upgrades there were, so this counts for runs from before the achievement too. */
+const breakThrough = () => {
+  if (runs.some((r) => r.wave > SHRINK_FROM && nodeAndCount('run', r.upgrades).count < nodes.length)) award('breakthrough', true);
+};
+breakThrough();
 progress.reachBefore(scores.deepest);
 /** Whether the Night Shift can be chosen. */
 export const nightOpen = () => progress.unlocked || settings.night || achievements.earned.includes('owner');
@@ -136,7 +143,16 @@ export const nightOpen = () => progress.unlocked || settings.night || achievemen
 const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }), clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 const day = (at: number) => (at ? when.format(at) : 'Earlier');
 
-function table(label: string, head: string[], rows: string[][]) {
+/** The technology node of a result, in the colour of its upgrades; nothing for players who do not know of nodes yet, or of a node that only a later version knows. */
+function chip(node: number) {
+  if (!nodesKnown() || !NODES[node]) return [];
+  const c = element('span', NODES[node].name, 'node');
+  c.dataset.node = String(node);
+  return [c];
+}
+type Cell = string | (string | Node)[];
+
+function table(label: string, head: string[], rows: Cell[][]) {
   const t = element('table'), top = element('tr'), body = element('tbody'), thead = element('thead');
   t.setAttribute('aria-label', label);
   for (const text of head) {
@@ -147,20 +163,38 @@ function table(label: string, head: string[], rows: string[][]) {
   thead.append(top);
   body.append(...rows.map((cells) => {
     const tr = element('tr');
-    tr.append(...cells.map((c) => element('td', c)));
+    tr.append(...cells.map((c) => {
+      const td = element('td');
+      td.append(...(Array.isArray(c) ? c : [c]));
+      return td;
+    }));
     return tr;
   }));
   t.append(thead, body);
   return t;
 }
-function section(title: string, head: string[], rows: string[][], empty: string) {
+function section(title: string, head: string[], rows: Cell[][], empty: string) {
   return [element('h2', title), rows.length ? table(title, ['#', ...head], rows.map((r, i) => [String(i + 1), ...r])) : element('p', empty)];
+}
+const runNode = (r: Run) => nodeAndCount('run', r.upgrades).node;
+/** A score counts more on a later node, so the best of each is listed, once there is more than the first. */
+function bestPerNode() {
+  if (!nodesKnown() || !runs.some((r) => runNode(r))) return [];
+  const rows = NODES.flatMap((_, node) => {
+    const best = runs.filter((r) => runNode(r) === node && r.score > 0).sort((a, b) => b.score - a.score)[0];
+    return best ? [[chip(node), String(best.score), best.wave ? String(best.wave) : '–']] : [];
+  });
+  return [element('h2', 'Best on each node'), table('Best on each node', ['Node', 'Score', 'Wave'], rows)];
 }
 function drawBest() {
   const best = runs.filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP);
   $('scores-best').replaceChildren(
-    ...section('Zombie attack', ['Score', 'Wave', 'Date'], best.map((r) => [String(r.score), r.wave ? String(r.wave) : '–', day(r.at)]), 'No finished run yet.'),
-    ...(nights.length || nightOpen() ? section('Night Shift', ['Time', 'Bonked', 'Date'], nights.map(([at, seconds, kills]) => [clockText(seconds), String(kills), day(at)]), 'No finished Night Shift yet.') : []),
+    ...section('Zombie attack', ['Score', 'Wave', 'Date'], best.map((r) => [[...chip(runNode(r)), String(r.score)], r.wave ? String(r.wave) : '–', day(r.at)]), 'No finished run yet.'),
+    ...bestPerNode(),
+    ...(nights.length || nightOpen() ? section('Night Shift', ['Time', 'Bonked', 'Date'], nights.map(([at, seconds, packed]) => {
+      const { node, count } = nodeAndCount('night', packed);
+      return [[...chip(node), clockText(seconds)], String(count), day(at)];
+    }), 'No finished Night Shift yet.') : []),
     ...section('Olympics', ['Distance', 'Date'], throws.map((m) => [`${m.value.toFixed(1)} m`, day(m.at)]), 'No throw yet.'),
     ...section('Practice', ['Hits in a row', 'Date'], streaks.map((m) => [String(m.value), day(m.at)]), 'No streak yet.'),
   );
@@ -170,7 +204,7 @@ function drawRuns() {
   $('scores-runs').replaceChildren(...(finished.length ? [
     element('p', `${finished.length} finished ${finished.length === 1 ? 'run' : 'runs'}, newest first`),
     table('Finished zombie runs', ['Date', 'Wave', 'Bonked', 'RAM', 'Score'], finished.map((r) => [`${when.format(r.at)}\n${clock.format(r.at)}`, // Two lines on phones; elsewhere the line break shows as a space.
-      String(r.wave), String(r.kills), gb(r.ram), String(r.score)])),
+      String(r.wave), String(r.kills), gb(r.ram), [...chip(runNode(r)), String(r.score)]])),
   ] : [element('p', 'No finished run yet. A run is finished when a zombie reaches the robot.')]));
 }
 

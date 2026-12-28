@@ -225,6 +225,11 @@ button { color: inherit; font: inherit; cursor: pointer; }
 #scores-world td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
 #scores-world td:last-child { font-weight: 700; color: #b8121c; }
 #scores-world .me td { background: var(--yellow); }
+/* The technology node of a result, in the colour of its upgrades; see `#tree`. */
+.node { display: inline-block; margin-right: 6px; padding: 2px 5px; border-radius: 4px; background: #2b77cf; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.node[data-node='1'] { background: #7a4fc9; }
+/* On phones above the result, to leave the names their room. */
+@media (max-width: 480px) { #scores .node { display: block; width: fit-content; margin: 0 0 3px auto; } }
 #world-out { padding-bottom: 18px; border-bottom: 4px solid var(--ink); }
 #world-in { margin-top: 18px; border-top: 4px solid var(--ink); }
 #scores #world-status { font-weight: 700; }

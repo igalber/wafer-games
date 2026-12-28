@@ -334,6 +334,9 @@ function show(from: number, to: number) {
 let held: number | null = null;
 let running: Promise<void> | null = null;
 
+/** The move that is on screen, if one is; resolves when it is gone. */
+export const shrinking = () => running;
+
 /** Shows the move from one node to another, by their indexes. Resolves when it is over or skipped. */
 export function playShrink(from: number, to: number): Promise<void> {
   running ??= show(from, to).finally(() => { running = null; });

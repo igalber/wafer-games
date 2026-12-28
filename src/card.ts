@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NODES } from './balance';
 import { renderer, scene, tools } from './stage';
 import { plainLot } from './wafer';
 
@@ -6,6 +7,8 @@ import { plainLot } from './wafer';
 
 export type Result = {
   mode: string;
+  /** The technology node that was played on; missing where nothing is said of nodes. */
+  node?: number;
   /** What the big number is. */
   label: string;
   value: string;
@@ -22,6 +25,8 @@ export type Result = {
 const SIZE = 1080;
 const MARGIN = 64;
 const INK = '#10161c', YELLOW = '#ffc93a', RED = '#e8262f';
+/** Of the technology nodes, as `.node` in style.css. */
+const NODE_COLORS = ['#2b77cf', '#7a4fc9'];
 /** As in `style.css`: one to shout, and one to be read. */
 const SHOUT = "400 1px Bangers, 'Arial Black', sans-serif", READ = '500 1px Rubik, Roboto, sans-serif', BOLD = '700 1px Rubik, Roboto, sans-serif';
 
@@ -83,7 +88,21 @@ export async function drawCard(r: Result, address: string): Promise<Blob | null>
     return Math.min(wide, most);
   };
   write('Wafer Games', MARGIN, 136, 104, '#fff', { font: SHOUT, ink: 22, shadow: 9 });
-  write(r.mode, MARGIN, 198, 46, YELLOW, { font: SHOUT, ink: 12 });
+  const mode = write(r.mode, MARGIN, 198, 46, YELLOW, { font: SHOUT, ink: 12 });
+  if (r.node !== undefined && NODES[r.node]) {
+    // In the font to be read, as the other has only capitals.
+    const name = NODES[r.node].name, x = MARGIN + mode + 24;
+    g.font = BOLD.replace('1px', '34px');
+    const w = g.measureText(name).width + 28;
+    g.fillStyle = NODE_COLORS[r.node];
+    g.strokeStyle = INK;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(x, 160, w, 48, 8);
+    g.stroke();
+    g.fill();
+    write(name, x + 14, 196, 34, '#fff', { font: BOLD });
+  }
 
   const wide = write(r.label, MARGIN, 610, 42, '#fff', { font: BOLD, ink: 10 });
   if (r.record) {

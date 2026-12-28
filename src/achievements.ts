@@ -1,8 +1,9 @@
 import { sfx } from './audio';
-import { AT, type Badge, type BadgeId, BADGES } from './badges';
+import { AT, type Badge, type BadgeId, BADGES, NODE_GROUP } from './badges';
 import { dismissible } from './dismiss';
-import { gb, nodes, type Others, progress, share } from './progress';
+import { gb, nodes, nodesKnown, type Others, progress, share } from './progress';
 import { openNight } from './settings';
+import { shrinking } from './shrink';
 import { $ } from './dom';
 import { keep, look, readNumber, SAVED } from './storage';
 
@@ -68,6 +69,13 @@ export function checkProgress(quiet = false) {
   if (progress.has('curtain') && progress.has('bar') && progress.has('mat')) award('sil3', quiet);
   if (progress.bought.length === nodes.length) award('full-tree', quiet);
   if (progress.lifetime >= AT.ram) award('ram', quiet);
+  if (progress.node) award('n14', quiet);
+}
+/** To be called when the player has moved to another node, `to`, or gone back to the first one. */
+export function moved(to: number) {
+  if (to) award('n14');
+  // Only for those who have been to a later node.
+  else if (achievements.earned.includes('n14')) award('respin');
 }
 
 /** Pauses in the current run of Zombie attack. */
@@ -97,6 +105,12 @@ function disc(icon: string) {
 /** Those to announce, one after another; the first is on screen. */
 const waiting: Badge[] = [];
 function toast() {
+  // The move to another node covers the page: it is announced when that is over.
+  const move = shrinking();
+  if (move) {
+    void move.then(toast);
+    return;
+  }
   const { title, how, icon } = waiting[0];
   const box = element('div', '', 'toast done'), text = element('div');
   text.append(element('span', 'Achievement unlocked'), element('b', title), element('p', how));
@@ -137,7 +151,7 @@ function item(b: (typeof BADGES)[number]) {
   li.setAttribute('aria-label', `${got ? 'Earned' : 'Not earned'}: ${secret ? 'hidden achievement' : `${b.title}. ${b.how}`}`);
   return li;
 }
-const listed = () => BADGES.filter((b) => !('past' in b) || done.has(b.id));
+const listed = () => BADGES.filter((b) => done.has(b.id) || (!('past' in b) && (b.group !== NODE_GROUP || nodesKnown())));
 export const achievements = {
   get earned() { load(); return [...done]; },
   get bonks() { load(); return bonks; },
@@ -152,9 +166,9 @@ export const achievements = {
     load();
     $('badges-locked').hidden = !progress.cheating;
     $('badge-list').replaceChildren(...[...new Set(BADGES.map((b) => b.group))].flatMap((group) => {
-      const list = element('ul');
-      list.append(...listed().filter((b) => b.group === group).map(item));
-      return [element('h2', group), list];
+      const list = element('ul'), of = listed().filter((b) => b.group === group);
+      list.append(...of.map(item));
+      return of.length ? [element('h2', group), list] : [];
     }));
     dialog.showModal();
     dialog.scrollTop = 0;
