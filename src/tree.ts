@@ -1,9 +1,10 @@
 import { checkProgress } from './achievements';
 import { sfx } from './audio';
-import { TRACKS, type TrackId, WEB, type WebNode } from './balance';
+import { NODES, SHRINK_FROM, TRACKS, type TrackId, WEB, type WebNode } from './balance';
 import { write } from './formula';
 import { ICONS } from './icons';
-import { gb, nodes, progress } from './progress';
+import { drawMove } from './move';
+import { gb, nodes, nodesKnown, progress } from './progress';
 import { storeroom } from './storeroom';
 import { $ } from './dom';
 
@@ -81,9 +82,19 @@ function levelOf(n: WebNode) {
   if (!progress.owns(n)) return progress.level(n.track) + 1;
   return nodes.filter((o) => o.track === n.track && progress.owns(o)).indexOf(n) + 1;
 }
+/** The technology node and the way to the next one. Nobody is told of nodes before `nodesKnown`. */
+function drawNode() {
+  const next = NODES[progress.node + 1], known = nodesKnown();
+  panel.dataset.node = String(progress.node);
+  $('tree-node').hidden = !known;
+  $('node-name').textContent = known ? NODES[progress.node].name : '';
+  $('node-next').textContent = !known || !next || progress.cheating ? '' : progress.shrinkable ? `Ready for ${next.name}` : `Clear wave ${SHRINK_FROM} to move to ${next.name}`;
+  drawMove($('shrink-open'));
+}
 const nameOf = (n: WebNode) => TRACKS[n.track].titles?.[levelOf(n) - 1] ?? TRACKS[n.track].name + ROMAN[levelOf(n)];
 
 function draw() {
+  drawNode();
   $('tree-ram').textContent = gb(progress.ram);
   $('tree-count').textContent = progress.unlocked ? 'Cheating: all unlocked' : `${progress.count} of ${nodes.length} unlocked`;
   for (const [n, { button, price, line }] of views) {
@@ -95,8 +106,8 @@ function draw() {
     button.dataset.state = owned ? 'owned' : progress.canBuy(n) ? 'ready' : 'dear';
     button.classList.toggle('feature', FEATURES.has(n.track) && levelOf(n) === 1);
     button.setAttribute('aria-pressed', String(n === chosen));
-    button.setAttribute('aria-label', `${nameOf(n)}, ${owned ? 'unlocked' : gb(n.price)}`);
-    price.textContent = owned ? '' : gb(n.price);
+    button.setAttribute('aria-label', `${nameOf(n)}, ${owned ? 'unlocked' : gb(progress.price(n.price))}`);
+    price.textContent = owned ? '' : gb(progress.price(n.price));
   }
   storeroom.offer();
   offer.hidden = !chosen;
@@ -114,7 +125,8 @@ function draw() {
   );
   buy.hidden = owned;
   buy.disabled = !progress.canBuy(chosen);
-  buy.textContent = buy.disabled ? `${gb(chosen.price - progress.ram)} short` : `Unlock for ${gb(chosen.price)}`;
+  const cost = progress.price(chosen.price);
+  buy.textContent = buy.disabled ? `${gb(cost - progress.ram)} short` : `Unlock for ${gb(cost)}`;
 }
 buy.addEventListener('click', () => {
   const n = chosen;

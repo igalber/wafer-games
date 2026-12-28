@@ -729,6 +729,42 @@ test('moving to the next node, and back to the first, goes to the other device w
   for (const device of [page, other]) expect(await node(device)).toEqual({ node: 0, again: false, ram: 0, bought: [], wave: 0, known: false, port: 0 });
 });
 
+test('when one device moves to the next node by its button, the other one shows it, and tells that it will', async ({ page, other }) => {
+  const told = (page: Page) => page.addInitScript(() => { localStorage['wafer-games.night-told'] = '1'; });
+  await told(page);
+  await told(other);
+  await start(page, { ram: 300, owned: ['servo1', 'port1'] });
+  await page.evaluate(() => (window as any).game.progress.reach(31));
+  const link = await createLink(page);
+  await start(other, {});
+  await join(other, link);
+  await other.click('#play-defense');
+  await expect(other.locator('#shrink-open')).toBeVisible();
+  await page.click('#play-defense');
+  await page.click('#shrink-open', { force: true }); // It pulses, and Playwright would wait for it to stand still.
+  await expect(page.locator('#move-synced')).toBeVisible();
+  await page.click('#move-yes');
+  await expect.poll(() => savedRam(link)).toBe(0); // At once, not only when the page is left.
+  await hide(other, true);
+  await hide(other, false);
+  await expect(other.locator('#tree')).toHaveAttribute('data-node', '1');
+  await expect(other.locator('#shrink-open')).toBeHidden();
+  await expect(other.locator('#shrink')).toHaveCount(0); // The show is for whoever pressed the button.
+
+  // And back, from the other one.
+  await other.click('#pause');
+  await other.click('#open-options');
+  await other.click('#back');
+  await expect(other.locator('#back-synced')).toBeVisible();
+  await other.click('#back-yes');
+  await expect(other.locator('#sync-status')).toHaveText('Synced.');
+  await page.keyboard.press('Escape'); // Skips the animation, if it still runs.
+  await expect(page.locator('#shrink')).toHaveCount(0);
+  await hide(page, true);
+  await hide(page, false);
+  await expect.poll(() => node(page)).toMatchObject({ node: 0, again: true, ram: 0 });
+});
+
 test('what a device keeps for the World board stays when the player leaves a node on another one, and goes when the player starts over there', async ({ page, other }) => {
   allowRefusals(page);
   await start(page, { ram: 300, owned: ['servo1', 'port1'] });

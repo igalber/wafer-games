@@ -53,11 +53,11 @@
         <button id="lock" class="weapon" type="button" aria-label="Target lock" hidden><i></i><b>Lock</b></button>
       </div>
       <section id="tree" hidden aria-label="Upgrades">
-        <header><b id="tree-ram" class="ram"></b><span id="tree-count"></span></header>
+        <header><b id="tree-ram" class="ram"></b><span id="tree-count"></span><p id="tree-node" hidden><b id="node-name"></b><span id="node-next"></span></p></header>
         <div id="web"><div id="world"><svg id="links" aria-hidden="true"></svg></div></div>
         <footer>
           <div id="offer"><div id="detail" aria-live="polite"></div><button id="buy" type="button"></button></div>
-          <div id="go"><button id="open-stock" class="secondary" type="button" hidden>Storeroom</button><button id="night-run" class="primary" type="button" title="One endless wave, for as long as you hold out" hidden><span>Night Shift</span></button><button id="run" class="primary" type="button"><span>Enter the fab</span></button></div>
+          <div id="go"><button id="open-stock" class="secondary" type="button" hidden>Storeroom</button><button id="shrink-open" class="secondary" type="button" hidden></button><button id="night-run" class="primary" type="button" title="One endless wave, for as long as you hold out" hidden><span>Night Shift</span></button><button id="run" class="primary" type="button"><span>Enter the fab</span></button></div>
         </footer>
         <aside id="shelf" aria-labelledby="shelf-title" hidden><h2 id="shelf-title">Storeroom</h2></aside>
       </section>
@@ -66,6 +66,7 @@
         <p id="over-text"></p>
         <p id="over-ram" class="ram"></p>
         <p id="over-board" class="board-note" role="status"></p>
+        <button id="over-shrink" class="secondary" type="button" hidden></button>
         <button id="again" class="primary" type="button">Upgrades and next run</button>
         <div id="over-invite" class="invite" hidden><p role="status" tabindex="-1"><b></b> <span></span></p><button class="secondary" type="button">Show the world</button></div>
         <button id="over-share" class="secondary" type="button">Share your result</button>
@@ -145,6 +146,17 @@
       <p>Go fill the storeroom and beat the game again!</p>
       <button id="fresh-close" class="primary" type="button">Clock in</button>
     </dialog>
+    <dialog id="move" class="panel" aria-labelledby="move-title">
+      <h1 id="move-title"></h1>
+      <dl>
+        <dt>Goes, for good</dt><dd>Your RAM, upgrades and storeroom</dd>
+        <dt>Stays</dt><dd>Second load port, achievements, high scores, World board, Night Shift, and your best robot in Olympics and Practice</dd>
+        <dt>Harder</dt><dd>More and faster zombies, some with a hard hat that takes an extra hit, and higher prices. The Night Shift too</dd>
+        <dt>Better</dt><dd>Zombies of the waves score <b id="move-score"></b> times as much</dd>
+      </dl>
+      <p id="move-synced" hidden>This happens on all your synced devices.</p>
+      <div class="halves"><button id="move-no" class="secondary" type="button"></button><button id="move-yes" class="primary" type="button"></button></div>
+    </dialog>
     <dialog id="night-news" class="panel" aria-labelledby="night-news-title">
       <h1 id="night-news-title">The Night Shift is open!</h1>
       <p>You beat the Tool Owner, so there is a second way into Zombie attack: one endless crowd that only gets worse. Hold out for as long as you can.</p>
@@ -211,8 +223,17 @@
         <button id="cheat-off" class="secondary" type="button">Turn cheats off</button>
       </div>
       <div class="option"><label for="send-stats">Play statistics</label><input id="send-stats" type="checkbox" role="switch" aria-describedby="send-stats-about" /><p id="send-stats-about"><span id="send-stats-note">Sends how you play in this browser, to improve the game.</span> <a href="privacy.html" target="_blank">Privacy</a></p></div>
+      <div id="journey" class="option" hidden>
+        <button id="back" class="secondary" type="button"></button>
+        <div id="back-sure" class="halves" role="group" aria-labelledby="back-text" hidden>
+          <p id="back-text">Start the journey again from 28 nm? Your RAM, upgrades and storeroom go, for good. Achievements, high scores, the World board and the Night Shift stay, and Olympics and Practice keep your best robot.<span id="back-synced" hidden> This happens on all your synced devices.</span></p>
+          <button id="back-no" class="secondary" type="button">Stay</button><button id="back-yes" class="secondary" type="button">Start again</button>
+        </div>
+        <p id="back-status" role="status"></p>
+      </div>
       <div class="option">
         <button id="reset" class="secondary" type="button">Reset progress</button>
+        <p id="reset-note" hidden>Also erases achievements and high scores.</p>
         <div id="reset-sure" class="halves" role="group" aria-labelledby="reset-text" hidden>
           <p id="reset-text">Erase your RAM, upgrades, achievements, records and World board results<span id="reset-synced" hidden> on all your synced devices</span>? They cannot be brought back<span> here. Your other devices keep a backup, which you can erase there</span>.</p>
           <button id="reset-no" class="secondary" type="button">Keep them</button><button id="reset-yes" class="secondary danger" type="button">Erase</button>

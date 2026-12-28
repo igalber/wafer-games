@@ -126,7 +126,7 @@ function silence(m: boolean) {
 }
 showMuted();
 mute.addEventListener('click', () => silence(!muted()));
-optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart });
+optionsButton($('open-options'), { heard: () => silence(false), reframe: resize, restart, busy: () => playing && !defense.between!() });
 
 /* ---------- Input ---------- */
 // Browsers only allow sound after a gesture, whatever it lands on.
