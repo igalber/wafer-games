@@ -51,7 +51,7 @@ Entering a nickname joins it, which the options say next to it; a switch below i
 It is in the same database, and needs one more secret in Cloudflare Pages: `TICKET_KEY`, a long random text (`openssl rand -hex 32`), which nobody ever has to type. Without it the board takes no results.
 The server checks names, and refuses results that the game cannot give. When a run begins, it gives the game a signed ticket with the time, and refuses a result without one, or one that came faster than the zombies walk in.
 Players who have not joined get tickets too: the server checks their best results and signs a receipt (`functions/api/receipt.ts`), which the browser keeps, and joining sends. Nothing is stored before that.
-Results from before these receipts are included once, and marked for the owner; `TICKETS_SINCE` in `src/world.ts` is the moment of the release with them.
+Results from before these receipts are included once, and marked for the owner; `TICKETS_SINCE` in `src/world.ts` must not be before the release with them.
 So changing the saved scores in a browser gets nobody on the board. Still, it cannot prove that a result was played: the game runs on the player's device.
 At `/stats`, below the statistics, you can hide a player, or take a single result off the board and put it back. A box shows only those with results from before the tickets. Results that look forged come first there, with the reason: too many points, unusually fast, or farther than scripted players ever got. That is a hint, no proof, and nothing is refused for it. A day takes 700 results. When a player links two devices that are both on the board, their results are put together, 30 times a day at most. What is stored, and for how long, is in `privacy.html`; keep that page true.
 

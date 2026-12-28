@@ -23,9 +23,9 @@ const DAY = 86_400_000;
 /** Weeks start on Monday, 0:00 UTC, for everyone. The number 0 stands for all time. */
 export const weekOf = (at: number) => Math.floor((Math.floor(at / DAY) + 3) / 7);
 
-/** The release from which on every run, night and lot has a ticket, whether the player is on the board or not. SET THIS TO THE MOMENT OF THE RELEASE.
+/** The release from which on every run, night and lot has a ticket, whether the player is on the board or not. A few days late on purpose: each browser hands its old results in once, at its first start after the release, so that being late lets nothing new in, but being early would lose what was played in between.
     Results from before it are taken without one, once for each browser and marked as `unproven`, but only until `OLD_UNTIL`. */
-export const TICKETS_SINCE = Date.parse('2026-12-29T00:00Z');
+export const TICKETS_SINCE = Date.parse('2027-01-02T00:00Z');
 export const OLD_UNTIL = TICKETS_SINCE + 30 * DAY;
 
 /** A result, and when it was begun. */
