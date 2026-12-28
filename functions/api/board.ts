@@ -18,7 +18,7 @@ const MOVES = 30;
 const KEPT = 365;
 
 /** In the Night Shift `wave` is the number of zombies, which decides between two of the same length. */
-const list = (mode: BoardMode) => `SELECT name, country, value, wave, early FROM board JOIN board_players ON id = player
+const list = (mode: BoardMode) => `SELECT name, country, value, wave, early, node FROM board JOIN board_players ON id = player
   WHERE mode = ? AND week = ? AND hidden = 0 AND invalid <> value ORDER BY value DESC, ${mode === 'night' ? 'wave DESC, ' : ''}at LIMIT ${LINES}`;
 /** `?span=all` for all time, otherwise this week. Public, so it gives no ids. */
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
@@ -38,12 +38,12 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
 }
 
 const COLUMNS = 'player, mode, week, value, wave, at, seconds, node, unproven, invalid';
-/** The better one of two results stays, as `beats` in world.ts says; of two that are the same, the one with a ticket.
+/** The better one of two results stays, as `beats` in world.ts says; of two that are the same, the one with a ticket. The node goes along with the result, but does not count.
     What the owner has struck out never comes back, and only a result with a ticket takes its place, whatever it is worth. `invalid` stays as it is. */
 const BETTER = `ON CONFLICT (player, mode, week) DO UPDATE SET value = excluded.value, wave = excluded.wave, at = excluded.at, seconds = excluded.seconds, node = excluded.node, unproven = excluded.unproven
   WHERE excluded.value NOT IN (invalid, excluded.invalid) AND (invalid = 0 OR excluded.unproven = 0) AND (invalid = value OR excluded.value > value
     OR (excluded.value = value AND ((mode = 'night' AND excluded.wave > wave) OR (excluded.wave = wave AND excluded.unproven < unproven))))`;
-/** Takes a name, a flag and `early`, which only goes up (see `Row`), and with `result` also what a player has reached: `mode` and `entry` with the `ticket` from api/ticket.ts of the run or lot, or only a `receipt` from api/receipt.ts. */
+/** Takes a name, a flag and `early`, which only goes up (see `Row`), and with `result` also what a player has reached: `mode`, `entry` and `node` with the `ticket` from api/ticket.ts of the run or lot, or only a `receipt` from api/receipt.ts. */
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   const { DB, TICKET_KEY } = env;
@@ -58,7 +58,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
   let accepted: Accepted | null = null;
   if (result) {
     if (!TICKET_KEY) return reply(503, { error: 'not configured' });
-    const answer = withTicket ? await acceptResult(TICKET_KEY, id, result as { mode: BoardMode; entry: unknown; ticket: unknown }) : await readReceipt(TICKET_KEY, id, result.receipt) ?? 'receipt';
+    const answer = withTicket ? await acceptResult(TICKET_KEY, id, result as { mode: BoardMode; entry: unknown; ticket: unknown; node?: unknown }) : await readReceipt(TICKET_KEY, id, result.receipt) ?? 'receipt';
     if (typeof answer === 'string') return reply(400, { error: answer });
     accepted = answer;
   }

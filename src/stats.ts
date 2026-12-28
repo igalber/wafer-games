@@ -214,7 +214,7 @@ function draw(s: Stats, period: number) {
 }
 
 /** A result on the World board; see `RESULTS` in functions/api/moderate.ts. */
-interface Result { mode: BoardMode; value: number; wave: number; ever: number; week: number; unproven: number; invalid: number }
+interface Result { mode: BoardMode; value: number; wave: number; node: number; ever: number; week: number; unproven: number; invalid: number }
 const VALUE: Record<BoardMode, (n: number) => string> = { defense: whole, night: clockText, olympics: (n) => `${n.toFixed(1)} m` };
 const onlyOld = $('world-old') as HTMLInputElement;
 /** Shows only the players with a result from before the tickets, if that is chosen. */
@@ -244,9 +244,15 @@ async function loadWorld(saved: string) {
     });
     return button;
   };
-  const resultOf = (p: Row, { mode, value, wave, ever, unproven, invalid }: Result) => {
+  const resultOf = (p: Row, { mode, value, wave, node, ever, unproven, invalid }: Result) => {
     const div = element('div'), text = VALUE[mode](value);
     div.className = invalid ? 'out' : '';
+    if (mode !== 'olympics') {
+      const chip = element('b', NODE_NAMES[node] ?? String(node));
+      chip.className = 'node';
+      chip.dataset.node = String(node);
+      div.append(chip);
+    }
     div.append(element('span', text), act(invalid ? 'Restore' : 'Invalidate', `${invalid ? 'Restore' : 'Invalidate'} ${text} of ${p.name}`, { id: p.id, mode, value, wave, invalid: !invalid }, `${text} of ${p.name} is ${invalid ? 'on the board again' : 'off the board'}.`),
       ...[...(ever ? [] : ['This week']), ...(unproven ? ['Before tickets'] : []), ...(invalid ? ['Invalid'] : [])].map((mark) => element('small', mark)));
     return div;

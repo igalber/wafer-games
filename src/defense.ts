@@ -86,8 +86,8 @@ let phase: Phase = 'tree';
 /** Whether this run is the Night Shift: a single endless `wave` that goes by `nightPlan`, with `lasted` as its clock. It ranks by time, so nothing in it has a score. */
 let night = false;
 let wave = 1;
-/** The technology node of this run, a place in NODES, and whether the player could already have left it before. */
-let node = 0, couldMove = false;
+/** As this run began, whatever another tab does meanwhile: its technology node, a place in NODES, whether the player had left one before, and whether the next one was open already. */
+let node = 0, again = false, couldMove = false;
 let toSpawn = 0, spawnIn = 0;
 /** Seconds until the next one may come in behind the ionizer, and the ways that were used in this run. */
 let sneakIn = 0;
@@ -191,6 +191,7 @@ function reset(nightly = false) {
   progress.renew();
   night = nightly;
   node = progress.node;
+  again = progress.again;
   couldMove = progress.shrinkable;
   const turn = night ? NIGHT.turn : 0;
   for (const [b, name] of [[ui.wave, night ? 'Time' : 'Wave'], [ui.score, night ? 'Bonked' : 'Score']] as const) b.previousElementSibling!.textContent = name;
@@ -404,7 +405,7 @@ function endNight() {
   record = seconds > best && !progress.cheating;
   scores.addNight(seconds, kills);
   best = Math.max(best, seconds);
-  recordForBoard('night', [seconds, kills]);
+  recordForBoard('night', [seconds, kills], node);
   void reportResult('night', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best time: you' : 'You'} held out for ${clockText(seconds)} and dropped ${bonkedText()}.`;
   if (!progress.cheating) track('night', { seconds, kills, ram: earned, upgrades: progress.count, node }, 'defense');
@@ -417,10 +418,10 @@ function endRun() {
     best = score;
     saveNumber(BEST_KEY, best);
   }
-  recordForBoard('defense', [score, wave, kills]);
+  recordForBoard('defense', [score, wave, kills], node);
   void reportResult('defense', ui.overBoard, ui.overInvite, record);
   ui.overText.textContent = `${record ? 'New best score' : 'Score'}: ${score}. You dropped ${bonkedText()} and fell in wave ${wave}.`;
-  if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count, node, again: progress.again ? 1 : 0 }, 'defense');
+  if (!progress.cheating) track('run', { wave, score, kills, seconds: Math.round(lasted), upgrades: progress.count, node, again: again ? 1 : 0 }, 'defense');
 }
 
 /* ---------- Zombies going down ---------- */

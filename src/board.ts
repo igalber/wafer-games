@@ -1,14 +1,15 @@
 import { achievements, award, element } from './achievements';
 import { COG, EARLY } from './badges';
+import { NODES } from './balance';
 import { flagOf } from './countries';
 import { joinForm, nameOf } from './joining';
 import { newKey } from './save';
-import { progress } from './progress';
+import { nodesKnown, progress } from './progress';
 import { openScores, scores } from './scores';
 import { boardChosen, change, refreshSettings, settings } from './settings';
 import { $ } from './dom';
 import { follow, keep, look, SAVED } from './storage';
-import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated, type Entry, keepers, LINES, OLD_UNTIL, possible, type Row, RELEASE, TICKETS_SINCE, weekOf } from './world';
+import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated, type Entry, isNode, keepers, LINES, OLD_UNTIL, possible, type Row, RELEASE, TICKETS_SINCE, weekOf } from './world';
 
 /* The World board: a tab of the high scores that everyone can see, from functions/api/board.ts.
    A player joins it by entering a name, which the options say next to the name, or here. Nothing is on it before that, and nothing is stored on the server.
@@ -17,8 +18,8 @@ import { aliasOf, beats, boardId, BOARDS, type BoardMode, clockText, type Dated,
    The game never waits for this: what could not be sent now goes the next time. */
 
 const KEY = SAVED.board.name;
-/** A result with the ticket of the run or lot that it is from. */
-type Played = { ticket: string; entry: Entry };
+/** A result with the ticket of the run or lot that it is from, and the node that it was reached on. Without one it is from the version before there were nodes. */
+type Played = { ticket: string; entry: Entry; node?: number };
 type Told = {
   /** The key that the server knows. */
   key: string;
@@ -125,8 +126,8 @@ export function begin(mode: BoardMode, fresh: boolean) {
   });
 }
 let storing = Promise.resolve();
-/** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has, or what there is a receipt for. */
-export function record(mode: BoardMode, entry: Entry) {
+/** Keeps a result of the current run or lot for the next `updateBoard`, if it is better than what the board has, or what there is a receipt for. node: the one on which the run began; Olympics has none. */
+export function record(mode: BoardMode, entry: Entry, node = 0) {
   const mine = tickets[mode], state = now[mode];
   refreshSettings();
   if (progress.cheating || entry[0] <= 0 || (mode === 'night' && !entry[1])) return;
@@ -146,11 +147,11 @@ export function record(mode: BoardMode, entry: Entry) {
       return;
     }
     if (!settings.board) {
-      if (better(parseInt(ticket))) saveOwn({ waiting: { ...own().waiting, [mode]: { ticket, entry } } });
+      if (better(parseInt(ticket))) saveOwn({ waiting: { ...own().waiting, [mode]: { ticket, entry, node } } });
       return;
     }
     await tidy();
-    if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry } } });
+    if (better(parseInt(ticket))) remember({ key, waiting: { ...told().waiting, [mode]: { ticket, entry, node } } });
   }).catch(() => { state.lost = UNREACHED; }); // The old lines could not be erased; the next run counts again.
 }
 /** Counts the calls of `reportResult`, so that a slow answer does not write about an earlier result. */
@@ -181,7 +182,7 @@ export async function reportResult(mode: BoardMode, note: HTMLElement, host: HTM
 /* ---------- Receipts ---------- */
 
 /** Asks for the receipt of a result, and keeps it if it is one of the best. Returns whether it was given; fails if the server could not be asked. */
-async function sign(mode: BoardMode, result: { entry: Entry } & ({ ticket: string } | { at: number })) {
+async function sign(mode: BoardMode, result: Played | { at: number; entry: Entry }) {
   const { key } = own(), answer = await send('POST', { key, mode, ...result }, 'receipt');
   if (!answer.ok && answer.status !== 400) throw new Error(`receipt ${answer.status}`);
   if (!answer.ok) return false;
@@ -394,7 +395,14 @@ async function drawMe() {
   $('world-in').hidden = !settings.board;
   $('world-me').replaceChildren(...player(name, settings.country, earlyAs()));
 }
-function list(title: string, head: string[], rows: Row[], me: string, cells: (r: Row) => string[]) {
+/** The node of a result. It has the colour that the upgrades have there. */
+function chip(node: number) {
+  const c = element('span', NODES[node].name, 'node');
+  c.dataset.node = String(node);
+  return c;
+}
+/** `cells` gives what stands after the name; `main` is the one that counts, which gets the chip, or -1 for a mode that is the same on every node. */
+function list(title: string, head: string[], main: number, rows: Row[], me: string, cells: (r: Row) => string[]) {
   if (!rows.length) return [element('h2', title), element('p', 'Nobody yet. Be the first.')];
   const table = element('table'), top = element('tr'), thead = element('thead'), body = element('tbody');
   table.setAttribute('aria-label', `${title}, world`);
@@ -409,7 +417,10 @@ function list(title: string, head: string[], rows: Row[], me: string, cells: (r:
     who.append(...player(r.name, r.country, r.early));
     // Names are not unique, so together with the flag.
     if (settings.board && r.name === me && r.country === settings.country) tr.className = 'me';
-    tr.append(element('td', String(i + 1)), who, ...cells(r).map((c) => element('td', c)));
+    const rest = cells(r).map((c) => element('td', c));
+    // Players who do not know nodes yet see nothing of them, not even at the results of others.
+    if (main >= 0 && nodesKnown() && isNode(r.node)) rest[main].prepend(chip(r.node));
+    tr.append(element('td', String(i + 1)), who, ...rest);
     return tr;
   }));
   table.append(thead, body);
@@ -432,9 +443,9 @@ async function load() {
   try {
     const rows = await ask(span), me = await shownName();
     const lists = [
-      ...list('Zombie attack', ['Wave', 'Score'], rows('defense'), me, (r) => [String(r.wave), r.value.toLocaleString('en')]),
-      ...list('Night Shift', ['Time', 'Bonked'], rows('night'), me, (r) => [clockText(r.value), String(r.wave)]),
-      ...list('Olympics', ['Distance'], rows('olympics'), me, (r) => [`${r.value.toFixed(1)} m`]),
+      ...list('Zombie attack', ['Wave', 'Score'], 1, rows('defense'), me, (r) => [String(r.wave), r.value.toLocaleString('en')]),
+      ...list('Night Shift', ['Time', 'Bonked'], 0, rows('night'), me, (r) => [clockText(r.value), String(r.wave)]),
+      ...list('Olympics', ['Distance'], -1, rows('olympics'), me, (r) => [`${r.value.toFixed(1)} m`]),
     ];
     if (mine === asked) $('world-lists').replaceChildren(...lists);
   } catch {

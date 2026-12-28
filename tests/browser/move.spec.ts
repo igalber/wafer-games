@@ -161,6 +161,27 @@ test('a run on 14 nm has more and faster zombies, some in hard hats, double scor
   await expect.poll(() => told('night')).toMatchObject({ node: 1 });
 });
 
+test('a run belongs to the node on which it began, on the World board and in the statistics, though the player has moved meanwhile', async ({ page }) => {
+  await atSite(page);
+  const events: Record<string, any>[] = [], signed: Record<string, any>[] = [];
+  await page.route('**/api/diagnostics', (route) => {
+    events.push(JSON.parse(route.request().postData()!));
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/ticket', (route) => route.fulfill({ json: { ticket: `${Date.now()}.x` } }));
+  await page.route('**/api/receipt', (route) => {
+    signed.push(JSON.parse(route.request().postData()!));
+    return route.fulfill({ json: {} });
+  });
+  await start(page, SHRINK_FROM + 1);
+  await page.click('#play-defense');
+  await page.click('#run');
+  await page.evaluate(() => { const g = (window as any).game; g.startWave(); g.score = 50; g.progress.shrink(); });
+  await until(page, 'over');
+  await expect.poll(() => events.find((e) => e.name === 'run')?.data).toMatchObject({ node: 0, again: 0 });
+  await expect.poll(() => signed.find((s) => s.mode === 'defense')).toMatchObject({ node: 0 });
+});
+
 test('from the options a player goes back to 28 nm, after a question, but not in a run or with a cheat', async ({ page }) => {
   await start(page, 12, LATER);
   await page.evaluate(() => { localStorage['wafer-games.best-score-2'] = '900'; });

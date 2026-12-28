@@ -13,14 +13,14 @@ function acceptOld(mode: BoardMode, entry: unknown, at: unknown): Accepted | str
   return possible(mode, entry) ? { mode, entry, node: 0, began: at, seconds: null, unproven: true } : 'not possible';
 }
 
-/** Takes `mode` and `entry`, with the `ticket` of the run, night or lot, or with `at` for one from before the release. */
+/** Takes `mode` and `entry`, with the `ticket` and the `node` of the run, night or lot, or with `at` for one from before the release. */
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   if (!fromGame(request)) return reply(403, { error: 'origin' });
   if (!env.TICKET_KEY) return reply(503, { error: 'not configured' });
   const body = await readBody(request, 300);
   if (body instanceof Response) return body;
-  const { key, entry, ticket, at } = body, mode = body.mode as BoardMode;
+  const { key, entry, ticket, at, node } = body, mode = body.mode as BoardMode;
   if (typeof key !== 'string' || !BOARD_KEY.test(key) || !BOARDS.includes(mode)) return reply(400, { error: 'bad request' });
-  const id = await boardId(key), accepted = ticket === undefined ? acceptOld(mode, entry, at) : await acceptResult(env.TICKET_KEY, id, { mode, entry, ticket });
+  const id = await boardId(key), accepted = ticket === undefined ? acceptOld(mode, entry, at) : await acceptResult(env.TICKET_KEY, id, { mode, entry, ticket, node });
   return typeof accepted === 'string' ? reply(400, { error: accepted }) : reply(200, { receipt: await makeReceipt(env.TICKET_KEY, id, accepted) });
 }
