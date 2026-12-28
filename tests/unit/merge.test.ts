@@ -436,7 +436,7 @@ test('devices become level when there are more of them than all runs have room f
   const d = dice(6);
   for (let i = 0; i < 100; i++) {
     // The released version sends only what fits with all runs.
-    const old = i % 4 === 0, server = new Server(), count = old ? 11 : 20 + d.upTo(28);
+    const old = i % 4 === 0, server = new Server(), count = old ? 9 : 20 + d.upTo(28);
     const devices = [current, current, old ? released : later].map((v, j) => new Device(v, device(j), { runs: d.list(d.upTo(40), (n) => run(100 * j + n)) as RunRow[] }));
     server.put(0, text(clean(everything(count))));
     expect(server.stored).toBe(1);
