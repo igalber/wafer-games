@@ -351,6 +351,19 @@ button { color: inherit; font: inherit; cursor: pointer; }
 /* ---------- The upgrades ---------- */
 
 #tree { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--rays); pointer-events: auto; }
+/* Each technology node has its own rays: `data-node` is its index, and 0 is the blue of `:root`. The sky of `shrink.ts` has the same colours. */
+#tree[data-node='1'] { --rays: radial-gradient(circle, #2e146055 2.5px, #0000 3px) 0 0 / 13px 13px, repeating-conic-gradient(from 5deg at 50% 45%, #7a4fc9 0 9deg, #6b42b5 9deg 18deg); }
+/* The button to the next node, once it can be taken. */
+button.shrink-ready { background: var(--dots), var(--yellow); color: var(--ink); -webkit-text-stroke: 0; animation: beckon 1.1s ease-in-out infinite; }
+@keyframes beckon { 0%, 100% { scale: 1; box-shadow: 4px 4px 0 var(--ink), 0 0 0 0 #fff; } 50% { scale: 1.04; box-shadow: 4px 4px 0 var(--ink), 0 0 0 7px #fff; } }
+@media (prefers-reduced-motion: reduce) { button.shrink-ready { animation: none; box-shadow: 4px 4px 0 var(--ink), 0 0 0 5px #fff; } }
+/* Narrow screens have no room for it beside the other buttons. */
+/* The margin keeps the pulse and its ring on the screen. */
+@media (max-width: 480px) { #go:has(.shrink-ready) { flex-wrap: wrap; & .shrink-ready { flex-basis: calc(100% - 20px); margin: 0 10px; } } }
+/* The move to the next node, over the whole page. */
+#shrink { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; outline: 0; background: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+  &::backdrop { background: none; }
+  & canvas { display: block; width: 100%; height: 100%; } }
 #tree header { position: absolute; z-index: 1; top: max(16px, env(safe-area-inset-top)); left: 16px; padding: 0 4px; pointer-events: none; }
 #tree-ram { font: 400 44px/0.95 var(--shout); font-variant-numeric: tabular-nums; color: var(--yellow); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
 #tree-count { display: block; font-size: 16px; font-weight: 700; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
@@ -440,7 +453,7 @@ button { color: inherit; font: inherit; cursor: pointer; }
   #shelf #stock-list input::-webkit-slider-thumb { margin-top: -7px; border-width: 3px; }
 }
 /* See formula.ts. */
-b .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
+:is(b, .shrink-ready) .formula { font: 700 0.84em/1 Rubik, sans-serif; letter-spacing: 0; }
 .formula sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
 .pin { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; vertical-align: middle; }
 .pin.cog { background: var(--yellow); color: var(--ink); }
