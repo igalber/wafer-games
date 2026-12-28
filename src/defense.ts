@@ -86,7 +86,7 @@ let phase: Phase = 'tree';
 /** Whether this run is the Night Shift: a single endless `wave` that goes by `nightPlan`, with `lasted` as its clock. It ranks by time, so nothing in it has a score. */
 let night = false;
 let wave = 1;
-/** As this run node, whatever another tab does meanwhile: its technology node, a place in NODES, whether the player had left one before, and whether the next one was open already. */
+/** As this run began, whatever another tab does meanwhile: its technology node, a place in NODES, whether the player had left one before, and whether the next one was open already. */
 let node = 0, again = false, couldMove = false;
 let toSpawn = 0, spawnIn = 0;
 /** Seconds until the next one may come in behind the ionizer, and the ways that were used in this run. */
@@ -416,7 +416,7 @@ function endNight() {
 function endRun() {
   best = readNumber(BEST_KEY); // Another tab may have set a better one meanwhile.
   record = score > best && !progress.cheating;
-  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count, node: node });
+  scores.addRun({ score, wave, kills, ram: earned, upgrades: progress.count, node });
   if (record) {
     best = score;
     saveNumber(BEST_KEY, best);
