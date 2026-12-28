@@ -18,7 +18,8 @@ async function start(page: Page, items: Record<string, unknown> = {}) {
   await page.goto('/');
   await loaded(page);
 }
-const saved = (count: number, node = 0, wave = 25) => ({ 'progress-3': { ram: 0, owned: owned(count, node), stock: {}, wave } });
+/** The player has been told of the Night Shift, which opens at this depth. */
+const saved = (count: number, node = 0, wave = 25) => ({ 'progress-3': { ram: 0, owned: owned(count, node), stock: {}, wave }, 'night-told': 1 });
 const earned = (page: Page) => page.evaluate(() => (JSON.parse(localStorage['wafer-games.achievements-2'] ?? '{}').done ?? []) as string[]);
 const nodeBadges = async (page: Page) => (await earned(page)).filter((id) => ['breakthrough', 'n14', 'pq', 'dfm', 'respin'].includes(id)).sort();
 
@@ -42,6 +43,7 @@ async function clear(page: Page, wave: number) {
 async function lose(page: Page) {
   await page.evaluate(async () => {
     const g = (window as any).game;
+    g.startWave(); // Or the first one waits for a wafer.
     g.zombies.spawn(0.001, 'walker', g.camera.position.clone().set(0, 0, -0.5));
     for (let i = 0; g.state.phase !== 'over' && i < 600; i++) {
       g.update(1 / 30);
@@ -117,10 +119,13 @@ async function shown(page: Page) {
 }
 
 test('nothing of the nodes is shown before wave 20 is cleared', async ({ page }) => {
-  await start(page, { ...saved(3, 0, 20), 'scores-2': { runs: [run(20, 3)], throws: [], streaks: [] }, nights: [[7, 90, 12]], 'night-told': 1 });
-  expect(await shown(page)).toEqual({ count: '0 of 54', group: 0, labels: [], best: 0 });
+  await start(page, { ...saved(3, 0, 20), 'scores-2': { runs: [run(20, 3)], throws: [], streaks: [] }, nights: { nights: [[7, 90, 12]] } });
+  expect(await shown(page)).toEqual({ count: '1 of 54', group: 0, labels: [], best: 0 });
+  expect(await page.evaluate(() => (window as any).game.scores.rows.nights.length)).toBe(1);
   await page.evaluate(() => (window as any).game.progress.reach(21));
-  expect(await shown(page)).toEqual({ count: '0 of 59', group: 1, labels: ['28 nm'], best: 0 });
+  await page.reload(); // The count on the menu is written when the menu opens.
+  await loaded(page);
+  expect(await shown(page)).toEqual({ count: '1 of 59', group: 1, labels: ['28 nm'], best: 0 });
 });
 
 test('each result keeps the node on which it began, and the best of each is listed', async ({ page }) => {
@@ -158,3 +163,18 @@ for (const [wave, name] of [[25, '14 nm'], [12, undefined]] as const) {
     expect(texts.filter((t) => / nm$/.test(t))).toEqual(name ? [name] : []);
   });
 }
+
+test('the buttons that move and go back award them', async ({ page }) => {
+  await start(page, { 'progress-3': { ram: 5, owned: owned(3), stock: {}, wave: SHRINK_FROM + 1 } });
+  await page.click('#play-defense');
+  await page.click('#shrink-open', { force: true }); // It pulses.
+  await page.click('#move-yes');
+  await expect.poll(() => nodeBadges(page)).toEqual(['n14']);
+  await expect(page.locator('#shrink')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('#toasts')).toContainText('Die Shrink');
+  await page.keyboard.press('Escape');
+  await page.click('#open-options');
+  await page.click('#back');
+  await page.click('#back-yes');
+  expect(await nodeBadges(page)).toEqual(['n14', 'respin']);
+});
