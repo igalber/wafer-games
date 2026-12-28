@@ -743,9 +743,9 @@ test('what a device keeps for the World board stays when the player leaves a nod
   });
   /** Lets the other device hear of what was done here. */
   const told = async (what: Record<string, unknown>) => {
-    await synced(page);
     await hide(page, true);
     await hide(page, false);
+    await synced(page);
     await expect.poll(async () => { await hide(other, false); return node(other); }).toMatchObject(what);
   };
   expect(await shrink(page)).toBe(true);
