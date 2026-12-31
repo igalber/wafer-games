@@ -170,9 +170,13 @@ test('the buttons that move and go back award them', async ({ page }) => {
   await page.click('#shrink-open', { force: true }); // It pulses.
   await page.click('#move-yes');
   await expect.poll(() => nodeBadges(page)).toEqual(['n14']);
-  await page.setViewportSize({ width: 390, height: 844 }); // There the toast covers the numbers of the upgrade screen.
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#shrink')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator('#toasts')).toContainText('Die Shrink');
+  const box = async (id: string) => (await page.locator(id).boundingBox())!;
+  const below = await box('#tree header'), toast = await box('#toasts');
+  expect(toast.y).toBeGreaterThanOrEqual(below.y + below.height); // The RAM can be read.
+  await page.setViewportSize({ width: 667, height: 375 }); // There the toast covers the numbers.
   expect(await page.evaluate(() => {
     document.querySelector<HTMLElement>('#tree header')!.style.pointerEvents = 'auto'; // Or it would not be found.
     const { left, top } = document.getElementById('tree-ram')!.getBoundingClientRect();
